@@ -1,0 +1,25 @@
+{
+    "complete": true,
+    "passed": 18,
+    "failed": 0,
+    "checks": [
+        "PASS: Reference startup is installed before gameplay",
+        "PASS: HTML-authored animation clip is available",
+        "PASS: Animation keeps source resolution at 60 fps",
+        "PASS: Startup animation does not override music preferences",
+        "PASS: First frame has a poster before the decoder is ready",
+        "PASS: Startup blocks menu touches until opening finishes",
+        "PASS: Startup cannot open the map underneath",
+        "PASS: Native video player advances real decoded frames",
+        "PASS: Approach, collision, flight, seating and final pose all render",
+        "PASS: Opening logo clears before home is uncovered",
+        "PASS: Opening automatically completes instead of waiting for a replay button",
+        "PASS: Whole reference animation is shown",
+        "PASS: Prepared main menu is visible after opening",
+        "PASS: Opening preserves wallet, swaps and level",
+        "PASS: HTML demo replay control is excluded from the game",
+        "PASS: Reference composition fits without cropping: (320, 568)",
+        "PASS: Reference composition fits without cropping: (390, 844)",
+        "PASS: Reference composition fits without cropping: (1170, 2532)"
+    ]
+}

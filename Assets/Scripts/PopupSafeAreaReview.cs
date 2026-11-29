@@ -19,6 +19,7 @@ namespace PinPop {
    Rect available=Rect.MinMaxRect(Mathf.Max(safe.xMin,app.xMin),Mathf.Max(safe.yMin,app.yMin),Mathf.Min(safe.xMax,app.xMax),Mathf.Min(safe.yMax,app.yMax));
    Check(FullyInside(Bounds(popup.Stage),available),context+": entire stage fits the actual safe area and game viewport");
    foreach(var rect in popup.GetComponentsInChildren<RectTransform>()){
+    if(!rect.gameObject.activeInHierarchy)continue;
     if(rect.name!="Popup level"&&rect.name!="Popup balance"&&rect.name!="Popup coin"&&rect.name!="Bowling emblem"&&rect.name!="Festival brand")continue;
     Check(FullyInside(Bounds(rect),available),context+": complete visible bounds of "+rect.name);
     var graphic=rect.GetComponent<Graphic>();Check(graphic!=null&&!graphic.canvasRenderer.cull,context+": header/artwork is not clipped: "+rect.name);
@@ -38,7 +39,7 @@ namespace PinPop {
     string suffix=language+"-"+sizes[sample].x+"-safe-"+sample;
     game.Hud.ShowShop();yield return CaptureSafePopup("Custom","shop-"+suffix);Click("CLOSE_SHOP");
     game.Hud.ShowSettings();yield return CaptureSafePopup("Settings","settings-game-"+suffix);
-    Click("LANGUAGE_DROPDOWN");yield return new WaitForSecondsRealtime(.2f);var list=GameObject.Find("Dropdown List");Check(list!=null&&FullyInside(Bounds(list.GetComponent<RectTransform>()),CrispUI.SafeArea),"Expanded language list remains inside the corrected safe area / "+suffix);Click("LANGUAGE_LIST_CLOSE");yield return new WaitForSecondsRealtime(.2f);Click("CLOSE_SETTINGS");
+    Check(GameObject.Find("LANGUAGE_DROPDOWN")==null,"Settings has no language control");Click("CLOSE_SETTINGS");
     game.SetMenu(true);game.Hud.ShowHome();game.Hud.ShowSettings();yield return CaptureSafePopup("Settings","settings-home-"+suffix);Click("CLOSE_SETTINGS");game.SetMenu(false);game.Hud.ShowGame();
     game.Hud.ShowSwapShop();yield return CaptureSafePopup("Custom","swap-"+suffix);Click("SWAP_BUY_CANCEL");
     for(int id=0;id<4;id++){adventure.ShowBooster(id);yield return CaptureSafePopup("Custom","helper-"+id+"-"+suffix);Click("ADVENTURE_CLOSE");}

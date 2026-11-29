@@ -27,6 +27,8 @@ namespace PinPop
         public bool CanWatchForMoves=>!TrayOverflow&&Finished&&!Won&&Moves==0&&Cleared<Total&&!VideoRescueUsed&&!InMenu&&!Transitioning;
         public PinPopRewardedVideo RewardedVideo {get;private set;}
         public bool Muted { get; private set; }
+        public bool MusicEnabled {get;private set;}=true;
+        public bool VibrationEnabled {get;private set;}=true;
         public bool InMenu { get; private set; } = true;
         public bool Transitioning { get; set; }
         public bool Paused => Time.timeScale == 0;
@@ -107,6 +109,8 @@ namespace PinPop
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             if(PinPopSplash.Visible){yield return null;yield return new WaitForEndOfFrame();}
             PinPopSplash.Instance?.SetProgress(.08f,"Lunapark hazırlanıyor…");
+            // Keep asset decoding and scene construction off the opening movie's frames.
+            while(PinPopSplash.Visible&&!PinPopSplash.Instance.AnimationFinished)yield return null;
             yield return WarmStartupAssets();
             PinPopSplash.Instance?.SetProgress(.56f,"Lunapark kuruluyor…");StartupTiming.Begin("world construction");BuildWorld();StartupTiming.End();
             PinPopSplash.Instance?.SetProgress(.62f,"Masa hazırlanıyor…");yield return null;
@@ -252,7 +256,7 @@ namespace PinPop
             shotCleared = 0; Busy = true; dragging = false; keyboardAim = false; PullPower = 0; LastShotPower = power; Moves--; int color = Queue[0]; Queue.RemoveAt(0);
             if (readyBall != null) Destroy(readyBall.gameObject);
             var g = new GameObject("Launched " + Art.Names[color]); g.transform.position = origin; if(Adventure!=null)Adventure.BeginShot();g.AddComponent<BowlingBall>().Setup(this, color, velocity, power);
-            sound.Tone(190+power*100,.16f,true); Hud.SetPower(0); Hud.Refresh(); StartCoroutine(ResolveShot()); return true;
+            sound.Play(HtmlGameAudio.Cue.Launch,.8f+power*.3f);HapticFeedback(); Hud.SetPower(0); Hud.Refresh(); StartCoroutine(ResolveShot()); return true;
         }
         IEnumerator ResolveShot()
         {
@@ -279,7 +283,7 @@ namespace PinPop
             yield return new WaitForSecondsRealtime(.25f);
             if(attempt==AttemptId&&TrayOverflow&&!Finished)End(false);
         }
-        IEnumerator PlayTrayMatch(int combo){float basis=659.25f*Mathf.Pow(2,Mathf.Min(combo-1,6)*2/12f);foreach(int step in new[]{0,4,7,12}){sound.Tone(basis*Mathf.Pow(2,step/12f),.25f,true);yield return new WaitForSeconds(.035f);}}
+        IEnumerator PlayTrayMatch(int combo){sound.Play(HtmlGameAudio.Cue.Merge,1+Mathf.Min(combo-1,6)*.06f);HapticFeedback(true);yield break;}
         void RetireTableBalls(){foreach(var ball in FindObjectsByType<BowlingBall>(FindObjectsSortMode.None))if(ball.OnTable)ball.Despawn();}
         void End(bool won)
         {
@@ -310,12 +314,12 @@ namespace PinPop
         public void BlockedImpact(PinTarget pin)
         {
             pin.BlockFlash(); shake = ReducedMotion ? 0 : .025f;
-            Art.ImpactRing(new Vector3(pin.transform.position.x,.03f,pin.transform.position.z),Art.Hex("F2E4C8"),.22f);if (Time.time > impactCooldown) { sound.Tone(105,.07f); impactCooldown = Time.time + .06f; }
+            Art.ImpactRing(new Vector3(pin.transform.position.x,.03f,pin.transform.position.z),Art.Hex("F2E4C8"),.22f);if (Time.time > impactCooldown) { sound.Play(HtmlGameAudio.Cue.Impact,.85f,.35f);HapticFeedback(); impactCooldown = Time.time + .06f; }
         }
         public void Impact(Vector3 at, int color, float power = 1)
         {
             shake = ReducedMotion ? 0 : .035f + power * .055f; Art.Burst(at + Vector3.up * .6f, Art.Colors[color], 5 + Mathf.RoundToInt(power * 8));
-            Art.ImpactRing(new Vector3(at.x,.03f,at.z),Art.Colors[color],.38f);if (Time.time > impactCooldown) { sound.Tone(140+Mathf.Min(shotCleared,5)*35,.085f,true); impactCooldown = Time.time + .06f; }
+            Art.ImpactRing(new Vector3(at.x,.03f,at.z),Art.Colors[color],.38f);if (Time.time > impactCooldown) { sound.Play(HtmlGameAudio.Cue.Impact,1,.55f);HapticFeedback(); impactCooldown = Time.time + .06f; }
         }
         public void SetMenu(bool home)
         {
@@ -330,14 +334,17 @@ namespace PinPop
         public void AnimateEntrance() { if (!ReducedMotion) StartCoroutine(Entrance()); }
         IEnumerator Entrance()
         {
-            float duration=.42f+Mathf.Max(0,Pins.Count-1)*.014f;
-            for(float time=0;time<duration;time+=Time.unscaledDeltaTime){if(ReducedMotion)break;for(int i=0;i<Pins.Count;i++){var pin=Pins[i];if(pin==null)continue;float t=Mathf.Clamp01((time-i*.014f)/.42f),scale=1+2.18f*Mathf.Pow(t-1,3)+1.18f*Mathf.Pow(t-1,2);pin.Visual.localScale=Vector3.one*Mathf.Max(.001f,scale);}yield return null;}
+            float duration=(.42f+Mathf.Max(0,Pins.Count-1)*.014f)/BowlingTransition.Speed;
+            for(float time=0;time<duration;time+=Time.unscaledDeltaTime){if(ReducedMotion)break;for(int i=0;i<Pins.Count;i++){var pin=Pins[i];if(pin==null)continue;float t=Mathf.Clamp01((time*BowlingTransition.Speed-i*.014f)/.42f),scale=1+2.18f*Mathf.Pow(t-1,3)+1.18f*Mathf.Pow(t-1,2);pin.Visual.localScale=Vector3.one*Mathf.Max(.001f,scale);}yield return null;}
             foreach(var pin in Pins)if(pin!=null)pin.Visual.localScale=Vector3.one;
         }
-        public void ReloadSettings(){if(PlayerPrefs.HasKey("ReducedMotion")){PlayerPrefs.DeleteKey("ReducedMotion");PlayerPrefs.Save();}Muted=PlayerPrefs.GetInt("Muted",1)==1;if(Hud!=null)Hud.Refresh();}
+        public void ReloadSettings(){if(PlayerPrefs.HasKey("ReducedMotion")){PlayerPrefs.DeleteKey("ReducedMotion");PlayerPrefs.Save();}Muted=PlayerPrefs.GetInt("Muted",1)==1;MusicEnabled=PlayerPrefs.GetInt("PinPop.Music",1)==1;VibrationEnabled=PlayerPrefs.GetInt("PinPop.Vibration",1)==1;sound?.SyncPreferences();if(Hud!=null)Hud.Refresh();}
         public void RefreshLanguage(){htmlWorld?.SetLevel(Level);}
-        public void ToggleSound(){Muted=!Muted;if(RewardedVideo!=null)RewardedVideo.SyncSound();PlayerPrefs.SetInt("Muted",Muted?1:0);PlayerPrefs.Save();Hud.Refresh();sound.Tone(600);}
-        public void PlayEntryChime(){sound.Chime();}
+        public void ToggleMusic(){MusicEnabled=!MusicEnabled;PlayerPrefs.SetInt("PinPop.Music",MusicEnabled?1:0);PlayerPrefs.Save();sound.SyncPreferences();Hud.Refresh();}
+        public void ToggleVibration(){VibrationEnabled=!VibrationEnabled;PlayerPrefs.SetInt("PinPop.Vibration",VibrationEnabled?1:0);PlayerPrefs.Save();if(VibrationEnabled)HapticFeedback();Hud.Refresh();}
+        public void HapticFeedback(bool strong=false){if(!VibrationEnabled)return;PinPopHaptics.Pulse(strong);}
+        public void ToggleSound(){Muted=!Muted;sound.SyncPreferences();if(RewardedVideo!=null)RewardedVideo.SyncSound();PlayerPrefs.SetInt("Muted",Muted?1:0);PlayerPrefs.Save();Hud.Refresh();sound.Tone(600);}
+        public void PlayEntryChime(){sound.Play(HtmlGameAudio.Cue.Entry);}
         static bool Finite(float value)=>!float.IsNaN(value)&&!float.IsInfinity(value);
         static float FitFov(float value,float aspect)=>2*Mathf.Atan(Mathf.Tan(Mathf.Clamp(value,1,179)*.5f*Mathf.Deg2Rad)*Mathf.Max(1,.6f/aspect))*Mathf.Rad2Deg;
         void RefreshCameraProjection(){

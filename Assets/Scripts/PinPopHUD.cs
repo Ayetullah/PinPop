@@ -5,6 +5,8 @@ namespace PinPop {
   public const string TutorialSeenKey="PinPop.HowTo.Seen.v1";
   PinPopGame game;HtmlReferenceHUD view;string helpReturnOverlay="";
   public Camera UICamera=>view.UICamera;
+  public bool NavigationBusy=>GetComponent<FestivalNavigation>()?.Busy==true;
+  public bool Navigate(System.Action action){if(game.Transitioning||PinPopSplash.Visible||game.RewardedVideo!=null&&game.RewardedVideo.Busy)return false;return (GetComponent<FestivalNavigation>()??gameObject.AddComponent<FestivalNavigation>()).Run(game,action);}
   public bool HelpVisible=>view.HelpVisible;public bool ResultVisible=>view.ResultVisible;public bool HomeVisible=>view.HomeVisible;public bool SwapShopVisible=>view.SwapShopVisible;public bool ShopVisible=>view.ShopVisible;public bool SettingsVisible=>view.SettingsVisible;
   public int GetPreviewColor(int index)=>view.NextColors[index];
   public void Build(PinPopGame owner){game=owner;view=gameObject.AddComponent<HtmlReferenceHUD>();view.Build(this,owner);}
@@ -32,8 +34,8 @@ if(game.Level!=0||game.InMenu||game.Transitioning||game.Finished||PlayerPrefs.Ge
    yield return new WaitForSecondsRealtime(.24f);
    yield return game.LoadLevelAsync(level);game.SetMenu(false);view.Home(false);
    while(Time.realtimeSinceStartup-presentedAt<BowlingTransition.Duration)yield return null;
-   view.Curtain(false);game.Transitioning=false;
-   if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);game.AnimateEntrance();game.PlayEntryChime();view.EntryBadge();view.Refresh();TryShowFirstPlayHelp();
+   game.AnimateEntrance();yield return view.FinishCurtain();game.Transitioning=false;
+   if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);game.PlayEntryChime();view.Refresh();TryShowFirstPlayHelp();
   }
   public void RescueEffect(){view.RescueEffect();}
   public void RecoveryMessage(string text){view.RecoveryMessage(text);}

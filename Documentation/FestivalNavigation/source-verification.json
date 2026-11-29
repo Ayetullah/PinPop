@@ -1,0 +1,29 @@
+{
+  "theme": "Startup reference: navy / gold / pink",
+  "navigationDurationSeconds": 0.62,
+  "levelMinimumDurationSeconds": 1.4,
+  "levelRevealSeconds": 0.18,
+  "mainMenuPennants": "native GPU animation",
+  "tableAsset": {
+    "mode": "built-in imagegen",
+    "source": "/Users/ayetullah/.codex/generated_images/01a1f327-7174-7d42-8c17-ba594de78a1b/exec-f6a4fc77-6f01-4455-ae10-225a0ecf3a9b.png",
+    "prompt": "Isolated empty polished golden tabletop matching the startup reference, transparent background."
+  },
+  "physicalDeviceTestPerformed": false,
+  "sourceSha256": {
+    "Assets/Scripts/HtmlCrispHUD.cs": "bd4d40b2870514d543a2ab6b48d704cae5f1ca891f2f5ef6c3495aa4a4af1d9a",
+    "Assets/Scripts/HtmlReferenceHUD.cs": "bd9a2a7583a38a29faf2512378e573aea1bd6e92a7ca42dac14f9e34b3e44fe3",
+    "Assets/Scripts/PinPopHUD.cs": "1d2a5bd8fe95fbb7c2aafd83076ef3b647333c31182e0d3c717d9e426dac67bd",
+    "Assets/Scripts/FestivalNavigation.cs": "8a9ffbaa81273a21709909a957fc8719ca3461260f12d724a682ea3a7c083a1f",
+    "Assets/Scripts/FestivalHomeMotion.cs": "7438c44a98f09474e151802fb95919ff32ab6203923443ce58cef90e09b96604",
+    "Assets/Scripts/BowlingTransition.cs": "aeffa8da0dbca5a1da8840e441d73b13369b113e293e9329b78324811be60186",
+    "Assets/Scripts/AdventureHUD.cs": "8c6845af170fdec84c8cb8a510fade433b200ed266a99dd7ce0db6fead968fcb",
+    "Assets/Scripts/HtmlCarnivalFlow.cs": "da61a6b6994a45bd5aad9fcd1d03268727a78906f86bc09358fdb504d2cbf031",
+    "Assets/Resources/StartupReference/FestivalHome.shader": "3f03d3ae213137c01189126c0017121e453b7735ceaeedeb96b665724c71c1a0",
+    "Assets/Resources/StartupReference/transition-ball.png": "e76dc3d3d0c102782cd78e41e7073dc23e05db37c61ac7239db46a0513559de9",
+    "Assets/Resources/StartupReference/transition-table.png": "383c1eadf54ab00107f21b43ed26f9a185aa9caa347e05229c883ed0ab7cfc48"
+  },
+  "nativeUnityBuildSucceeded": true,
+  "nativeChecksPassed": 1092,
+  "nativeChecksFailed": 0
+}

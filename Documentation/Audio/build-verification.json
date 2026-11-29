@@ -1,0 +1,16 @@
+{
+  "nativeUnityBuildSucceeded": true,
+  "nativeChecksPassed": 1080,
+  "nativeChecksFailed": 0,
+  "iOSBridgeCompiledWith": "clang arm64-apple-ios15.0 / iPhoneOS18.5 SDK",
+  "physicalHapticTestPerformed": false,
+  "sourceSha256": {
+    "Assets/Scripts/HtmlGameAudio.cs": "1742c4b7d7fe8bb45e9b42c07e3d25406f4f8012913585bf1da70da3a08a02d0",
+    "Assets/Scripts/PinPopGame.cs": "754d64c13cc79c6f3737986f9a3066a08c8df0baafdb2ad63049f118d0d256b6",
+    "Assets/Scripts/CarnivalPopup.cs": "ec6606300c949ae98fcaada4b3d29e67af54992cf92812e593291d1a0d9ce9f0",
+    "Assets/Scripts/CarnivalMapView.cs": "cbcc73bdace5b022815522a94c701a0dcb07c694085bed39a08a716da04858c7",
+    "Assets/Scripts/PinPopHaptics.cs": "51551debf8be5bf7cbe6fd19416645ffe25ed673f5795b78200e23369f95165a",
+    "Assets/Plugins/iOS/PinPopAccessibility.mm": "ba3b9aba8d9a819c5614278ec834cdf39d9d8744255935de61721aa9a8de0fe1",
+    "Assets/Scripts/AudioSettingsReview.cs": "303424dd3580c0d95a414d4eda1be95c484b39d13d1bd48de81bc767189a1b9d"
+  }
+}

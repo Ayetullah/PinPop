@@ -1,0 +1,69 @@
+{
+  "assets": [
+    {
+      "asset": "Assets/Resources/Audio/Pixabay/music.mp3",
+      "title": "Upbeat Background Loop - Casual Video Game Music",
+      "artist": "Cyberwave-Orchestra",
+      "source": "https://pixabay.com/music/happy-childrens-tunes-upbeat-background-loop-casual-video-game-music-249200/",
+      "license": "Pixabay Content License",
+      "licenseURL": "https://pixabay.com/service/license-summary/",
+      "freeDownloadVerified": true,
+      "downloadedVia": "Pixabay Free download button",
+      "contentIdRegistered": true,
+      "bytes": 1229635,
+      "sha256": "e4ddf33adbc06904080b9cb21be8862f503393ced7a2a13bd707f88f079546cd"
+    },
+    {
+      "asset": "Assets/Resources/Audio/Pixabay/click.mp3",
+      "title": "Pop Click",
+      "artist": "SoundReality",
+      "source": "https://pixabay.com/sound-effects/film-special-effects-pop-click-312649/",
+      "license": "Pixabay Content License",
+      "licenseURL": "https://pixabay.com/service/license-summary/",
+      "freeDownloadVerified": true,
+      "downloadedVia": "Pixabay Free download button",
+      "contentIdRegistered": false,
+      "bytes": 65280,
+      "sha256": "eeafb2201b05fb9aaa00bc4c0695c4f36368523ea063aa5cc8ec7cc9671c5ffa"
+    },
+    {
+      "asset": "Assets/Resources/Audio/Pixabay/impact.mp3",
+      "title": "Bowling Strike",
+      "artist": "SieuAmThanh / Freesound Community",
+      "source": "https://pixabay.com/sound-effects/film-special-effects-bowling-strike-40456/",
+      "license": "Pixabay Content License",
+      "licenseURL": "https://pixabay.com/service/license-summary/",
+      "freeDownloadVerified": true,
+      "downloadedVia": "Pixabay Free download button",
+      "contentIdRegistered": false,
+      "bytes": 28800,
+      "sha256": "ed54d085c5e2fcf431459bb54766f1ace3a970094da8bd3f5edcaeb4480b4e10"
+    },
+    {
+      "asset": "Assets/Resources/Audio/Pixabay/success.mp3",
+      "title": "Level Complete",
+      "artist": "Universfield",
+      "source": "https://pixabay.com/sound-effects/film-special-effects-level-complete-143022/",
+      "license": "Pixabay Content License",
+      "licenseURL": "https://pixabay.com/service/license-summary/",
+      "freeDownloadVerified": true,
+      "downloadedVia": "Pixabay Free download button",
+      "contentIdRegistered": false,
+      "bytes": 62693,
+      "sha256": "0c765f662886e27537915b52aa735914efe43f4d52a9983e861c0e094aa0c5fd"
+    },
+    {
+      "asset": "Assets/Resources/Audio/Pixabay/failure.mp3",
+      "title": "negative_beeps",
+      "artist": "themusicalnomad / Freesound Community",
+      "source": "https://pixabay.com/sound-effects/film-special-effects-negative-beeps-6008/",
+      "license": "Pixabay Content License",
+      "licenseURL": "https://pixabay.com/service/license-summary/",
+      "freeDownloadVerified": true,
+      "downloadedVia": "Pixabay Free download button",
+      "contentIdRegistered": false,
+      "bytes": 25920,
+      "sha256": "1ac25b4a2dfd6b1094fc5577c3561711097691549d7353c044786ee9771ba289"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace PinPop {
  public sealed partial class HtmlReferenceHUD {
   bool crispReady;bool settingsPrivacyVisible;readonly int[] shownStock={-1,-1,-1,-1};float unit,logicalHeight,safeTop,safeBottom,controlTop;
-  RectTransform nativeGame,nativeHome;Text winDetail,winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];RectTransform firstQueueFrame;CrispShape swapStockBadge;Text swapStockLabel;int shownSwapStock=-1;
+  RectTransform nativeGame,nativeHome;Text homeLevelLabel;int shownHomeLevel=-1;Text winDetail,winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];RectTransform firstQueueFrame;CrispShape swapStockBadge;Text swapStockLabel;int shownSwapStock=-1;
   public bool CrispReady=>crispReady;
   public float GameplayWidthFraction=>.92f;
   public float GameplayProjectionOffsetX=>0;
@@ -29,26 +29,41 @@ namespace PinPop {
    // The UI is composed by a separate camera after all scene effects.
    UICamera.allowMSAA=true;crispReady=true;RefreshCrispUI();
   }
+  void BuildHeaderWallet(string view,Transform parent){
+   bool home=view=="home";string prefix=home?"Home coin":"Coin";
+   var plate=NPanel(home?"Home coin plate":"Coin plate",parent,14,safeTop+11,88,34,"317F70",10);plate.color=new Color(.15f,.46f,.39f,home?.12f:.25f);
+   NIcon(prefix,parent,13,safeTop+11,34,CrispIcon.Kind.Coin);
+   var value=NativeField(home?"home/homeCoins":"game/coins",parent,46,safeTop+11,50,34,21,"FFF9E8");
+   value.alignment=TextAnchor.MiddleLeft;value.resizeTextForBestFit=true;value.resizeTextMinSize=Mathf.RoundToInt(15*unit);value.resizeTextMaxSize=Mathf.RoundToInt(21*unit);
+   var shadow=value.gameObject.AddComponent<Shadow>();shadow.effectColor=new Color(.08f,.22f,.18f,.55f);shadow.effectDistance=new Vector2(0,-unit);
+  }
+  void BuildHeaderSettings(string view,string id,Transform parent){
+   var button=ReplaceButton(view,id,parent,336,safeTop+9,38,38,"","FFFFFF",CrispIcon.Kind.Gear);
+   button.targetGraphic.color=Color.clear;
+   var icon=button.GetComponentInChildren<CrispIcon>();icon.color=Art.Hex("FFF1D5");icon.rectTransform.anchoredPosition=Vector2.zero;icon.rectTransform.sizeDelta=Vector2.one*38*unit;
+   parent.Find((view=="home"?"HOME_SETTINGS":"SETTINGS")+" shadow").gameObject.SetActive(false);
+  }
   void BuildNativeHome(){
-   NPanel("Home coin plate",nativeHome,14,safeTop+3,92,38,"FFF1D5",19);NIcon("Home coin",nativeHome,19,safeTop+8,28,CrispIcon.Kind.Coin);var homeCoins=NativeField("home/homeCoins",nativeHome,49,safeTop+3,49,38,18,"294B61");homeCoins.resizeTextForBestFit=true;homeCoins.resizeTextMinSize=Mathf.RoundToInt(12*unit);homeCoins.resizeTextMaxSize=Mathf.RoundToInt(18*unit);
-   var settings=ReplaceButton("home","homeSettings",nativeHome,332,safeTop,44,44,"","FFF1D5",CrispIcon.Kind.Gear);
-   ((CrispShape)settings.targetGraphic).Radius=22*unit;var gear=settings.GetComponentInChildren<CrispIcon>();gear.color=Art.Hex("36596A");gear.rectTransform.anchoredPosition=new Vector2(9,-9)*unit;
-   var shadow=nativeHome.Find("HOME_SETTINGS shadow").GetComponent<CrispShape>();shadow.Radius=22*unit;shadow.color=new Color(.18f,.29f,.26f,.12f);
-   NText("Logo shadow",nativeHome,16,safeTop+72,358,67,"PINPOP",58,"294B61");NText("Logo",nativeHome,14,safeTop+67,358,67,"PINPOP",58,"FFF1D5");NText("Festival subtitle",nativeHome,20,safeTop+140,350,26,"BOWLING FESTİVALİ",16,"294B61");
-   float nav=logicalHeight-safeBottom-58;ReplaceButton("home","play",nativeHome,80,nav-108,230,56,"OYNA");NText("Home tagline",nativeHome,20,nav-47,350,30,"Aynı rengi bul, masayı temizle.",15,"294B61",false);
-   NPanel("Navigation",nativeHome,8,nav-4,374,66,"294B61",14);ReplaceButton("home","homeShop",nativeHome,15,nav+2,174,52,"Mağaza","365B70",CrispIcon.Kind.Shop);ReplaceButton("home","homeTab",nativeHome,201,nav+2,174,52,"Harita","466E80",CrispIcon.Kind.Map);
+   var background=NPanel("Festival home backdrop",nativeHome,0,0,390,logicalHeight,"07182A",0);
+   float scale=Mathf.Min(AppRect.width/830,AppRect.height/1895);
+   var scene=CrispUI.Rect("Festival home scene",nativeHome,(AppRect.width-830*scale)/2,(AppRect.height-1895*scale)/2,830*scale,1895*scale).gameObject.AddComponent<Image>();scene.sprite=FestivalArt.Sprite("opening-end");scene.raycastTarget=false;
+   BuildHeaderWallet("home",nativeHome);BuildHeaderSettings("home","homeSettings",nativeHome);
+   float nav=logicalHeight-safeBottom-58,playY=logicalHeight-safeBottom-160;
+   NPanel("Current level shadow",nativeHome,130,playY-43,130,31,"08273F",15);NPanel("Current level rim",nativeHome,129,playY-46,132,32,"F2C66E",16);NPanel("Current level surface",nativeHome,131,playY-44,128,28,"163F61",14);
+   shownHomeLevel=-1;homeLevelLabel=NText("Home current level",nativeHome,133,playY-44,124,28,"",15,"FFF1D5");
+   var play=ReplaceButton("home","play",nativeHome,80,playY,230,60,"OYNA","F5C46B");nativeHome.Find("PLAY shadow").gameObject.SetActive(false);var artwork=(RectTransform)play.targetGraphic.transform;((CrispShape)play.targetGraphic).Radius=15*unit;
+   var inner=NPanel("Play pink surface",artwork,2,2,226,56,"DF3C7C",13);inner.transform.SetAsFirstSibling();var shine=NPanel("Play gloss",artwork,4,3,222,14,"FFB5D2",9);shine.color=new Color(1,.69f,.8f,.45f);shine.transform.SetSiblingIndex(1);
+   var label=play.GetComponentInChildren<Text>();label.fontSize=Mathf.RoundToInt(25*unit);
+   NPanel("Navigation",nativeHome,8,nav-4,374,66,"0B2C49",14);ReplaceButton("home","homeShop",nativeHome,15,nav+2,174,52,"Mağaza","1A4D70",CrispIcon.Kind.Shop);ReplaceButton("home","homeTab",nativeHome,201,nav+2,174,52,"Harita","1A4D70",CrispIcon.Kind.Map);
+   var motion=nativeHome.gameObject.AddComponent<FestivalHomeMotion>();motion.Configure(game,scene.rectTransform,play.GetComponent<RectTransform>());
   }
   void BuildNativeGame(){
    NativeField("game/level",nativeGame,83,safeTop+1,224,29,18,"294B61");
    NPanel("Moves card",nativeGame,135,safeTop+46,120,36,"294B61",12);
    NText("Move caption",nativeGame,142,safeTop+51,62,25,"HAMLE",12);
    NativeField("game/moves",nativeGame,204,safeTop+47,44,34,24);
-   var settings=ReplaceButton("game","settings",nativeGame,336,safeTop+9,38,38,"","FFF1D5",CrispIcon.Kind.Gear);
-   ((CrispShape)settings.targetGraphic).Radius=19*unit;settings.GetComponentInChildren<CrispIcon>().color=Art.Hex("36596A");
-   var settingsShadow=nativeGame.Find("SETTINGS shadow").GetComponent<CrispShape>();settingsShadow.Radius=19*unit;settingsShadow.color=new Color(.18f,.29f,.26f,.12f);
-   NPanel("Coin plate",nativeGame,12,safeTop+9,88,38,"FFF1D5",19);
-   NIcon("Coin",nativeGame,18,safeTop+15,26,CrispIcon.Kind.Coin);
-   var coins=NativeField("game/coins",nativeGame,43,safeTop+9,49,38,14,"49614F");coins.font=CrispUI.Regular;
+   BuildHeaderSettings("game","settings",nativeGame);
+   BuildHeaderWallet("game",nativeGame);
 
    // Translucent individual surfaces separate helpers from the grass without shifting the table.
    var rail=NRect("Helper rail",nativeGame,4,safeTop+57,54,216);
@@ -88,19 +103,20 @@ namespace PinPop {
   CarnivalPopup victoryPopup;readonly System.Collections.Generic.Dictionary<string,CarnivalPopup> settingsPopups=new System.Collections.Generic.Dictionary<string,CarnivalPopup>();
   void RegisterCarnivalButton(string view,string id,Button button){string key=view+"/"+id;buttons[key]=button;buttonImages[key]=(Image)button.targetGraphic;if(!buttonSpecs.ContainsKey(key))buttonSpecs[key]=new ButtonData{id=id,rect=new RectData()};fields[key]=button.GetComponentInChildren<Text>();}
   void BuildNativeWin(){
-   victoryPopup=CarnivalPopup.Create(views["win"],game,CarnivalPopup.ScreenKind.Success,owner.ReturnHome,ContinueCarnivalResult);
+   victoryPopup=CarnivalPopup.Create(views["win"],game,CarnivalPopup.ScreenKind.Success,()=>owner.Navigate(owner.ReturnHome),ContinueCarnivalResult);
    victoryPopup.CloseButton.name="RESULT_HOME";RegisterCarnivalButton("win","continue",victoryPopup.Primary);RegisterCarnivalButton("win","resultHome",victoryPopup.CloseButton);
    fields["win/resultBody"]=victoryPopup.Body;fields["win/resultReward"]=victoryPopup.Reward;winDetail=victoryPopup.Detail;winChest=victoryPopup.Chest;
    fireworks=CreateResultFX(views["win"],false,new Rect(40,305,520,480));flyingCoins=CreateResultFX(views["win"],true,new Rect(40,305,520,480));
   }
   void BuildNativeSettings(string id){
-   var popup=CarnivalPopup.Create(views[id],game,CarnivalPopup.ScreenKind.Settings,owner.CloseOverlays);settingsPopups[id]=popup;popup.CloseButton.name="CLOSE_SETTINGS";RegisterCarnivalButton(id,"closeSettings",popup.CloseButton);
+   var popup=CarnivalPopup.Create(views[id],game,CarnivalPopup.ScreenKind.Settings,()=>owner.Navigate(owner.CloseOverlays));settingsPopups[id]=popup;popup.CloseButton.name="CLOSE_SETTINGS";RegisterCarnivalButton(id,"closeSettings",popup.CloseButton);
    RegisterCarnivalButton(id,"sound",popup.Sound);
-   bool playing=id=="settingsGame";popup.Restart.gameObject.SetActive(playing);popup.Restart.onClick.AddListener(ShowCarnivalRestart);if(!playing){popup.Help.gameObject.SetActive(false);popup.Help=popup.Choice("HELP_SETTINGS",popup.Content,23,239,276,44,"NASIL OYNANIR?",owner.ShowHelp);popup.Help.GetComponentInChildren<Text>().fontSize=13;}
-   int privacyIndex=adPrivacyButtons.FindIndex(b=>b.name=="AD_PRIVACY_"+id);if(privacyIndex>=0){adPrivacyButtons[privacyIndex].gameObject.SetActive(false);adPrivacyButtons[privacyIndex]=popup.Choice("AD_PRIVACY_"+id,popup.Stage,72,592,246,61,"REKLAM TERCİHLERİ",()=>game.RewardedVideo.ShowPrivacyOptions());}
+   bool playing=id=="settingsGame";popup.Restart.gameObject.SetActive(playing);popup.Restart.onClick.AddListener(ShowCarnivalRestart);if(playing){popup.Help.gameObject.SetActive(false);popup.Home=popup.Choice("GO_HOME",popup.Content,23,304,140,44,"MAIN MENU",()=>owner.Navigate(owner.ReturnHome));popup.Home.GetComponentInChildren<Text>().fontSize=11;RegisterCarnivalButton(id,"goHome",popup.Home);}if(!playing){popup.Help.gameObject.SetActive(false);popup.Help=popup.Choice("HELP_SETTINGS",popup.Content,23,304,276,44,"NASIL OYNANIR?",()=>owner.Navigate(owner.ShowHelp));popup.Help.GetComponentInChildren<Text>().fontSize=13;}
+   int privacyIndex=adPrivacyButtons.FindIndex(b=>b.name=="AD_PRIVACY_"+id);if(privacyIndex>=0){adPrivacyButtons[privacyIndex].gameObject.SetActive(false);adPrivacyButtons[privacyIndex]=popup.Choice("AD_PRIVACY_"+id,popup.Stage,72,680,246,44,"REKLAM TERCİHLERİ",()=>game.RewardedVideo.ShowPrivacyOptions());}
 
   }
   void RefreshCrispUI(){if(!crispReady)return;
+   if(homeLevelLabel!=null&&shownHomeLevel!=game.Level){shownHomeLevel=game.Level;homeLevelLabel.text=GameLocalization.Format("BÖLÜM {0}",game.Level+1);}
    foreach(var popup in settingsPopups.Values)if(popup!=null)popup.RefreshSettings();
    for(int i=0;i<3;i++)NextBalls[i].transform.parent.gameObject.SetActive(NextBalls[i].gameObject.activeSelf);
    if(shownSwapStock!=game.SwapCredits){shownSwapStock=game.SwapCredits;bool empty=shownSwapStock<=0;swapStockBadge.color=Art.Hex(empty?"FFD15B":"D8C4F2");swapStockLabel.text=empty?"+":PinPopEconomy.Compact(shownSwapStock);swapStockLabel.fontSize=Mathf.RoundToInt((empty?20:13)*unit);}

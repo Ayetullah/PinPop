@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07182a">
+  <title>PINPOP · Bowling Festivali</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #07182a;
+      color: #fff1d9;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      background: radial-gradient(ellipse at 50% 42%, #102b43, #07182a 72%);
+    }
+
+    #pinpop-frame {
+      position: relative;
+      width: min(100vw, calc(100vh * 830 / 1895));
+      width: min(100vw, calc(100svh * 830 / 1895));
+      aspect-ratio: 830 / 1895;
+      container-type: inline-size;
+      isolation: isolate;
+      overflow: hidden;
+      background: #103757;
+      box-shadow: 0 0 72px #040d1a85;
+    }
+
+    #pinpop-stage {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .lockup {
+      position: absolute;
+      inset: 21% 5% auto;
+      pointer-events: none;
+    }
+
+    .wordmark {
+      --slot-width-ratio: .333;
+      --letter-height: min(21cqw, calc(87cqw / (var(--logo-ratio) + var(--slot-width-ratio))));
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: .65cqw;
+      margin: 0;
+    }
+
+    .wordmark .letters {
+      display: block;
+      flex: none;
+      width: auto;
+      height: var(--letter-height);
+    }
+
+    #pin-slot {
+      flex: none;
+      width: calc(var(--slot-width-ratio) * var(--letter-height));
+      height: calc(.9 * var(--letter-height));
+    }
+
+    .subtitle {
+      margin: .65cqw auto 0;
+      opacity: var(--subtitle-reveal, 0);
+      transform: translateY(calc((1 - var(--subtitle-reveal, 0)) * .75cqw));
+    }
+
+    .subtitle img {
+      display: block;
+      width: 83cqw;
+      height: auto;
+      max-height: 10.5cqw;
+      margin-inline: auto;
+      object-fit: contain;
+    }
+
+    #pinpop-replay {
+      position: absolute;
+      top: 87%;
+      left: 50%;
+      translate: -50% -50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 15px;
+      border: 1px solid #f6dec34d;
+      border-radius: 99px;
+      background: #081f35a3;
+      color: #fff0da;
+      font-family: inherit;
+      font-size: clamp(0.71rem, 3.15cqw, 0.96rem);
+      font-weight: 620;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #pinpop-replay:hover { background: #122f4b; }
+    #pinpop-replay:active { background: #193b58; }
+
+    #pinpop-replay:focus-visible {
+      outline: 2px solid #ffdc9e;
+      outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .subtitle { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="pinpop-frame" aria-label="PINPOP açılış animasyonu">
+    <canvas id="pinpop-stage" width="830" height="1895" aria-hidden="true"></canvas>
+    <header class="lockup">
+      <h1 class="wordmark" aria-label="PINPOP" style="--logo-ratio: 3.701561">
+        <img id="logo-p" class="letters" width="356" height="411" alt="" src="[EMBEDDED IMAGE]">
+        <span id="pin-slot" aria-hidden="true"></span>
+        <img id="logo-npop" class="letters" width="1154" height="407" alt="" src="[EMBEDDED IMAGE]">
+      </h1>
+      <p class="subtitle"><img id="logo-subtitle" width="1500" height="217" alt="BOWLING FESTİVALİ" src="[EMBEDDED IMAGE]"></p>
+    </header>
+    <button id="pinpop-replay" type="button">Tekrar oynat</button>
+  </main>
+  <script>const pinpopArt = {"background": "[EMBEDDED IMAGE]", "pin": "[EMBEDDED IMAGE]"};</script>
+  <script>
+function createPinpopBall(size = 280) {
+    const resolution = Math.max(96, Math.min(512, Math.round(size)));
+    const surface = document.createElement('canvas');
+    surface.width = resolution;
+    surface.height = resolution;
+
+    const texture = surface.getContext('2d');
+    const pixels = texture.createImageData(resolution, resolution);
+    const key = unit(-0.48, -0.58, 0.66);
+    const reflection = unit(key[0], key[1], key[2] + 1);
+    const edgeLight = unit(0.74, -0.33, -0.56);
+    const radiusPixels = resolution / 2;
+
+    function unit(x, y, z) {
+        const length = Math.hypot(x, y, z);
+        return [x / length, y / length, z / length];
+    }
+
+    function encode(channel) {
+        const linear = Math.min(1, Math.max(0, channel));
+        const srgb = linear <= 0.0031308
+            ? 12.92 * linear
+            : 1.055 * Math.pow(linear, 1 / 2.4) - 0.055;
+        return 255 * srgb;
+    }
+
+    // A resin ribbon and its gold inlay share one continuous path around the sphere.
+    const colorStops = [
+        [-1.8, '#73184e'], [-.88, '#a72365'], [-.62, '#d62c78'],
+        [-.35, '#ee4489'], [-.09, '#c92267'], [.078, '#e63782'],
+        [.096, '#f86aa4'], [.106, '#ffbf65'], [.129, '#ffe8b4'],
+        [.141, '#973953'], [.152, '#881b59'], [.206, '#9b2167'],
+        [.252, '#bc3880'], [.286, '#d94892'], [.315, '#af276b'],
+        [.338, '#a02865'], [.348, '#ffd17b'], [.359, '#faaf65'],
+        [.368, '#db3578'], [.50, '#e43c81'], [.79, '#c11c66'],
+        [1.14, '#9c1557'], [1.8, '#85194f']
+    ];
+    const paletteSize = 2048;
+    const palette = new Float32Array(paletteSize * 3);
+    const srgb = new Uint8ClampedArray(4096);
+    const texels = new Float32Array(resolution * resolution * 5);
+    const firstPixel = new Int16Array(resolution);
+    const lastPixel = new Int16Array(resolution);
+    for (let i = 0; i < srgb.length; i++) srgb[i] = encode(i / (srgb.length - 1));
+
+    function linear(byte) {
+        const value = byte / 255;
+        return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+    }
+    const colors = colorStops.map(([, hex]) =>
+        [1, 3, 5].map(offset => linear(parseInt(hex.slice(offset, offset + 2), 16))));
+    let stop = 0;
+    for (let i = 0; i < paletteSize; i++) {
+        const level = -1.8 + 3.6 * i / (paletteSize - 1);
+        while (stop + 2 < colorStops.length && colorStops[stop + 1][0] < level) stop++;
+        const mix = (level - colorStops[stop][0]) / (colorStops[stop + 1][0] - colorStops[stop][0]);
+        for (let c = 0; c < 3; c++) {
+            palette[3 * i + c] = colors[stop][c] + mix * (colors[stop + 1][c] - colors[stop][c]);
+        }
+    }
+
+    // The sphere normals and studio-light reflections do not move with the paint.
+    for (let row = 0; row < resolution; row++) {
+        firstPixel[row] = resolution;
+        const ny = (row + .5) / radiusPixels - 1;
+        for (let col = 0; col < resolution; col++) {
+            const nx = (col + .5) / radiusPixels - 1;
+            const d = nx * nx + ny * ny;
+            const coverage = Math.min(1, .5 + (1 - Math.sqrt(d)) * radiusPixels);
+            if (coverage <= 0) continue;
+            const nz = Math.sqrt(Math.max(0, 1 - d));
+            const index = row * resolution + col;
+            const lit = Math.max(0, nx * key[0] + ny * key[1] + nz * key[2]);
+            const shine = Math.max(0, nx * reflection[0] + ny * reflection[1] + nz * reflection[2]);
+            const rim = Math.max(0, nx * edgeLight[0] + ny * edgeLight[1] + nz * edgeLight[2]);
+            const bounce = Math.max(0, ny) ** 2;
+            texels[index * 5] = nx;
+            texels[index * 5 + 1] = ny;
+            texels[index * 5 + 2] = nz;
+            texels[index * 5 + 3] = .245 + .64 * lit + .10 * Math.max(0, -ny) + .13 * bounce;
+            texels[index * 5 + 4] = .12 * shine ** 12 + .34 * shine ** 84 +
+                .20 * shine ** 300 + .13 * rim ** 4 * (1 - nz) ** 2;
+            pixels.data[index * 4 + 3] = coverage * 255;
+            if (col < firstPixel[row]) firstPixel[row] = col;
+            lastPixel[row] = col;
+        }
+    }
+
+    const starNormal = unit(.42, .28, .86);
+    const [sx, sy, sz] = starNormal;
+    const [tx, , tz] = unit(sz, 0, -sx);
+    const bx = sy * tz, by = sz * tx - sx * tz, bz = -sy * tx;
+    let lastRotation = [];
+
+    function shade(rot) {
+        if (rot.every((v, i) => v === lastRotation[i])) return;
+        lastRotation = rot.slice();
+        const [m0,m1,m2,m3,m4,m5,m6,m7,m8] = rot;
+        const rgba = pixels.data;
+        for (let row = 0; row < resolution; row++) {
+            const end = row * resolution + lastPixel[row];
+            for (let i = row * resolution + firstPixel[row]; i <= end; i++) {
+                const k = i * 5;
+                const nx = texels[k], ny = texels[k + 1], nz = texels[k + 2];
+                // Transpose the spin matrix to sample the same point on the shell.
+                const x = m0*nx + m3*ny + m6*nz;
+                const y = m1*nx + m4*ny + m7*nz;
+                const z = m2*nx + m5*ny + m8*nz;
+                const flow = .78*y + .38*x + .1*z + .24*x*z + .14*(x*x - z*z);
+                const p = 3 * Math.max(0, Math.min(paletteSize - 1, Math.round((flow + 1.8) * (paletteSize - 1) / 3.6)));
+                const pearl = Math.sin(14*flow + 3*x*y + z) * Math.sin(6*flow - 3*z + x);
+                const light = texels[k + 3] * (1 + .095 * pearl);
+                const spec = texels[k + 4];
+                let r = palette[p], g = palette[p + 1], b = palette[p + 2];
+                if (sx*x + sy*y + sz*z > .96) {
+                    const tangent = tx*x + tz*z;
+                    const up = bx*x + by*y + bz*z;
+                    const u = (.986*tangent + .166*up) / .16;
+                    const v = (.986*up - .166*tangent) / .218;
+                    const a = Math.abs(u), h = Math.abs(v);
+                    const edge = Math.max(a, h) + 2.3*Math.min(a, h);
+                    const ink = Math.max(0, Math.min(1, (1.05 - edge) * 15));
+                    const facet = (u * v > 0) === (a > h);
+                    r += (1 - r) * ink;
+                    g += ((facet ? .72 : .49) - g) * ink;
+                    b += ((facet ? .32 : .115) - b) * ink;
+                }
+                const o = i * 4;
+                rgba[o] = srgb[Math.min(4095, Math.round((r*light + spec) * 4095))];
+                rgba[o+1] = srgb[Math.min(4095, Math.round((g*light + .86*spec) * 4095))];
+                rgba[o+2] = srgb[Math.min(4095, Math.round((b*light + .95*spec) * 4095))];
+            }
+        }
+        texture.putImageData(pixels, 0, 0);
+    }
+
+    const fingerWells = [
+        { normal: unit(-0.14, -0.35, 0.93), radius: 0.078 },
+        { normal: unit(0.11, -0.27, 0.96), radius: 0.074 },
+        { normal: unit(-0.04, -0.09, 1), radius: 0.082 }
+    ];
+    const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+    function paintWell(context, well, rotation, radius) {
+        const [x, y, z] = well.normal;
+        const screenX = rotation[0] * x + rotation[1] * y + rotation[2] * z;
+        const screenY = rotation[3] * x + rotation[4] * y + rotation[5] * z;
+        const normalDepth = rotation[6] * x + rotation[7] * y + rotation[8] * z;
+        if (normalDepth <= 0.035) return;
+
+        const width = well.radius * radius;
+        const angle = Math.atan2(screenY, screenX);
+        const cosine = Math.cos(angle);
+        const sine = Math.sin(angle);
+        const projectedKeyX = key[0] * cosine + key[1] * sine;
+        const projectedKeyY = key[1] * cosine - key[0] * sine;
+
+        context.save();
+        context.translate(screenX * radius, screenY * radius);
+        context.rotate(angle);
+        context.scale(normalDepth, 1);
+        context.globalAlpha *= Math.min(1, (normalDepth - 0.035) / 0.13);
+
+        const bevel = context.createLinearGradient(
+            projectedKeyX * width, projectedKeyY * width,
+            -projectedKeyX * width, -projectedKeyY * width
+        );
+        bevel.addColorStop(0, '#5e1638');
+        bevel.addColorStop(0.48, '#9c325d');
+        bevel.addColorStop(1, '#e17b9c');
+        context.fillStyle = bevel;
+        context.beginPath();
+        context.arc(0, 0, width, 0, 2 * Math.PI);
+        context.fill();
+
+        const wellBottom = context.createLinearGradient(
+            -projectedKeyX * width, -projectedKeyY * width,
+            projectedKeyX * width, projectedKeyY * width
+        );
+        wellBottom.addColorStop(0, '#43132b');
+        wellBottom.addColorStop(0.42, '#260c1c');
+        wellBottom.addColorStop(1, '#110811');
+        context.fillStyle = wellBottom;
+        context.beginPath();
+        context.arc(-width * 0.09 * (1 - normalDepth), 0, width * 0.76, 0, 2 * Math.PI);
+        context.fill();
+        context.restore();
+    }
+
+    return function drawPinpopBall(context, ball) {
+        if (!ball || ball.visible === false || !(ball.radius > 0)) return;
+
+        const rotation = ball.rotation || identity;
+        shade(rotation);
+        const radius = ball.radius;
+        context.save();
+        context.translate(ball.x, ball.y - radius);
+        context.drawImage(surface, -radius, -radius, 2 * radius, 2 * radius);
+        context.beginPath();
+        context.arc(0, 0, radius - 0.15, 0, 2 * Math.PI);
+        context.clip();
+
+        for (const well of fingerWells) paintWell(context, well, rotation, radius);
+        context.restore();
+    };
+}
+
+
+const pinpopMotion = (() => {
+  const width = 830;
+  const height = 1895;
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const focalLength = 3000;
+  const horizonY = 130;
+  const pitch = Math.atan((centerY - horizonY) / focalLength);
+  const sinPitch = Math.sin(pitch);
+  const cosPitch = Math.cos(pitch);
+
+  const impactTime = 1.15;
+  const launchTime = 1.26;
+  const seatTime = 2.14;
+  const restingTime = 2.28;
+  const duration = 3.55;
+  const pinFoot = { x: 252, y: 1138 };
+  const defaultPinTarget = { x: 234, y: 566, scale: 0.43 };
+  const contact = [389, 1152];
+  const restingPoint = [411, 1268];
+
+  function groundPoint([x, y]) {
+    const verticalRay = (y - centerY) / focalLength;
+    const depth = 1 / (verticalRay * cosPitch + sinPitch);
+    return {
+      x: (x - centerX) * depth / focalLength,
+      z: (verticalRay * sinPitch - cosPitch) * depth
+    };
+  }
+
+  function project(point) {
+    const depth = sinPitch - point.z * cosPitch;
+    return {
+      x: centerX + focalLength * point.x / depth,
+      y: centerY + focalLength * (cosPitch + point.z * sinPitch) / depth,
+      depth
+    };
+  }
+
+  const restingDepth = project(groundPoint(restingPoint)).depth;
+  const ballRadius = 96 * restingDepth / (focalLength + 96 * sinPitch);
+
+  function multiply(a, b) {
+    return [
+      a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+      a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+      a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+      a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
+    ];
+  }
+
+  function roll(rotation, from, to) {
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 1e-9) return rotation;
+    const halfTurn = distance / (2 * ballRadius);
+    const scale = Math.sin(halfTurn) / distance;
+    return multiply([
+      -dz * scale, sinPitch * dx * scale, cosPitch * dx * scale, Math.cos(halfTurn)
+    ], rotation);
+  }
+
+  function matrix([x, y, z, w]) {
+    return [
+      1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+      2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+      2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)
+    ];
+  }
+
+  function bezier([a, b, c, d], t) {
+    const u = 1 - t;
+    return {
+      x: u ** 3 * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t ** 3 * d.x,
+      z: u ** 3 * a.z + 3 * u * u * t * b.z + 3 * u * t * t * c.z + t ** 3 * d.z
+    };
+  }
+
+  function buildRoll(points, initialRotation) {
+    const controls = points.map(groundPoint);
+    const steps = 160;
+    const samples = [{ point: controls[0], rotation: initialRotation, distance: 0 }];
+    for (let index = 1; index <= steps; index++) {
+      const previous = samples[index - 1];
+      const point = bezier(controls, index / steps);
+      samples.push({
+        point,
+        rotation: roll(previous.rotation, previous.point, point),
+        distance: previous.distance + Math.hypot(point.x - previous.point.x, point.z - previous.point.z)
+      });
+    }
+    return samples;
+  }
+
+  const approach = buildRoll([[776, 1261], [666, 1222], [505, 1148], contact], [0, 0, 0, 1]);
+  const glance = buildRoll([contact, [388, 1184], [411, 1222], restingPoint], approach.at(-1).rotation);
+  // Choose the entry orientation so the finger wells face the viewer when the ball rests.
+  const [finalX, finalY, finalZ, finalW] = glance.at(-1).rotation;
+  const entryOrientation = [-finalX, -finalY, -finalZ, finalW];
+
+  function sampleRoll(samples, progress) {
+    const target = samples.at(-1).distance * progress;
+    let low = 0;
+    let high = samples.length - 1;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (samples[middle].distance < target) low = middle;
+      else high = middle;
+    }
+    const start = samples[low];
+    const end = samples[high];
+    const blend = (target - start.distance) / (end.distance - start.distance);
+    const point = {
+      x: start.point.x + (end.point.x - start.point.x) * blend,
+      z: start.point.z + (end.point.z - start.point.z) * blend
+    };
+    return { point, rotation: roll(start.rotation, start.point, point) };
+  }
+
+  function progressAt(t, initialSlope, finalSlope) {
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return -2 * t3 + 3 * t2 + initialSlope * (t3 - 2 * t2 + t) + finalSlope * (t3 - t2);
+  }
+
+  function smooth(t) {
+    const unit = Math.max(0, Math.min(1, t));
+    return unit * unit * (3 - 2 * unit);
+  }
+
+  function pinAt(time, target) {
+    const launchX = pinFoot.x - 5;
+    if (time < launchTime) {
+      const recoil = smooth((time - impactTime) / (launchTime - impactTime));
+      return {
+        x: pinFoot.x - 5 * recoil,
+        y: pinFoot.y,
+        angle: -0.105 * recoil,
+        scale: 1,
+        stretch: 1 - 0.045 * recoil,
+        shadow: 1
+      };
+    }
+    if (time < seatTime) {
+      const flight = (time - launchTime) / (seatTime - launchTime);
+      const ramp = 0.11;
+      const impulse = flight < ramp ? flight * flight / (2 * ramp) : flight - ramp / 2;
+      const t = impulse / (1 - ramp / 2);
+      const arc = Math.sin(Math.PI * t);
+      const rise = pinFoot.y - target.y;
+      // A short drop into the slot follows the apex of the upward flight.
+      const seatSpeed = 164;
+      return {
+        x: launchX + (target.x - launchX) * smooth(t) - 23 * arc * arc * (1 - 0.48 * t),
+        y: pinFoot.y - (2 * rise + seatSpeed) * t + (rise + seatSpeed) * t * t,
+        angle: -0.105 * (1 - t) ** 1.5 + 0.11 * arc,
+        scale: 1 + (target.scale - 1) * (1 - (1 - t) ** 1.7),
+        stretch: 1 - 0.045 * (1 - t) ** 6 + 0.055 * arc * arc,
+        shadow: 1 - smooth(t / 0.24)
+      };
+    }
+    const settle = Math.min(1, (time - seatTime) / 0.19);
+    return {
+      x: target.x,
+      y: target.y,
+      angle: 0,
+      scale: target.scale,
+      stretch: 1 - 0.085 * Math.sin(2 * Math.PI * settle) * (1 - settle) ** 1.5,
+      shadow: 0
+    };
+  }
+
+  function poseAt(time, target = defaultPinTarget) {
+    const t = Number.isFinite(time) ? Math.max(0, Math.min(duration, time)) : 0;
+    const state = t < impactTime
+      ? sampleRoll(approach, progressAt(t / impactTime, 0.45, 1.18))
+      : sampleRoll(glance, progressAt(Math.min(1, (t - impactTime) / (restingTime - impactTime)), 1.42, 0));
+    const point = project(state.point);
+    const radius = focalLength * ballRadius / (point.depth - ballRadius * sinPitch);
+    return {
+      ball: {
+        x: point.x,
+        y: point.y,
+        centerY: point.y - radius,
+        radius,
+        rotation: matrix(multiply(state.rotation, entryOrientation)),
+        visible: point.x + radius > 0 && point.x - radius < width
+      },
+      pin: pinAt(t, target),
+      subtitleReveal: smooth((t - seatTime) / 0.25),
+      duration
+    };
+  }
+
+  return poseAt;
+})();
+
+
+const drawPennants = (() => {
+    const states = new WeakMap();
+    const designWidth = 830;
+    const designHeight = 1894;
+
+    function smooth(from, to, value) {
+        const sample = Math.max(0, Math.min(1, (value - from) / (to - from)));
+        return sample * sample * (3 - 2 * sample);
+    }
+
+    function clothCoverage(red, green, blue) {
+        const cyan = smooth(89.25, 124.95, green) * smooth(33.15, 68.85, blue - red);
+        const warm = smooth(91.8, 145.35, red) * smooth(12.75, 48.45, red - blue);
+        return Math.max(cyan, warm);
+    }
+
+    function createState(context, image) {
+        const { width, height } = context.canvas;
+        const unitX = width / designWidth;
+        const unitY = height / designHeight;
+        const top = Math.floor(203 * unitY);
+        const rows = Math.ceil(332 * unitY) - top;
+        const tile = document.createElement('canvas');
+        tile.width = width;
+        tile.height = rows;
+        const tileContext = tile.getContext('2d', { willReadFrequently: true });
+        tileContext.drawImage(image, 0, -top, width, height);
+
+        const source = tileContext.getImageData(0, 0, width, rows).data;
+        const output = tileContext.createImageData(width, rows);
+        output.data.set(source);
+        const fabric = new Float32Array(width * rows);
+        const edges = new Float32Array(width * rows);
+        for (let i = 0; i < fabric.length; i++) {
+            const color = i * 4;
+            fabric[i] = clothCoverage(source[color], source[color + 1], source[color + 2]);
+        }
+        for (let row = 0; row < rows; row++) {
+            const upper = Math.max(0, row - 2) * width;
+            const lower = Math.min(rows - 1, row + 2) * width;
+            for (let col = 0; col < width; col++) {
+                const left = Math.max(0, col - 2);
+                const right = Math.min(width - 1, col + 2);
+                edges[row * width + col] = Math.max(fabric[upper + left], fabric[upper + right],
+                    fabric[lower + left], fabric[lower + right]);
+            }
+        }
+
+        const indices = new Int32Array(width * rows);
+        const wave = new Float32Array(width * rows * 7);
+        let count = 0;
+        for (let row = 0; row < rows; row++) {
+            const y = (row + top + 0.5) / unitY;
+            for (let col = 0; col < width; col++) {
+                const x = (col + 0.5) / unitX;
+                const arch = 2 * x / designWidth - 1;
+                const below = y - (255 - 47 * arch * arch);
+                if (below <= 5 || below >= 69) continue;
+                const weight = smooth(5, 43, below) * (1 - smooth(49, 69, below));
+                const phase = 0.017 * x + 0.075 * below;
+                const ripple = -0.022 * x + 0.10 * below;
+                const fold = 0.021 * x - 0.042 * below;
+                const at = count * 7;
+                indices[count++] = row * width + col;
+                wave[at] = weight;
+                wave[at + 1] = Math.sin(phase);
+                wave[at + 2] = Math.cos(phase);
+                wave[at + 3] = Math.sin(ripple);
+                wave[at + 4] = Math.cos(ripple);
+                wave[at + 5] = Math.sin(fold);
+                wave[at + 6] = Math.cos(fold);
+            }
+        }
+
+        return { image, width, height, top, rows, unitX, unitY, tile, tileContext, source,
+            output, wave, indices, fabric, edges, count, lastTime: NaN };
+    }
+
+    function animate(state, time) {
+        const { width, rows, unitX, unitY, source, output, tileContext, wave, indices, fabric, edges, count } = state;
+        const data = output.data;
+        const sinPhase = Math.sin(3.1 * time);
+        const cosPhase = Math.cos(3.1 * time);
+        const sinRipple = Math.sin(4.6 * time);
+        const cosRipple = Math.cos(4.6 * time);
+        const sinFold = Math.sin(3.7 * time);
+        const cosFold = Math.cos(3.7 * time);
+        for (let i = 0; i < count; i++) {
+            const at = i * 7;
+            const pixel = indices[i];
+            const row = Math.floor(pixel / width);
+            const col = pixel - row * width;
+            const weight = wave[at];
+            const waveSin = sinPhase * wave[at + 2] + cosPhase * wave[at + 1];
+            const waveCos = cosPhase * wave[at + 2] - sinPhase * wave[at + 1];
+            const ripple = sinRipple * wave[at + 4] + cosRipple * wave[at + 3];
+            const fold = sinFold * wave[at + 6] + cosFold * wave[at + 5];
+            const x = Math.min(width - 1.001, Math.max(0, col + (6.5 * waveSin + 2 * ripple) * weight * unitX));
+            const y = Math.min(rows - 1.001, Math.max(0, row + (1.7 * fold + 0.75 * ripple) * weight * unitY));
+            const x0 = Math.floor(x);
+            const y0 = Math.floor(y);
+            const mixX = x - x0;
+            const mixY = y - y0;
+            const corner = 4 * (y0 * width + x0);
+            const lower = corner + width * 4;
+            const a = (1 - mixX) * (1 - mixY);
+            const b = mixX * (1 - mixY);
+            const c = (1 - mixX) * mixY;
+            const d = mixX * mixY;
+            const red = a * source[corner] + b * source[corner + 4] + c * source[lower] + d * source[lower + 4];
+            const green = a * source[corner + 1] + b * source[corner + 5] + c * source[lower + 1] + d * source[lower + 5];
+            const blue = a * source[corner + 2] + b * source[corner + 6] + c * source[lower + 2] + d * source[lower + 6];
+            const target = 4 * pixel;
+            const restRed = source[target];
+            const restGreen = source[target + 1];
+            const restBlue = source[target + 2];
+            const cloth = clothCoverage(red, green, blue);
+            const moved = y0 * width + x0;
+            const movedEdge = a * edges[moved] + b * edges[moved + 1]
+                + c * edges[moved + width] + d * edges[moved + width + 1];
+            const affected = Math.max(cloth, fabric[pixel], edges[pixel], movedEdge);
+            const gain = 1 + (0.038 * waveCos - 0.007) * weight * cloth;
+            data[target] = restRed + (red * gain - restRed) * affected;
+            data[target + 1] = restGreen + (green * gain - restGreen) * affected;
+            data[target + 2] = restBlue + (blue * gain - restBlue) * affected;
+        }
+        tileContext.putImageData(output, 0, 0);
+        state.lastTime = time;
+    }
+
+    return function paintPennants(context, image, time) {
+        if (context.canvas.width < 12 || context.canvas.height < 60) return;
+        let state = states.get(context);
+        if (!state || state.image !== image || state.width !== context.canvas.width || state.height !== context.canvas.height) {
+            state = createState(context, image);
+            states.set(context, state);
+        }
+        if (state.lastTime !== time) animate(state, time);
+        context.drawImage(state.tile, 0, state.top);
+    };
+})();
+
+
+function drawFestivalLoading(ctx, progress) {
+    const value = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+
+    function capsule(x, y, width, height, radius) {
+        const r = Math.min(radius, width / 2, height / 2);
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, r);
+    }
+
+    function gradient(y0, y1, stops) {
+        const paint = ctx.createLinearGradient(0, y0, 0, y1);
+        for (const [offset, color] of stops) paint.addColorStop(offset, color);
+        return paint;
+    }
+
+    ctx.save();
+    ctx.translate(415, 1540);
+    ctx.fillStyle = 'rgba(24, 12, 28, .48)';
+    capsule(-216, -13.8, 432, 30.4, 15.2);
+    ctx.fill();
+
+    ctx.fillStyle = gradient(-16, 15, [
+        [0, '#fdf0bb'], [0.17, '#f8ce82'], [0.47, '#d69b57'],
+        [0.76, '#af7043'], [1, '#805036']
+    ]);
+    capsule(-216.5, -16, 433, 30.8, 15.4);
+    ctx.fill();
+
+    ctx.fillStyle = gradient(-13.6, 13, [
+        [0, '#a5663f'], [0.22, '#deb176'], [0.76, '#c28e54'], [1, '#edae63']
+    ]);
+    capsule(-213.6, -13.6, 427.2, 26.6, 13.3);
+    ctx.fill();
+
+    ctx.fillStyle = gradient(-11.5, 11.4, [
+        [0, '#211221'], [0.3, '#31182a'], [0.72, '#45223a'], [1, '#52304a']
+    ]);
+    capsule(-211, -11.5, 422, 22.9, 11.45);
+    ctx.fill();
+
+    if (value > 0) {
+        const left = -209.8;
+        const fillWidth = 419.6 * value;
+        const right = left + fillWidth;
+        capsule(left, -10.2, fillWidth, 20.4, 10.2);
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = gradient(-10.2, 10.2, [
+            [0, '#ffd1e1'], [0.17, '#ff96bf'], [0.37, '#ef5188'],
+            [0.63, '#cb3167'], [1, '#94214e']
+        ]);
+        ctx.fillRect(left, -10.2, fillWidth, 20.4);
+
+        const shineX = right - Math.min(7, fillWidth * 0.3);
+        const shineY = -4.2;
+        const glow = ctx.createRadialGradient(shineX, shineY, 0, shineX, shineY, 14);
+        glow.addColorStop(0, 'rgba(255, 235, 213, .7)');
+        glow.addColorStop(0.32, 'rgba(255, 202, 192, .37)');
+        glow.addColorStop(1, 'rgba(255, 168, 180, 0)');
+        ctx.globalAlpha *= Math.min(1, fillWidth / 23) * (1 - 0.28 * value);
+        ctx.fillStyle = glow;
+        ctx.fillRect(shineX - 14, shineY - 14, 28, 28);
+        ctx.fillStyle = 'rgba(255, 244, 224, .75)';
+        ctx.beginPath();
+        ctx.ellipse(shineX - 0.5, shineY - 1.3, 2.8, 1.03, 0, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+
+(() => {
+    const frame = document.getElementById('pinpop-frame');
+    const canvas = document.getElementById('pinpop-stage');
+    const slot = document.getElementById('pin-slot');
+    const replay = document.getElementById('pinpop-replay');
+    const logoImages = frame.querySelectorAll('.lockup img');
+    const context = canvas.getContext('2d', { alpha: false });
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const playLength = pinpopMotion(0).duration;
+    const pinFoot = { x: 60, y: 304 };
+    const drawBall = createPinpopBall(256);
+    const board = new Path2D('M126 1027 H702 L787 1295 H41 Z');
+
+    let background;
+    let pinSprite;
+    let animationFrame = 0;
+    let lastTime = 0;
+    let titleTarget;
+
+    function measureTitleSlot() {
+        const stageBounds = canvas.getBoundingClientRect();
+        const bounds = slot.getBoundingClientRect();
+        if (!stageBounds.width || !bounds.height) return;
+        const unitsX = canvas.width / stageBounds.width;
+        const unitsY = canvas.height / stageBounds.height;
+        // The artwork has a five-pixel transparent inset above the crown.
+        const scale = bounds.height * unitsY / 298;
+        titleTarget = {
+            x: (bounds.left + bounds.width / 2 - stageBounds.left) * unitsX,
+            y: (bounds.bottom - stageBounds.top) * unitsY + 2 * scale,
+            scale
+        };
+        if (pinSprite) drawFrame(lastTime);
+    }
+
+    function loadImage(source) {
+        return new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = reject;
+            image.src = source;
+        });
+    }
+
+    function drawShadow(x, y, width, depth, opacity) {
+        context.save();
+        context.translate(x, y);
+        context.scale(width, depth);
+        const gradient = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+        gradient.addColorStop(0, `rgba(88, 37, 14, ${opacity})`);
+        gradient.addColorStop(0.42, `rgba(106, 50, 17, ${opacity * 0.63})`);
+        gradient.addColorStop(0.78, `rgba(112, 53, 23, ${opacity * 0.19})`);
+        gradient.addColorStop(1, 'rgba(112, 53, 23, 0)');
+        context.fillStyle = gradient;
+        context.fillRect(-1, -1, 2, 2);
+        context.restore();
+    }
+
+    function drawPin(pin) {
+        context.save();
+        context.translate(pin.x, pin.y);
+        context.rotate(pin.angle);
+        context.scale(pin.scale / Math.sqrt(pin.stretch), pin.scale * pin.stretch);
+        context.drawImage(pinSprite, -pinFoot.x, -pinFoot.y);
+        context.restore();
+    }
+
+    function drawFrame(time) {
+        lastTime = time;
+        const { ball, pin, subtitleReveal } = pinpopMotion(time, titleTarget);
+        frame.style.setProperty('--subtitle-reveal', String(subtitleReveal));
+        context.drawImage(background, 0, 0, canvas.width, canvas.height);
+        drawPennants(context, background, reduceMotion.matches ? 0 : time);
+        const progress = Math.min(1, time / playLength);
+        drawFestivalLoading(context, progress);
+        context.save();
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillStyle = '#ffebbc';
+        context.font = 'bold 22px system-ui, sans-serif';
+        context.fillText(progress >= 1 ? 'HAZIR' : 'YÜKLENİYOR', 415, 1494);
+        context.restore();
+
+        context.save();
+        context.clip(board);
+        if (pin.shadow > 0) {
+            const softness = 1 - pin.shadow;
+            drawShadow(257, 1138, 68 + 18 * softness, 18 + 6 * softness, 0.47 * pin.shadow);
+        }
+        if (ball.visible !== false) {
+            drawShadow(ball.x + ball.radius * 0.19, ball.y, ball.radius * 0.98,
+                ball.radius * 0.27, 0.48);
+            drawShadow(ball.x, ball.y - 1, ball.radius * 0.54, ball.radius * 0.09, 0.25);
+        }
+        context.restore();
+
+        if (ball.y < pin.y) {
+            drawBall(context, ball);
+            drawPin(pin);
+        } else {
+            drawPin(pin);
+            drawBall(context, ball);
+        }
+    }
+
+    function showEnd() {
+        cancelAnimationFrame(animationFrame);
+        frame.classList.remove('is-playing');
+        drawFrame(playLength);
+        frame.dataset.playback = 'complete';
+    }
+
+    function play() {
+        cancelAnimationFrame(animationFrame);
+        if (reduceMotion.matches) {
+            showEnd();
+            return;
+        }
+
+        frame.dataset.playback = 'playing';
+        frame.classList.remove('is-playing');
+        void frame.offsetWidth;
+        frame.classList.add('is-playing');
+
+        drawFrame(0);
+        const started = performance.now();
+        function advance(now) {
+            const time = Math.min(playLength, (now - started) / 1000);
+            drawFrame(time);
+            if (time < playLength) {
+                animationFrame = requestAnimationFrame(advance);
+            } else {
+                frame.dataset.playback = 'complete';
+                const wave = stamp => {
+                    drawPennants(context, background, (stamp - started) / 1000);
+                    animationFrame = requestAnimationFrame(wave);
+                };
+                animationFrame = requestAnimationFrame(wave);
+            }
+        }
+        animationFrame = requestAnimationFrame(advance);
+    }
+
+    replay.disabled = true;
+    Promise.all([
+        loadImage(pinpopArt.background),
+        loadImage(pinpopArt.pin),
+        ...Array.from(logoImages, image => image.decode())
+    ]).then(images => {
+        [background, pinSprite] = images;
+        measureTitleSlot();
+        const resizeObserver = new ResizeObserver(measureTitleSlot);
+        resizeObserver.observe(frame);
+        resizeObserver.observe(slot);
+        replay.disabled = false;
+        replay.addEventListener('click', play);
+        reduceMotion.addEventListener('change', () => {
+            if (reduceMotion.matches) showEnd();
+        });
+        play();
+    }).catch(error => {
+        frame.dataset.playback = 'error';
+        console.error('PINPOP görselleri yüklenemedi.', error);
+    });
+})();
+
+</script>
+</body>
+</html>

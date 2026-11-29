@@ -1,0 +1,36 @@
+{
+  "reference": "/Users/ayetullah/.codex/attachments/bc3d94d7-5077-43f7-bf21-cd21ac86e2ac/image-1.png",
+  "nativeBuildSucceeded": true,
+  "checksPassed": 121,
+  "checksFailed": 0,
+  "sizes": [
+    [
+      320,
+      568
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      1170,
+      2532
+    ]
+  ],
+  "screens": [
+    "home",
+    "game"
+  ],
+  "balances": [
+    0,
+    240,
+    1000,
+    12500,
+    999999
+  ],
+  "sourceSha256": {
+    "Assets/Scripts/HtmlCrispHUD.cs": "089dc564cff4b80dc4d31a9de12f367c639b6f5866e649215ebd5fd062e7678b",
+    "Assets/Scripts/CrispUI.cs": "b2057a0abffb1b7f2a8cc209228514745271439254e2b133b1da659d978f10a8",
+    "Assets/Scripts/HeaderStyleReview.cs": "e00b0424c288b04cef046bcecf9c1ca9b6f9f40faad5f76f082a4a9dc08c3cf4"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "nativeRuntimePassed": 82,
+  "nativeRuntimeFailed": 0,
+  "editorPassed": 21,
+  "editorFailed": 0,
+  "removedText": "Match the color. Clear the table.",
+  "sourceSha256": {
+    "Assets/Scripts/FestivalHomeMotion.cs": "d6d72d9213cb0ab383ffe985516c635b09fe0303d4b79ca8ae28b928b4ceed94",
+    "Assets/Scripts/HtmlCrispHUD.cs": "66370a4e965a3ee607d93407bc9f56311644a88e2a467e485b1012164c1106a4",
+    "Assets/Editor/HomeMotionEditorReview.cs": "66a2b2fbaa4da891bee571abc3946287043adf8ce027cf43a0428d67c52b15cb"
+  }
+}

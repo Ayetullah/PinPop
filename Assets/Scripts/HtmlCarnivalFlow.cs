@@ -16,7 +16,7 @@ namespace PinPop {
   void CancelCarnivalRestart(){if(overlay!="restart")return;Time.timeScale=0;Overlay("settingsGame");}
   void ContinueCarnivalResult(){
    if(game.Transitioning)return;
-   if(resultWin&&AdventureRules.FinalLevel(game.Level)){owner.ReturnHome();game.GetComponent<AdventureHUD>().ShowMap();return;}
+   if(resultWin&&AdventureRules.FinalLevel(game.Level)){owner.Navigate(()=>{owner.ReturnHome();game.GetComponent<AdventureHUD>().ShowMap();});return;}
    // Real progression: the band becomes playable in level 7. Replays after the
    // lesson was seen must never reopen an obsolete unlock teaser.
    if(resultWin&&game.Level<6&&game.HighestLevel<=6&&(game.Adventure.Data.lessons&(1<<7))==0){featureProgressPopup.SetProgress((game.Level+1)/6f);Time.timeScale=0;Overlay("featureProgress");return;}

@@ -1,0 +1,23 @@
+{
+  "sourceHTML": "/Users/ayetullah/Downloads/pinpop-splash.html",
+  "animationDerivedFromSourceJavaScript": true,
+  "englishSubtitle": {
+    "mode": "built-in imagegen",
+    "source": "/Users/ayetullah/.codex/generated_images/01a1f327-7174-7d42-8c17-ba594de78a1b/exec-795e123e-f231-49a4-8bb1-5a3b54d0e96e.png",
+    "text": "BOWLING FESTIVAL"
+  },
+  "nativeChecksPassed": 18,
+  "nativeChecksFailed": 0,
+  "iOSStoryboardCompiled": true,
+  "physicalDeviceTestPerformed": false,
+  "sourceSha256": {
+    "Assets/Scripts/PinPopSplash.cs": "725511443beac030006827fc0d576f21dad7d789b83e6136e717f53cbcd53c14",
+    "Assets/Scripts/ReferenceSplashReview.cs": "de78c5c0cdfbbce75f71628746b7a126454ee84d28a94709eaa21c9fb868643f",
+    "Assets/Resources/StartupReference/opening.mp4": "c497daf8ff7eb0319a2d9d78db8b00512b96b2e935dd571237a12c2970efd24a",
+    "Assets/Resources/StartupReference/opening-start.png": "ddcbb10a4fb394c92f3becafa22b33d2f7f454d3b48cbc6f8f11a82d78f83ab8",
+    "Assets/Resources/StartupReference/opening-end.png": "4fb2130f48d68ceb5f6edc54ed1128de9c122faba5cfad5afe642c7853b9d077",
+    "Assets/Resources/StartupReference/subtitle-en.png": "6cde6ce641bc85181be0f19141e61a42680ef52cf82737bf2a1b3219f75c62b4",
+    "Assets/Editor/IOSLaunchScreen.cs": "e64f8c19a33c45efafe682298e43ed0a95716f6551df10fba3246f33f6f9160a",
+    "Documentation/References/PinPopSplash/pinpop-splash.html": "809feeb375813b48d42ff0fbd08f44138f68e1267f3feb8930c191f37c52a21b"
+  }
+}

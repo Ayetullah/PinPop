@@ -1,0 +1,3 @@
+const fs=require('fs'),vm=require('vm');const {createCanvas}=require(process.env.PINPOP_CANVAS_MODULE||'@napi-rs/canvas');
+const html=fs.readFileSync('Documentation/References/PinPopSplash/pinpop-splash.html','utf8');const code=html.slice(html.indexOf('function createPinpopBall('),html.indexOf('const drawPennants ='))+';({paint:createPinpopBall,motion:pinpopMotion})';
+const engine=vm.runInNewContext(code,{document:{createElement:()=>createCanvas(300,150)}});const surface=createCanvas(512,512);const paint=engine.paint(512);paint(surface.getContext('2d'),{x:256,y:508,radius:250,rotation:engine.motion(3.55).ball.rotation});fs.writeFileSync('Assets/Resources/StartupReference/transition-ball.png',surface.toBuffer('image/png'));

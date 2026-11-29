@@ -18,21 +18,19 @@ namespace PinPop {
   public static bool IsNativeLanguageName(string value){foreach(var choice in SupportedLanguages)if(choice.nativeName==value)return true;return false;}
   static Dictionary<string,string> english,singular;
   static HashSet<string> englishValues;
-  static string language;
   public const string PreferenceKey="PinPop.Language";
   public static event Action Changed;
-  public static string PreferenceCode {get{string value=PlayerPrefs.GetString(PreferenceKey,"auto");return Supports(value)?value:"auto";}}
-  public static void SetPreference(string value){if(value!="auto"&&!Supports(value))throw new ArgumentException("Unsupported language preference",nameof(value));if(PreferenceCode==value)return;PlayerPrefs.SetString(PreferenceKey,value);PlayerPrefs.Save();language=null;Changed?.Invoke();}
-  public static string Resolve(SystemLanguage device)=>device==SystemLanguage.Turkish?"tr":"en";
-  public static string LanguageCode {get {
-   if(language==null){language=PreferenceCode; if(language!="auto")return language;language=Resolve(Application.systemLanguage);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-    string review=Environment.GetEnvironmentVariable("PINPOP_REVIEW_LANGUAGE");if(review=="en"||review=="tr")language=review;
-#endif
-   }return language;
-  }}
-  public static bool Turkish=>LanguageCode=="tr";
-  public static CultureInfo Culture=>CultureInfo.GetCultureInfo(Turkish?"tr-TR":"en-US");
+  // English is the only shipped language, including installations with a legacy Turkish preference.
+  public static string PreferenceCode=>"en";
+  public static void SetPreference(string value){
+   if(value!="en"&&value!="tr"&&value!="auto")throw new ArgumentException("Unsupported language preference",nameof(value));
+   if(PlayerPrefs.GetString(PreferenceKey,"")=="en")return;
+   PlayerPrefs.SetString(PreferenceKey,"en");PlayerPrefs.Save();Changed?.Invoke();
+  }
+  public static string Resolve(SystemLanguage device)=>"en";
+  public static string LanguageCode=>"en";
+  public static bool Turkish=>false;
+  public static CultureInfo Culture=>CultureInfo.GetCultureInfo("en-US");
   public static IReadOnlyDictionary<string,string> English {get{Load();return english;}}
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
   public static readonly HashSet<string> UntranslatedSources=new HashSet<string>();

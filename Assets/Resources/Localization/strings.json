@@ -1200,7 +1200,7 @@
     },
     {
       "source": "Ses efektleri",
-      "en": "Sound effects"
+      "en": "Sound"
     },
     {
       "source": "Envanter: {0}",
@@ -1229,6 +1229,34 @@
     {
       "source": "Ödül hazır · +3 hamle",
       "en": "Reward ready · +3 moves"
+    },
+    {
+      "source": "Müzik",
+      "en": "Music"
+    },
+    {
+      "source": "Titreşim",
+      "en": "Vibration"
+    },
+    {
+      "source": "LOADING",
+      "en": "LOADING"
+    },
+    {
+      "source": "READY",
+      "en": "READY"
+    },
+    {
+      "source": "TRY AGAIN",
+      "en": "TRY AGAIN"
+    },
+    {
+      "source": "Unable to load. Try again.",
+      "en": "Unable to load. Try again."
+    },
+    {
+      "source": "MAIN MENU",
+      "en": "MAIN MENU"
     }
   ]
 }

@@ -48,7 +48,7 @@ namespace PinPop {
   }
  }
  public sealed class CrispIcon:MaskableGraphic {
-  public enum Kind {Palette,Rainbow,Pocket,Moves,Star,Swap,Gear,Shop,Home,Coin,Close,Map,ChevronDown,Check,Globe}
+  public enum Kind {Palette,Rainbow,Pocket,Moves,Star,Swap,Gear,Shop,Home,Coin,Close,Map,ChevronDown,Check,Globe,Speaker,Music,Vibration}
   public Kind Symbol;
   Vector2 Map(Vector2 p){var r=rectTransform.rect;float s=Mathf.Min(r.width,r.height)/100;return r.center+(p-Vector2.one*50)*s;}
   void Poly(VertexHelper v,Color c,params Vector2[] p){
@@ -66,15 +66,37 @@ namespace PinPop {
    for(int i=0;i<=steps;i++){float angle=Mathf.Lerp(start,end,i/(float)steps)*Mathf.Deg2Rad;var d=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));var center=new Vector2(50,45);v.AddVert(Map(center+d*(radius-thickness*.5f-pixel)),clear,Vector2.zero);v.AddVert(Map(center+d*(radius-thickness*.5f)),c,Vector2.zero);v.AddVert(Map(center+d*(radius+thickness*.5f)),c,Vector2.zero);v.AddVert(Map(center+d*(radius+thickness*.5f+pixel)),clear,Vector2.zero);if(i>0){int n=first+(i-1)*4;for(int strip=0;strip<3;strip++){v.AddTriangle(n+strip,n+strip+4,n+strip+1);v.AddTriangle(n+strip+1,n+strip+4,n+strip+5);}}}
    float a=start*Mathf.Deg2Rad,b=end*Mathf.Deg2Rad;Disc(v,50+Mathf.Cos(a)*radius,45+Mathf.Sin(a)*radius,thickness*.5f,c);Disc(v,50+Mathf.Cos(b)*radius,45+Mathf.Sin(b)*radius,thickness*.5f,c);
   }
+  void GoldDisc(VertexHelper v,float x,float y,float radius,Color center,Color edge){
+   int first=v.currentVertCount;v.AddVert(Map(new Vector2(x,y)),center,Vector2.zero);
+   for(int i=0;i<=64;i++){float a=i*Mathf.PI*2/64;var tint=Color.Lerp(edge,Art.Hex("FFDE67"),(Mathf.Sin(a)+1)*.25f);v.AddVert(Map(new Vector2(x+Mathf.Cos(a)*radius,y+Mathf.Sin(a)*radius)),tint,Vector2.zero);if(i>0)v.AddTriangle(first,first+i,first+i+1);}
+  }
+  void GearBand(VertexHelper v,Vector2 offset,Color fill,Color edge){
+   const int steps=144;int first=v.currentVertCount;float pixel=100/Mathf.Max(1,rectTransform.rect.width);var clear=edge;clear.a=0;
+   for(int i=0;i<=steps;i++){
+    float a=i*Mathf.PI*2/steps;var d=new Vector2(Mathf.Cos(a),Mathf.Sin(a));float tooth=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.35f,.35f,Mathf.Cos(a*6))),outer=34+10*tooth;
+    var center=new Vector2(50,52)+offset;
+    foreach(float radius in new[]{outer+pixel,outer,outer-1.5f,17.5f,16,16-pixel})v.AddVert(Map(center+d*radius),radius>outer||radius<16?clear:radius==outer||radius==16?edge:fill,Vector2.zero);
+    if(i>0){int at=first+(i-1)*6;for(int band=0;band<5;band++){v.AddTriangle(at+band,at+band+6,at+band+1);v.AddTriangle(at+band+1,at+band+6,at+band+7);}}
+   }
+  }
   protected override void OnPopulateMesh(VertexHelper v){v.Clear();var c=color;var dark=Art.Hex("294B61");
    switch(Symbol){
+    case Kind.Speaker:Poly(v,c,new Vector2(14,38),new Vector2(34,38),new Vector2(58,18),new Vector2(58,82),new Vector2(34,62),new Vector2(14,62));Arc(v,28,-52,52,6,c);Arc(v,42,-50,50,5,c);break;
+    case Kind.Music:Line(v,new Vector2(40,28),new Vector2(40,78),7,c);Line(v,new Vector2(40,78),new Vector2(78,87),8,c);Line(v,new Vector2(78,87),new Vector2(78,37),7,c);Disc(v,29,25,13,c);Disc(v,67,34,13,c);break;
+    case Kind.Vibration:Poly(v,c,new Vector2(30,13),new Vector2(70,13),new Vector2(70,87),new Vector2(30,87));Poly(v,Art.Hex("FFF8E5"),new Vector2(35,23),new Vector2(65,23),new Vector2(65,77),new Vector2(35,77));for(int side=0;side<2;side++){float x=side==0?17:83;Line(v,new Vector2(x,27),new Vector2(x+(side==0?-7:7),40),4,c);Line(v,new Vector2(x+(side==0?-7:7),40),new Vector2(x,53),4,c);Line(v,new Vector2(x,53),new Vector2(x+(side==0?-7:7),66),4,c);}break;
     case Kind.Palette:Disc(v,50,50,39,c);Disc(v,32,61,9,Art.Colors[0]);Disc(v,57,72,9,Art.Colors[1]);Disc(v,75,48,9,Art.Colors[2]);Disc(v,49,31,9,Art.Hex("F4BD49"));Disc(v,25,35,8,dark);break;
     case Kind.Rainbow:Arc(v,37,0,180,12,Art.Hex("EF8B9C"));Arc(v,24,0,180,11,Art.Hex("F4BD49"));Arc(v,12,0,180,10,Art.Hex("66D3CE"));Disc(v,13,39,13,c);Disc(v,87,39,13,c);break;
     case Kind.Pocket:Poly(v,c,new Vector2(15,62),new Vector2(85,62),new Vector2(80,23),new Vector2(50,10),new Vector2(20,23));Line(v,new Vector2(20,63),new Vector2(80,63),7,Art.Hex("F4BD49"));Disc(v,50,82,9,c);Line(v,new Vector2(50,74),new Vector2(50,51),10,c);break;
     case Kind.Moves:Arc(v,35,35,320,9,c);Poly(v,c,new Vector2(84,66),new Vector2(87,89),new Vector2(63,80));Line(v,new Vector2(37,46),new Vector2(63,46),7,c);Line(v,new Vector2(50,33),new Vector2(50,59),7,c);break;
-    case Kind.Star:case Kind.Coin:if(Symbol==Kind.Coin){Disc(v,50,50,44,Art.Hex("F4BD49"));c=Art.Hex("946627");}var pts=new Vector2[10];for(int i=0;i<10;i++){float a=(90+i*36)*Mathf.Deg2Rad,r=i%2==0?40:19;pts[i]=new Vector2(50+Mathf.Cos(a)*r,50+Mathf.Sin(a)*r);}Poly(v,c,pts);break;
+    case Kind.Coin:
+     Disc(v,51,46,44,new Color(.22f,.16f,.05f,.22f));
+     Disc(v,50,50,44,Art.Hex("A96C16"));Disc(v,49,53,42,Art.Hex("FFE785"));
+     GoldDisc(v,50,51,39,Art.Hex("F7BC33"),Art.Hex("E6A01A"));
+     Disc(v,50,51,34,Art.Hex("C28A16"));Disc(v,50,52,32,Art.Hex("FFCF4D"));
+     GoldDisc(v,50,51,29,Art.Hex("E7A71B"),Art.Hex("F6BD2A"));break;
+    case Kind.Star:var pts=new Vector2[10];for(int i=0;i<10;i++){float a=(90+i*36)*Mathf.Deg2Rad,r=i%2==0?40:19;pts[i]=new Vector2(50+Mathf.Cos(a)*r,50+Mathf.Sin(a)*r);}Poly(v,c,pts);break;
     case Kind.Swap:Line(v,new Vector2(18,67),new Vector2(79,67),9,c);Poly(v,c,new Vector2(69,83),new Vector2(91,67),new Vector2(69,51));Line(v,new Vector2(82,32),new Vector2(21,32),9,c);Poly(v,c,new Vector2(31,48),new Vector2(9,32),new Vector2(31,16));break;
-    case Kind.Gear:for(int i=0;i<8;i++){float a=i*Mathf.PI/4;Line(v,new Vector2(50+Mathf.Cos(a)*24,50+Mathf.Sin(a)*24),new Vector2(50+Mathf.Cos(a)*38,50+Mathf.Sin(a)*38),16,c);}Disc(v,50,50,31,c);Disc(v,50,50,16,dark);Disc(v,50,50,8,c);break;
+    case Kind.Gear:GearBand(v,new Vector2(0,-3),new Color(.22f,.18f,.1f,.22f),new Color(.22f,.18f,.1f,.22f));GearBand(v,Vector2.zero,c,Art.Hex("B49B76"));break;
     case Kind.Shop:Poly(v,c,new Vector2(18,59),new Vector2(82,59),new Vector2(72,82),new Vector2(28,82));Line(v,new Vector2(24,55),new Vector2(24,19),8,c);Line(v,new Vector2(76,55),new Vector2(76,19),8,c);Line(v,new Vector2(24,19),new Vector2(76,19),8,c);Line(v,new Vector2(45,20),new Vector2(45,43),8,c);break;
     case Kind.Home:Line(v,new Vector2(12,52),new Vector2(50,85),9,c);Line(v,new Vector2(50,85),new Vector2(88,52),9,c);Line(v,new Vector2(23,56),new Vector2(23,17),8,c);Line(v,new Vector2(77,56),new Vector2(77,17),8,c);Line(v,new Vector2(23,17),new Vector2(77,17),8,c);Line(v,new Vector2(50,17),new Vector2(50,42),10,c);break;
     case Kind.Map:Poly(v,c,new Vector2(12,20),new Vector2(35,30),new Vector2(65,18),new Vector2(88,29),new Vector2(88,82),new Vector2(65,71),new Vector2(35,83),new Vector2(12,73));Line(v,new Vector2(35,36),new Vector2(35,74),3,dark);Line(v,new Vector2(65,27),new Vector2(65,65),3,dark);Disc(v,51,54,7,dark);break;
