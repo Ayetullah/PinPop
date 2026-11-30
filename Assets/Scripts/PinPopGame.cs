@@ -55,7 +55,7 @@ namespace PinPop
         public const float TableFront=LaunchZ-BowlingBall.Radius-.06f,TableBack=.9f,TableHalfWidth=4.2f;
         public const float TableLength=TableBack-TableFront,TableCenter=(TableBack+TableFront)*.5f;
         public const float VisualTableBack=TableCenter+4.8354167f*TableLength/9.6f;
-        public const float FixedBarrierZ=-4.65f,MovingBarrierZ=-5.45f;
+        public const float FixedBarrierZ=-4.65f,MovingBarrierZ=-5.45f,LateFixedBarrierZ=-6.85f;
         public static bool OnTable(Vector3 at)=>Mathf.Abs(at.x)<=TableHalfWidth&&at.z>=TableFront&&at.z<=TableBack;
         public const float PinDeckFront=-3.4f,PinDeckBack=.4f;
         public static readonly Vector3 Launch = new Vector3(0, .40f, LaunchZ);
@@ -70,15 +70,17 @@ namespace PinPop
         }
         public Vector3 Aim { get; private set; } = new Vector3(0, .43f, 2);
         Transform levelRoot, readyBall, tableRoot;
+        int nextQueueIndex;
         HtmlReferenceWorld htmlWorld;
         HtmlLook htmlLook;
         int shotCleared;
         readonly RaycastHit[] aimContacts=new RaycastHit[64];
         Transform[] aimDots;Material aimDotMaterial;
-        GameObject reticle;
+        GameObject reticle,aimContact;
+        PinTarget highlightedPin;
         public AimPowerRing PowerRing {get;private set;}
         
-        public struct RollPrediction { public Vector3 Point; public float Time; public bool OnTable; }
+        public struct RollPrediction { public Vector3 Point; public float Time; public bool OnTable; public PinTarget FirstPin; }
         public RollPrediction PreviewRoll { get; private set; }
         public bool AimVisible => reticle != null && reticle.activeInHierarchy;
         [Header("Runtime camera framing")]
@@ -109,7 +111,7 @@ namespace PinPop
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             if(PinPopSplash.Visible){yield return null;yield return new WaitForEndOfFrame();}
             PinPopSplash.Instance?.SetProgress(.08f,"Lunapark hazırlanıyor…");
-            // Keep asset decoding and scene construction off the opening movie's frames.
+            // Keep asset decoding and scene construction off the opening animation's frames.
             while(PinPopSplash.Visible&&!PinPopSplash.Instance.AnimationFinished)yield return null;
             yield return WarmStartupAssets();
             PinPopSplash.Instance?.SetProgress(.56f,"Lunapark kuruluyor…");StartupTiming.Begin("world construction");BuildWorld();StartupTiming.End();
@@ -122,16 +124,17 @@ namespace PinPop
             Adventure=gameObject.AddComponent<PinPopAdventure>();Adventure.Build(this);gameObject.AddComponent<AdventureHUD>().Build(this);StartupTiming.End();
             PinPopSplash.Instance?.SetProgress(.86f,"Masa hazırlanıyor…");yield return LoadLevelAsync(Mathf.Max(0,Mathf.Max(PlayerPrefs.GetInt("Level",0),economy.Data.highestLevel)));
             StartupTiming.Begin("home reveal");SetMenu(true); Hud.ShowHome();Initialized=true;StartupTiming.End();
-            yield return null;StartupTiming.Begin("first home canvas");Canvas.ForceUpdateCanvases();StartupTiming.End();yield return new WaitForEndOfFrame();PinPopSplash.Instance?.MarkReady();
+            yield return null;StartupTiming.Begin("first home canvas");Canvas.ForceUpdateCanvases();StartupTiming.End();yield return new WaitForEndOfFrame();
+            PinPopSplash.Instance?.MarkReady(GetComponent<HtmlReferenceHUD>().HomeTitle,Hud.UICamera);
             Debug.Log("PINPOP: Startup complete; home ready, level="+Level);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var args = System.Environment.GetCommandLineArgs();
             if(System.Array.IndexOf(args,"-settings-language-review")>=0||System.Array.IndexOf(args,"-language-pref-verify")>=0){gameObject.AddComponent<LanguageSettingsReview>();yield break;}
             if(System.Array.IndexOf(args,"-crisp-ui-review")>=0){gameObject.AddComponent<CrispUIReview>();yield break;}
-            bool test = System.Array.IndexOf(args,"-forty-level-test") >= 0 || System.Array.IndexOf(args, "-power-match-polish-test") >= 0 || System.Array.IndexOf(args, "-launch-position-test") >= 0 || System.Array.IndexOf(args, "-grass-lifetime-test") >= 0 || System.Array.IndexOf(args, "-map-polish-test") >= 0 || System.Array.IndexOf(args, "-animated-help-test") >= 0 || System.Array.IndexOf(args, "-adventure-test") >= 0 || System.Array.IndexOf(args, "-eight-color-test") >= 0 || System.Array.IndexOf(args, "-fov-layout-test") >= 0 || System.Array.IndexOf(args, "-grass-layout-test") >= 0 || System.Array.IndexOf(args, "-physics-review-test") >= 0 || System.Array.IndexOf(args, "-pin-behavior-test") >= 0 || System.Array.IndexOf(args, "-tray-polish-test") >= 0 || System.Array.IndexOf(args, "-smash-match-test") >= 0 || System.Array.IndexOf(args, "-recovery-test") >= 0 || System.Array.IndexOf(args, "-economy-test") >= 0 || System.Array.IndexOf(args, "-economy-progression-test") >= 0 || System.Array.IndexOf(args, "-all-layouts-test") >= 0 || System.Array.IndexOf(args, "-journey-test") >= 0 || System.Array.IndexOf(args, "-rolling-levels-test") >= 0 || System.Array.IndexOf(args, "-video-test") >= 0 || System.Array.IndexOf(args, "-sync-test") >= 0 || System.Array.IndexOf(args, "-transition-test") >= 0 || System.Array.IndexOf(args, "-parity-test") >= 0 || System.Array.IndexOf(args, "-collision-test") >= 0 || System.Array.IndexOf(args, "-self-test") >= 0 || System.Array.IndexOf(args, "-visual-test") >= 0;
+            bool test = System.Array.IndexOf(args,"-forty-level-test") >= 0 || System.Array.IndexOf(args, "-queue-color-test") >= 0 || System.Array.IndexOf(args, "-power-match-polish-test") >= 0 || System.Array.IndexOf(args, "-launch-position-test") >= 0 || System.Array.IndexOf(args, "-grass-lifetime-test") >= 0 || System.Array.IndexOf(args, "-map-polish-test") >= 0 || System.Array.IndexOf(args, "-animated-help-test") >= 0 || System.Array.IndexOf(args, "-adventure-test") >= 0 || System.Array.IndexOf(args, "-eight-color-test") >= 0 || System.Array.IndexOf(args, "-fov-layout-test") >= 0 || System.Array.IndexOf(args, "-grass-layout-test") >= 0 || System.Array.IndexOf(args, "-physics-review-test") >= 0 || System.Array.IndexOf(args, "-pin-behavior-test") >= 0 || System.Array.IndexOf(args, "-tray-polish-test") >= 0 || System.Array.IndexOf(args, "-smash-match-test") >= 0 || System.Array.IndexOf(args, "-recovery-test") >= 0 || System.Array.IndexOf(args, "-economy-test") >= 0 || System.Array.IndexOf(args, "-economy-progression-test") >= 0 || System.Array.IndexOf(args, "-all-layouts-test") >= 0 || System.Array.IndexOf(args, "-journey-test") >= 0 || System.Array.IndexOf(args, "-rolling-levels-test") >= 0 || System.Array.IndexOf(args, "-video-test") >= 0 || System.Array.IndexOf(args, "-sync-test") >= 0 || System.Array.IndexOf(args, "-transition-test") >= 0 || System.Array.IndexOf(args, "-parity-test") >= 0 || System.Array.IndexOf(args, "-collision-test") >= 0 || System.Array.IndexOf(args, "-self-test") >= 0 || System.Array.IndexOf(args, "-visual-test") >= 0;
             if (test) { SetMenu(false); Hud.ShowGame(); }
             if(System.Array.IndexOf(args,"-splash-review")>=0)gameObject.AddComponent<PinPopStartupRecorder>();
-            if (test || System.Array.IndexOf(args,"-splash-test")>=0 || System.Array.IndexOf(args, "-polish-test") >= 0 || System.Array.IndexOf(args, "-pull-test") >= 0) gameObject.AddComponent<PinPopSelfTest>();
+            if (test || System.Array.IndexOf(args,"-campaign-playthrough")>=0 || System.Array.IndexOf(args,"-splash-test")>=0 || System.Array.IndexOf(args, "-polish-test") >= 0 || System.Array.IndexOf(args, "-pull-test") >= 0) gameObject.AddComponent<PinPopSelfTest>();
 #endif
         }
         IEnumerator WarmStartupAssets()
@@ -147,10 +150,10 @@ namespace PinPop
         void BuildWorld()
         {
             gameObject.AddComponent<HtmlPhysicsContacts>();
-            RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;RenderSettings.ambientSkyColor=Art.Hex("D6EBF5")*.9f;RenderSettings.ambientEquatorColor=Color.Lerp(Art.Hex("D6EBF5"),Art.Hex("65754D"),.5f)*.9f;RenderSettings.ambientGroundColor=Art.Hex("65754D")*.9f;
-            RenderSettings.fog=true;RenderSettings.fogColor=Art.Hex("C3D8D6");RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=38;RenderSettings.fogEndDistance=100;
-            Camera=new GameObject("Game camera").AddComponent<Camera>();Camera.tag="MainCamera";Camera.nearClipPlane=.1f;Camera.farClipPlane=150;Camera.backgroundColor=Art.Hex("BEDDE6");Camera.clearFlags=CameraClearFlags.SolidColor;Camera.gameObject.AddComponent<AudioListener>();htmlLook=Camera.gameObject.AddComponent<HtmlLook>();
-            var light=new GameObject("HTML sun").AddComponent<Light>();light.type=LightType.Directional;light.intensity=1f;light.color=Art.Hex("FFF3DB");light.transform.rotation=Quaternion.LookRotation(new Vector3(9,-19,12));light.shadows=LightShadows.Soft;light.shadowStrength=1;light.shadowBias=.025f;light.shadowNormalBias=.025f;light.shadowCustomResolution=4096;
+            RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;RenderSettings.ambientSkyColor=Art.Hex("E5CBD5")*.9f;RenderSettings.ambientEquatorColor=Color.Lerp(Art.Hex("E5CBD5"),Art.Hex("536352"),.5f)*.9f;RenderSettings.ambientGroundColor=Art.Hex("536352")*.9f;
+            RenderSettings.fog=true;RenderSettings.fogColor=Art.Hex("918499");RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=38;RenderSettings.fogEndDistance=100;
+            Camera=new GameObject("Game camera").AddComponent<Camera>();Camera.tag="MainCamera";Camera.nearClipPlane=.1f;Camera.farClipPlane=150;Camera.backgroundColor=Art.Hex("5A4864");Camera.clearFlags=CameraClearFlags.SolidColor;Camera.gameObject.AddComponent<AudioListener>();htmlLook=Camera.gameObject.AddComponent<HtmlLook>();
+            var light=new GameObject("HTML sun").AddComponent<Light>();light.type=LightType.Directional;light.intensity=1f;light.color=Art.Hex("FFDDB6");light.transform.rotation=Quaternion.LookRotation(new Vector3(9,-19,12));light.shadows=LightShadows.Soft;light.shadowStrength=1;light.shadowBias=.025f;light.shadowNormalBias=.025f;light.shadowCustomResolution=4096;
             QualitySettings.pixelLightCount=2;QualitySettings.shadowResolution=ShadowResolution.VeryHigh;QualitySettings.shadows=ShadowQuality.All;QualitySettings.shadowDistance=45;QualitySettings.shadowCascades=4;QualitySettings.shadowCascade4Split=new Vector3(.20f,.45f,.70f);QualitySettings.antiAliasing=4;
             htmlWorld=new GameObject("HTML reference world").AddComponent<HtmlReferenceWorld>();htmlWorld.Model=this;htmlWorld.Build();tableRoot=htmlWorld.Table;
             // Keep the launch line fixed and end the wood just behind the ball.
@@ -162,6 +165,9 @@ namespace PinPop
             aimDots=new Transform[27];aimDotMaterial=new Material(Resources.Load<Shader>("AimPowerOverlay")){renderQueue=3998};var outline=new Material(Resources.Load<Shader>("AimPowerOverlay")){color=Art.Hex("294B61"),renderQueue=3997};for(int i=0;i<aimDots.Length;i++){var dot=Art.Shape("Table aim dot "+i,PrimitiveType.Sphere,Vector3.zero,Vector3.one*.081f,outline,transform);dot.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;Art.Shape("Dot color",PrimitiveType.Sphere,Vector3.zero,Vector3.one*.62f,aimDotMaterial,dot.transform).GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;aimDots[i]=dot.transform;dot.SetActive(false);}
             reticle = new GameObject("Aim target"); reticle.transform.SetParent(transform);
             var ring=new GameObject("Aim power ring");ring.transform.SetParent(reticle.transform,false);ring.transform.localPosition=Vector3.up*.010f;PowerRing=ring.AddComponent<AimPowerRing>();
+            aimContact=new GameObject("First contact marker");aimContact.transform.SetParent(reticle.transform,false);
+            Art.LandingRing(aimContact.transform,"Contact rim",.42f,1,outline,0);
+            Art.LandingRing(aimContact.transform,"Contact mark",.55f,.83f,aimDotMaterial,.001f);
             reticle.SetActive(false);
             sound=gameObject.AddComponent<HtmlGameAudio>();sound.Build(this);
         }
@@ -169,15 +175,18 @@ namespace PinPop
         public IEnumerator LoadLevelAsync(int level)=>PrepareLevel(level,true);
         IEnumerator PrepareLevel(int level,bool spreadWork)
         {
+            SetAimHighlight(null);
+            if(Hud!=null)Hud.ResetQueueEffects();
             AttemptId++;matchWinDelay=0;TrayOverflow=false;MatchTray.Clear();VideoRescueUsed=false;if(RewardedVideo!=null)RewardedVideo.Cancel();
             Time.timeScale=1;if(Initialized)StopAllCoroutines();
             foreach (var ball in FindObjectsByType<BowlingBall>(FindObjectsSortMode.None)) Destroy(ball.gameObject);
+            foreach (var fx in FindObjectsByType<BallDespawnFX>(FindObjectsSortMode.None)) Destroy(fx.gameObject);
             foreach(var ring in FindObjectsByType<HtmlImpactRing>(FindObjectsSortMode.None))Destroy(ring.gameObject);foreach(var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))Destroy(ps.gameObject);
             if (levelRoot != null) { levelRoot.gameObject.SetActive(false); Destroy(levelRoot.gameObject); }
             if (readyBall != null) Destroy(readyBall.gameObject);
             launchX=0;positioning=gestureChosen=false;Level = AdventureRules.ClampLevel(level); Cleared = LastReward = LastBaseReward = LastMoveReward = 0; PullPower = LastShotPower = 0; keyboardAim = false; Finished = Won = Busy = dragging = false; pointerId = -1;
             levelRoot = new GameObject("Level " + (Level + 1)).transform; levelRoot.SetParent(transform);levelRoot.gameObject.SetActive(false);
-            Pins.Clear(); Queue.Clear();
+            Pins.Clear(); Queue.Clear();nextQueueIndex=0;
             float sliceStarted=Time.realtimeSinceStartup;
             foreach(var pin in PinPopLayouts.Build(Level)){
                 AddPin(pin.Position,pin.Color);
@@ -185,7 +194,7 @@ namespace PinPop
             }
             if(Adventure!=null)Adventure.ResetLevel();
             Total = Pins.Count; Moves = PinPopEconomy.MoveBudget(Level);
-            for (int i = 0; i < Moves + 1; i++) Queue.Add(PinPopLayouts.QueueColor(Level,i));
+            FillQueueFromRemainingPins();
             Aim = new Vector3(-2.45f, .55f, .2f); pullOrigin = LaunchPosition; SpawnReadyBall(); Hud.Refresh(); Hud.HideResult();
             levelRoot.gameObject.SetActive(!InMenu); if (readyBall != null) readyBall.gameObject.SetActive(!InMenu);
             htmlWorld.SetLevel(Level);
@@ -224,7 +233,35 @@ namespace PinPop
         public void GrantCoins(int amount){economy.Data.coins=Mathf.Clamp(economy.Data.coins+amount,0,PinPopEconomy.MaxCoins);SaveEconomy();}
         public void ChangeReadyColor(int color){Queue[0]=color;SpawnReadyBall();Hud.Refresh();Hud.AnimateQueue();}
         public void ShowRainbowReady(){if(readyBall!=null)readyBall.gameObject.AddComponent<RainbowBallFX>();}
-        public void AddBoosterMoves(){Moves+=3;while(Queue.Count<Moves+1)Queue.Add(PinPopLayouts.QueueColor(Level,Queue.Count));Hud.Refresh();Hud.RescueEffect();}
+        public void AddBoosterMoves(){Moves+=3;FillQueueFromRemainingPins();Hud.Refresh();Hud.RescueEffect();}
+        void FillQueueFromRemainingPins()
+        {
+            if(Moves<=0||Cleared>=Total)return;
+            if(!Pins.Exists(p=>p!=null&&!p.Cleared))return;
+            while(Queue.Count<Moves+1){
+                int color=PinPopLayouts.QueueColor(Level,nextQueueIndex++);
+                if(Pins.Exists(p=>p!=null&&!p.Cleared&&p.ColorId==color))Queue.Add(color);
+            }
+        }
+        void RemoveFinishedColorFromQueue(int color)
+        {
+            if(Pins.Exists(p=>p!=null&&!p.Cleared&&p.ColorId==color)||!Queue.Contains(color))return;
+            bool retireReady=!Busy&&readyBall!=null&&Queue.Count>0&&Queue[0]==color;
+            Hud.ShatterQueueColor(color);
+            Queue.RemoveAll(queued=>queued==color);
+            FillQueueFromRemainingPins();
+            if(!retireReady)return;
+            CancelPull();Busy=true;
+            var oldBall=readyBall;readyBall=null;oldBall.gameObject.name="Retired ready ball";
+            oldBall.gameObject.AddComponent<BallDespawnFX>().Build(oldBall.Find("Polished bowling ball"),Art.Colors[color],false);
+            StartCoroutine(ReplaceRetiredReadyBall(AttemptId));
+        }
+        IEnumerator ReplaceRetiredReadyBall(int attempt)
+        {
+            yield return new WaitForSecondsRealtime(.36f);
+            if(attempt!=AttemptId||Finished||TrayOverflow||Cleared>=Total)yield break;
+            Busy=false;SpawnReadyBall();Hud.Refresh();
+        }
         public static Vector3 ShotVelocity(Vector3 target, float power, Vector3 origin)
         {
             Vector3 direction = target - origin; direction.y = 0;
@@ -235,15 +272,19 @@ namespace PinPop
             Vector3 direction=ShotVelocity(target,power,origin).normalized;
             float distance=Mathf.Abs(direction.z)>.001f?((direction.z>0?TableBack-BowlingBall.Radius:TableFront+BowlingBall.Radius)-origin.z)/direction.z:1000;
             if(Mathf.Abs(direction.x)>.001f)distance=Mathf.Min(distance,((direction.x>0?TableHalfWidth-BowlingBall.Radius:-TableHalfWidth+BowlingBall.Radius)-origin.x)/direction.x);
-            foreach(var pin in Pins) {
-                if(pin==null||pin.Cleared||!pin.gameObject.activeInHierarchy)continue;
-                Vector3 delta=pin.Body.worldCenterOfMass-origin;delta.y=0;float along=Vector3.Dot(delta,direction);
-                float side=delta.sqrMagnitude-along*along;
-                if(along>0&&side<.65f*.65f)distance=Mathf.Min(distance,Mathf.Max(0,along-Mathf.Sqrt(.65f*.65f-side)));
+            PinTarget firstPin=null;
+            int count=Physics.SphereCastNonAlloc(origin,BowlingBall.Radius,direction,aimContacts,Mathf.Max(0,distance),~0,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<count;i++){
+                var hit=aimContacts[i];
+                if(hit.distance>=distance)continue;
+                var pin=hit.rigidbody!=null?hit.rigidbody.GetComponent<PinTarget>():null;
+                if(pin!=null&&!pin.Cleared||Adventure!=null&&Adventure.IsObstacle(hit.collider)){
+                    distance=hit.distance;
+                    firstPin=pin;
+                }
             }
-            if(Adventure!=null){int count=Physics.SphereCastNonAlloc(origin,BowlingBall.Radius,direction,aimContacts,Mathf.Max(0,distance),~0,QueryTriggerInteraction.Ignore);for(int i=0;i<count;i++)if(Adventure.IsObstacle(aimContacts[i].collider))distance=Mathf.Min(distance,aimContacts[i].distance);}
             var point=origin+direction*Mathf.Max(0,distance);point.y=.035f;
-            return new RollPrediction{Point=point,Time=distance/Mathf.Lerp(4,24,Mathf.Clamp01(power)),OnTable=true};
+            return new RollPrediction{Point=point,Time=distance/Mathf.Lerp(4,24,Mathf.Clamp01(power)),OnTable=true,FirstPin=firstPin};
         }
         public bool Shoot(Vector3 target, float power = 1) => ShootFrom(target, power, LaunchPosition);
         public bool ShootFrom(Vector3 target, float power, Vector3 origin)
@@ -255,17 +296,18 @@ namespace PinPop
             Vector3 velocity = ShotVelocity(target, power, origin);
             shotCleared = 0; Busy = true; dragging = false; keyboardAim = false; PullPower = 0; LastShotPower = power; Moves--; int color = Queue[0]; Queue.RemoveAt(0);
             if (readyBall != null) Destroy(readyBall.gameObject);
-            var g = new GameObject("Launched " + Art.Names[color]); g.transform.position = origin; if(Adventure!=null)Adventure.BeginShot();g.AddComponent<BowlingBall>().Setup(this, color, velocity, power);
-            sound.Play(HtmlGameAudio.Cue.Launch,.8f+power*.3f);HapticFeedback(); Hud.SetPower(0); Hud.Refresh(); StartCoroutine(ResolveShot()); return true;
+            var g = new GameObject("Launched " + Art.Names[color]); g.transform.position = origin; if(Adventure!=null)Adventure.BeginShot();
+            var ball=g.AddComponent<BowlingBall>();ball.Setup(this,color,velocity,power);
+            sound.Play(HtmlGameAudio.Cue.Launch,.8f+power*.3f);HapticFeedback(); Hud.SetPower(0); Hud.Refresh(); StartCoroutine(ResolveShot(ball)); return true;
         }
-        IEnumerator ResolveShot()
+        IEnumerator ResolveShot(BowlingBall ball)
         {
             float elapsed = 0;
             while(elapsed<8||MatchTray.Pending){
                 if(TrayOverflow)yield break;
                 if(Cleared>=Total&&MatchTray.Empty){while(!Finished)yield return null;yield break;}
                 bool moving=Pins.Exists(p=>p!=null&&!p.Cleared&&!p.Body.isKinematic&&!p.Body.IsSleeping()&&(p.Body.linearVelocity.sqrMagnitude>.05f));
-                if(elapsed>=2.8f&&!moving&&!MatchTray.Pending&&Cleared<Total)break;
+                if(elapsed>=2.8f&&!moving&&(ball==null||!ball.CanStillHitPins)&&!MatchTray.Pending&&Cleared<Total)break;
                 yield return null;elapsed+=Time.deltaTime;
             }
             RetireTableBalls();
@@ -274,7 +316,9 @@ namespace PinPop
             else {Busy=false;SpawnReadyBall();Hud.Refresh();}
         }
         public void OnPinCleared(PinTarget pin){
+            if(highlightedPin==pin)SetAimHighlight(null);
             Cleared++;shotCleared++;var point=pin.Body.worldCenterOfMass;var viewport=Camera.WorldToViewportPoint(point);MatchTray.Collect(pin.ColorId,new Vector2(viewport.x,viewport.y));
+            RemoveFinishedColorFromQueue(pin.ColorId);
             foreach(var other in Pins)if(other!=null&&!other.Cleared&&!other.IsLocked)other.Body.WakeUp();
             Art.Burst(point,Art.Colors[pin.ColorId],6);Hud.CountEffect();Hud.Refresh();if(!TrayOverflow&&MatchTray.LiveCount>=PinPopMatchTray.Capacity){TrayOverflow=true;Busy=true;CancelPull();Time.timeScale=0;StartCoroutine(FinishOverflow(AttemptId));}
         }
@@ -304,7 +348,7 @@ namespace PinPop
             if(attempt!=AttemptId||!CanWatchForMoves)return false;
             VideoRescueUsed=true;Finished=Won=Busy=false;Moves=3;PullPower=0;keyboardAim=dragging=false;pointerId=-1;
             foreach(var ball in FindObjectsByType<BowlingBall>(FindObjectsSortMode.None))if(!ball.PreserveOnNextShot)ball.Despawn();
-            while(Queue.Count<Moves+1)Queue.Add(Queue.Count==0?PinPopLayouts.QueueColor(Level,0):(Queue[Queue.Count-1]+1)%PinPopLayouts.ColorCount(Level));
+            FillQueueFromRemainingPins();
             Hud.HideResult();if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);Time.timeScale=1;SpawnReadyBall();Hud.Refresh();Hud.AnimateQueue();Hud.RescueEffect();sound.Chime();Hud.Toast("+3 HAMLE · KALDIĞIN YERDEN DEVAM!",2.5f);return true;
         }
         public void PrepareShotColor(int color)
@@ -366,7 +410,7 @@ namespace PinPop
             if (!Initialized || Camera == null) return;
             if(!InMenu&&!Finished&&!Transitioning&&Total>0&&Cleared>=Total&&MatchTray.Empty){if(!Paused)matchWinDelay+=Time.deltaTime;if(matchWinDelay>=.7f)End(true);}else matchWinDelay=0;
             RefreshCameraProjection();
-            Camera.ResetProjectionMatrix();var projection=Camera.projectionMatrix;projection.m12=InMenu?.04f:-.015f;projection.m02=InMenu?0:GetComponent<HtmlReferenceHUD>().GameplayProjectionOffsetX;Camera.projectionMatrix=projection;
+            Camera.ResetProjectionMatrix();var projection=Camera.projectionMatrix;projection.m12=InMenu?.04f:-.065f;projection.m02=InMenu?0:GetComponent<HtmlReferenceHUD>().GameplayProjectionOffsetX;Camera.projectionMatrix=projection;
             shake = Paused||ReducedMotion||InMenu?0:Mathf.MoveTowards(shake,0,Time.unscaledDeltaTime*.35f); Camera.transform.position = cameraHome + Random.insideUnitSphere * shake;
             bool ready = !InMenu && !Transitioning && !Paused && !Busy && !Finished && Moves > 0;
             RefreshAimPreview();
@@ -375,8 +419,8 @@ namespace PinPop
 #endif
             if(GetComponent<AdventureHUD>()?.ModalVisible==true)return;
             if(Input.GetKeyDown(KeyCode.Escape)&&(Hud.ShopVisible||Hud.SwapShopVisible||Hud.SettingsVisible||Hud.HelpVisible||Hud.ResultVisible||GetComponent<AdventureHUD>().ModalVisible||RewardedVideo.Busy))return;
-            if (InMenu || Transitioning || Paused || Hud.ResultVisible) return;
-            if (Input.GetKeyDown(KeyCode.Escape)) { if (dragging||keyboardAim) CancelPull(); else Hud.ShowSettings(); return; }
+            if (InMenu || Transitioning || Paused || Hud.NavigationBusy || Hud.ResultVisible) return;
+            if (Input.GetKeyDown(KeyCode.Escape)) { if(Hud.CloseHelperMenu())return; if (dragging||keyboardAim) CancelPull(); else Hud.ShowSettings(); return; }
             bool uiFocus=EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&EventSystem.current.currentSelectedGameObject.activeInHierarchy&&EventSystem.current.currentSelectedGameObject.GetComponent<UnityEngine.UI.Button>()!=null;
             if (!uiFocus&&Input.GetKeyDown(KeyCode.R)) { Hud.PlayLevel(Level); return; }
             if (!uiFocus&&Input.GetKeyDown(KeyCode.Space)) Swap();
@@ -406,30 +450,55 @@ namespace PinPop
             bool ready = !InMenu && !Transitioning && !Paused && !Busy && !Finished && Moves > 0;
             bool preview = ready && ((dragging&&!positioning&&PullPower>.02f) || keyboardAim);
             foreach(var dot in aimDots)dot.gameObject.SetActive(preview);reticle.SetActive(preview);
-            if(!preview){PowerRing.SetProgress(0,ReducedMotion);return;}
+            if(!preview){SetAimHighlight(null);PowerRing.SetProgress(0,ReducedMotion);return;}
             Vector3 origin=dragging?pullOrigin:LaunchPosition;float power=dragging?PullPower:keyboardPower;
             var prediction=PredictRoll(Aim,power,origin);PreviewRoll=prediction;
+            SetAimHighlight(prediction.FirstPin);
             Color color=Art.Colors[Queue[0]];
             PowerRing.SetProgress(power,ReducedMotion);
-            reticle.transform.position=prediction.Point;reticle.transform.localScale=Vector3.one;
+            reticle.transform.position=origin;reticle.transform.localScale=Vector3.one;
             PowerRing.transform.rotation=Camera.transform.rotation*Quaternion.Euler(-90,0,0);
-            PowerRing.transform.localScale=Vector3.one*(BowlingBall.Radius/AimPowerRing.OuterRadius);
+            float ringRadius=BowlingBall.Radius*1.38f;
+            PowerRing.transform.localScale=Vector3.one*(ringRadius/AimPowerRing.OuterRadius);
             Vector2 ringCenter=Camera.WorldToScreenPoint(PowerRing.transform.position);
-            float ringRadius=Vector2.Distance(ringCenter,Camera.WorldToScreenPoint(PowerRing.transform.position+Camera.transform.right*BowlingBall.Radius));
-            float dotDiameter=5*Camera.pixelWidth/390f,clearance=ringRadius+dotDiameter*.5f+2*Camera.pixelWidth/390f;
-            aimDotMaterial.SetVector("_Color",new Vector4(color.linear.r,color.linear.g,color.linear.b,.82f));
+            float ringScreenRadius=Vector2.Distance(ringCenter,Camera.WorldToScreenPoint(PowerRing.transform.position+Camera.transform.right*ringRadius));
+            float dotDiameter=4*Camera.pixelWidth/390f,clearance=ringScreenRadius+dotDiameter*.5f+2*Camera.pixelWidth/390f;
+            aimDotMaterial.SetVector("_Color",new Vector4(color.linear.r,color.linear.g,color.linear.b,1));
             Vector3 start=origin;start.y=.035f;start=Vector3.MoveTowards(start,prediction.Point,.46f);
-            float screenLength=Vector2.Distance(Camera.WorldToScreenPoint(start),Camera.WorldToScreenPoint(prediction.Point));int count=Mathf.Clamp(Mathf.FloorToInt(screenLength/(9*Camera.pixelWidth/390f)),3,aimDots.Length);
+            bool hasContact=prediction.FirstPin!=null;
+            aimContact.SetActive(hasContact);
+            if(hasContact){
+                var marker=aimContact.transform;
+                marker.position=prediction.Point;
+                marker.rotation=Camera.transform.rotation*Quaternion.Euler(-90,0,0);
+                float pixelsPerUnit=Vector2.Distance(Camera.WorldToScreenPoint(marker.position),Camera.WorldToScreenPoint(marker.position+Camera.transform.right));
+                marker.localScale=Vector3.one*(6*Camera.pixelWidth/390f/Mathf.Max(.01f,pixelsPerUnit));
+            }
+            Vector3 guideEnd=hasContact?Vector3.MoveTowards(prediction.Point,start,.23f):prediction.Point;
+            float screenLength=Vector2.Distance(Camera.WorldToScreenPoint(start),Camera.WorldToScreenPoint(guideEnd));int count=Mathf.Clamp(Mathf.FloorToInt(screenLength/(9*Camera.pixelWidth/390f)),3,aimDots.Length);
             for(int i=0;i<aimDots.Length;i++){
                 var dot=aimDots[i];if(i>=count){dot.gameObject.SetActive(false);continue;}
-                dot.position=Vector3.Lerp(start,prediction.Point,(float)i/(count-1));
+                dot.position=Vector3.Lerp(start,guideEnd,(float)i/(count-1));
                 bool outside=Vector2.Distance(Camera.WorldToScreenPoint(dot.position),ringCenter)>clearance;dot.gameObject.SetActive(outside);if(!outside)continue;
                 float ppu=Mathf.Abs(Camera.WorldToScreenPoint(dot.position+Camera.transform.right).x-Camera.WorldToScreenPoint(dot.position).x);dot.localScale=Vector3.one*(dotDiameter/Mathf.Max(.01f,ppu));
             }
         }
+        void SetAimHighlight(PinTarget pin)
+        {
+            if(highlightedPin==pin)return;
+            if(highlightedPin!=null)highlightedPin.SetAimHighlighted(false);
+            highlightedPin=pin;
+            if(highlightedPin!=null)highlightedPin.SetAimHighlighted(true);
+        }
         void PointerDown(Vector2 pos,int id){
             if(dragging||InMenu||Transitioning||Paused||Busy||Finished||Moves<=0||Cleared>=Total)return;
-            if(EventSystem.current!=null){var evt=new PointerEventData(EventSystem.current){position=pos,pointerId=id};var hits=new List<RaycastResult>();EventSystem.current.RaycastAll(evt,hits);if(hits.Exists(h=>h.gameObject.GetComponentInParent<UnityEngine.UI.Button>()!=null))return;}
+            if(EventSystem.current!=null){
+                var evt=new PointerEventData(EventSystem.current){position=pos,pointerId=id};
+                var hits=new List<RaycastResult>();
+                EventSystem.current.RaycastAll(evt,hits);
+                Hud.DismissHelpersOutside(hits.Count>0?hits[0].gameObject:null);
+                if(hits.Exists(h=>h.gameObject.GetComponentInParent<UnityEngine.UI.Button>()!=null))return;
+            }
             Vector2 ball=Camera.WorldToScreenPoint(LaunchPosition);if(Vector2.Distance(pos,ball)>Mathf.Max(32,48*Camera.pixelWidth/600f))return;
             if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);dragging=true;keyboardAim=false;pointerId=id;positioning=gestureChosen=false;gestureStartX=launchX;pullAnchor=pos;pullOrigin=LaunchPosition;PullPower=0;Hud.SetPower(0);Hud.Refresh();
         }

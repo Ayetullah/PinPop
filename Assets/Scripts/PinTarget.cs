@@ -13,15 +13,20 @@ namespace PinPop
         public Collider Hitbox { get; private set; }
         public Collider[] Hitboxes {get;private set;}
         public bool Iced {get;private set;}public bool Banded {get;private set;}bool releasedThisShot;Transform iceVisual,bandVisual;
-        static Material iceMaterial;
+        static Material iceMaterial,aimOutlineMaterial;
         static Material IceMaterial {get{if(iceMaterial==null)iceMaterial=new Material(Shader.Find("Sprites/Default")){name="Shared pin ice",color=new Color(.45f,.88f,1,.38f)};return iceMaterial;}}
+        static Material AimOutlineMaterial {get{if(aimOutlineMaterial==null)aimOutlineMaterial=new Material(Resources.Load<Shader>("PinAimOutline")){name="Shared pin aim outline"};return aimOutlineMaterial;}}
         PinPopGame game;
         Coroutine flash;Transform blob;
+        MeshRenderer aimOutlineRenderer;
+        MaterialPropertyBlock aimOutlineProperties;
+        Color aimOutlineColor;
         public bool IsLocked => !Cleared && Body.isKinematic;
         public void Setup(PinPopGame owner, int color)
         {
             StartupTiming.Begin("pin setup");game = owner; ColorId = color;
             Visual=new GameObject("Printed pin visual").transform;Visual.SetParent(transform,false);Visual.gameObject.AddComponent<MeshFilter>().sharedMesh=Art.PinMesh();SkinRenderer=Visual.gameObject.AddComponent<MeshRenderer>();SkinRenderer.sharedMaterial=Art.PinCoat(color);
+            var outline=new GameObject("Aim pin contour");outline.transform.SetParent(Visual,false);outline.transform.localScale=new Vector3(1.29f,1.075f,1.29f);outline.AddComponent<MeshFilter>().sharedMesh=Art.PinMesh();aimOutlineRenderer=outline.AddComponent<MeshRenderer>();aimOutlineRenderer.sharedMaterial=AimOutlineMaterial;aimOutlineRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;aimOutlineRenderer.receiveShadows=false;aimOutlineProperties=new MaterialPropertyBlock();aimOutlineColor=Color.Lerp(Art.Colors[color],Color.white,.56f);outline.SetActive(false);
             StartupTiming.Begin("pin contacts");var lower=Art.PinContactHull(transform,0);var neck=Art.PinContactHull(transform,1);var head=Art.PinContactHull(transform,2);
             Hitboxes=new Collider[]{lower,neck,head};Hitbox=lower;foreach(var c in Hitboxes){c.contactOffset=.004f;c.sharedMaterial=BowlingBall.ContactMaterial;HtmlPhysicsContacts.Register(c,HtmlPhysicsContacts.Kind.Pin);}
             StartupTiming.End();StartupTiming.Begin("pin blob");blob=Art.Blob(transform.parent,.42f);StartupTiming.End();
@@ -45,6 +50,10 @@ namespace PinPop
         public void ReleaseBand(){Banded=false;releasedThisShot=true;if(bandVisual!=null){Art.Burst(transform.position+Vector3.up*.5f,Art.Hex("F3CA62"),10);Destroy(bandVisual.gameObject);}}
         public bool BreakProtection(int color){if(Cleared||(color>=0&&color!=ColorId))return false;if(Iced){Iced=false;releasedThisShot=true;if(iceVisual!=null)Destroy(iceVisual.gameObject);Art.Burst(transform.position+Vector3.up,Art.Hex("9DE7F8"),14);game.Hud.Toast("BUZ KIRILDI · SONRAKİ ATIŞTA SERBEST",2);return true;}if(Banded){game.Adventure.BreakBand();return true;}return releasedThisShot;}
         public void BlockFlash() { if (flash != null) StopCoroutine(flash); flash = StartCoroutine(Flash()); }
+        public void SetAimHighlighted(bool highlighted)
+        {
+            if(aimOutlineRenderer!=null)aimOutlineRenderer.gameObject.SetActive(highlighted&&!Cleared);
+        }
         IEnumerator Flash()
         {
             var renderer = SkinRenderer; var props = new MaterialPropertyBlock(); var original = Color.black;
@@ -67,6 +76,7 @@ namespace PinPop
         void Update()
         {
             if(blob!=null){bool onTable=PinPopGame.OnTable(transform.position);blob.position=new Vector3(transform.position.x,onTable?.008f:-1.26f,transform.position.z);blob.localScale=Vector3.one*Mathf.Max(.05f,Visual.localScale.x);}
+            if(aimOutlineRenderer!=null&&aimOutlineRenderer.gameObject.activeSelf){var color=aimOutlineColor;color.a=.96f+.04f*Mathf.Sin(Time.unscaledTime*5f);aimOutlineProperties.SetColor("_Color",color);aimOutlineRenderer.SetPropertyBlock(aimOutlineProperties);}
             if(Cleared||IsLocked||game.TrayOverflow)return;
             if(Body.worldCenterOfMass.y<PinPopMatchTray.CollectHeight){
                 Cleared=true;game.OnPinCleared(this);foreach(var collider in Hitboxes)collider.enabled=false;gameObject.SetActive(false);Destroy(gameObject);

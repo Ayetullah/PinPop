@@ -16,6 +16,16 @@ namespace PinPop {
   public void SetSelection(string value){if(selection&&caption==value)return;selection=true;caption=value;Refresh();}
   void OnEnable(){GameLocalization.Changed+=Refresh;Refresh();}
   void OnDisable(){GameLocalization.Changed-=Refresh;}
+  void LateUpdate(){
+   if(surface==null||selection)return;
+   bool enabled=GetComponent<Button>().IsInteractable();
+   var group=surface.GetComponent<CanvasGroup>();
+   if(!enabled&&group!=null)group.alpha=1;
+   var colors=GetComponent<Button>().colors;
+   if(colors.disabledColor!=Art.Hex("B9BFA4")){colors.disabledColor=Art.Hex("B9BFA4");GetComponent<Button>().colors=colors;}
+   label.color=Art.Hex(enabled?"FFFBEA":"283624");
+   if(shadow!=null)shadow.effectColor=enabled?new Color(.2f,.16f,.15f,.55f):Color.clear;
+  }
   void Refresh(){
    if(surface==null)return;
    surface.sprite=selection?cream:green;surface.type=selection?Image.Type.Sliced:Image.Type.Simple;

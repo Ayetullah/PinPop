@@ -20,6 +20,7 @@ namespace PinPop
         public bool PreserveOnNextShot=>HasReachedGrass||(body!=null&&body.position.y<-.1f&&!PinPopGame.OnTable(body.position));
         public bool OnGrass=>grassContact&&Time.fixedTime-lastGrassContact<Time.fixedDeltaTime*3;
         public bool OnTable=>!HasReachedGrass&&tableContact&&body!=null&&PinPopGame.OnTable(body.position)&&Mathf.Abs(body.position.y-Radius)<.08f;
+        public bool CanStillHitPins=>!IsDespawning&&!HasReachedGrass&&body!=null&&!body.IsSleeping()&&PinPopGame.OnTable(body.position);
         public const float GrassRollingResistance=5f;
         public const float GrassSpeedLimit=3.5f, EdgeSpeedLimit=4.5f, GrassLifetime=2f;
         float grassAge,tableRest;bool tableContact;

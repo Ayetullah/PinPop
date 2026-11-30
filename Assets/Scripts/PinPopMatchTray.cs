@@ -13,6 +13,7 @@ namespace PinPop {
   }
   public readonly List<Item> Items=new List<Item>();
   public int LiveCount {get {int n=0;foreach(var item in Items)if(!item.Matched)n++;return n;}}
+  public int DisplayCount {get {int n=0;foreach(var item in Items)if(item.Presented&&item.Arrived&&!item.BlastAnnounced)n++;return n;}}
   public bool Empty=>Items.Count==0;
   public bool Pending=>Items.Exists(x=>!x.Arrived||x.Matched);
   public int MatchCount {get;private set;}
@@ -21,7 +22,7 @@ namespace PinPop {
   public event Action Changed;
   public event Action<Item,int> Matched;
   public event Action<int> Landed;
-  sealed class Presentation {public readonly List<Item> Items=new List<Item>();public bool Visible;public int Wells=>Items[0].MergeAge>=ConvergeDuration*.4f?0:Items.Count;}
+  sealed class Presentation {public readonly List<Item> Items=new List<Item>();public bool Visible;public int Wells=>Items[0].BlastAnnounced?0:Items.Count;}
   readonly List<Presentation> presentations=new List<Presentation>(),presentationPool=new List<Presentation>();
   int presentationUsed;
   Presentation NewPresentation(){if(presentationUsed==presentationPool.Count)presentationPool.Add(new Presentation());var unit=presentationPool[presentationUsed++];presentations.Add(unit);return unit;}

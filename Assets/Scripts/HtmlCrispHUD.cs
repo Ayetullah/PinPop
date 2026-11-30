@@ -4,7 +4,12 @@ using UnityEngine.UI;
 namespace PinPop {
  public sealed partial class HtmlReferenceHUD {
   bool crispReady;bool settingsPrivacyVisible;readonly int[] shownStock={-1,-1,-1,-1};float unit,logicalHeight,safeTop,safeBottom,controlTop;
-  RectTransform nativeGame,nativeHome;Text homeLevelLabel;int shownHomeLevel=-1;Text winDetail,winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];RectTransform firstQueueFrame;CrispShape swapStockBadge;Text swapStockLabel;int shownSwapStock=-1;
+  RectTransform nativeGame,nativeHome,queueEffectLayer;Text homeLevelLabel;int shownHomeLevel=-1;Text winDetail,winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];RectTransform firstQueueFrame;CrispShape swapStockBadge;Text swapStockLabel;int shownSwapStock=-1;
+  RectTransform helperTools,helperRail;
+  Button helperToggle;
+  CrispIcon helperSparkle,helperChevron;
+  CanvasGroup helperFade;
+  Coroutine helperReveal;
   public bool CrispReady=>crispReady;
   public float GameplayWidthFraction=>.92f;
   public float GameplayProjectionOffsetX=>0;
@@ -25,71 +30,105 @@ namespace PinPop {
    // Shared overlays keep live text and use the same smooth panel edges.
    foreach(var image in root.GetComponentsInChildren<Image>(true))if(image.gameObject.name=="HTML raster")image.gameObject.SetActive(false);
    if(walletImages.TryGetValue("game/coins",out var wallet))wallet.gameObject.SetActive(false);foreach(string key in new[]{"home/homeCoins","home/homeSwaps"})if(walletImages.TryGetValue(key,out var w))w.gameObject.SetActive(false);
-   if(nextGroup!=null)nextGroup.gameObject.SetActive(false);
    // The UI is composed by a separate camera after all scene effects.
    UICamera.allowMSAA=true;crispReady=true;RefreshCrispUI();
   }
   void BuildHeaderWallet(string view,Transform parent){
-   bool home=view=="home";string prefix=home?"Home coin":"Coin";
-   var plate=NPanel(home?"Home coin plate":"Coin plate",parent,14,safeTop+11,88,34,"317F70",10);plate.color=new Color(.15f,.46f,.39f,home?.12f:.25f);
-   NIcon(prefix,parent,13,safeTop+11,34,CrispIcon.Kind.Coin);
-   var value=NativeField(home?"home/homeCoins":"game/coins",parent,46,safeTop+11,50,34,21,"FFF9E8");
-   value.alignment=TextAnchor.MiddleLeft;value.resizeTextForBestFit=true;value.resizeTextMinSize=Mathf.RoundToInt(15*unit);value.resizeTextMaxSize=Mathf.RoundToInt(21*unit);
-   var shadow=value.gameObject.AddComponent<Shadow>();shadow.effectColor=new Color(.08f,.22f,.18f,.55f);shadow.effectDistance=new Vector2(0,-unit);
+   bool home=view=="home";
+   string key=home?"home/homeCoins":"game/coins";
+   if(fields.TryGetValue(key,out var old))old.gameObject.SetActive(false);
+   var origin=CrispUI.CoinHeaderOrigin(AppRect,CrispUI.SafeArea);
+   fields[key]=home?CrispUI.CoinHeader(parent,unit,origin,"Home coin plate","Home coin","homeCoins"):CrispUI.CoinHeader(parent,unit,origin);
   }
   void BuildHeaderSettings(string view,string id,Transform parent){
+   bool home=view=="home";
    var button=ReplaceButton(view,id,parent,336,safeTop+9,38,38,"","FFFFFF",CrispIcon.Kind.Gear);
    button.targetGraphic.color=Color.clear;
-   var icon=button.GetComponentInChildren<CrispIcon>();icon.color=Art.Hex("FFF1D5");icon.rectTransform.anchoredPosition=Vector2.zero;icon.rectTransform.sizeDelta=Vector2.one*38*unit;
+   var icon=button.GetComponentInChildren<CrispIcon>();icon.color=Art.Hex("FFF1D5");icon.rectTransform.anchoredPosition=home?new Vector2(5,-5)*unit:Vector2.zero;icon.rectTransform.sizeDelta=Vector2.one*(home?28:38)*unit;
    parent.Find((view=="home"?"HOME_SETTINGS":"SETTINGS")+" shadow").gameObject.SetActive(false);
   }
+  Image MenuImage(string name,Transform parent,string asset,float x,float y,float w,float h){
+   var image=NRect(name,parent,x,y,w,h).gameObject.AddComponent<Image>();image.sprite=FestivalArt.Sprite(asset);image.preserveAspect=true;image.raycastTarget=false;return image;
+  }
+  Image MenuSprite(string name,Transform parent,Sprite sprite,float x,float y,float w,float h){
+   var image=NRect(name,parent,x,y,w,h).gameObject.AddComponent<Image>();image.sprite=sprite;image.preserveAspect=true;image.raycastTarget=false;return image;
+  }
+  RectTransform MenuHeroPin(Transform parent,string name,string asset,float x,float bottom,float w,float h){
+   var rect=MenuImage(name,parent,asset,x,bottom-h,w,h).rectTransform;
+   rect.pivot=new Vector2(.5f,0);rect.anchoredPosition=new Vector2(x+w*.5f,-bottom)*unit;
+   return rect;
+  }
+  RectTransform MenuGroup(string name,float centerX,float centerY,float scale){
+   var group=NRect(name,nativeHome,0,0,390,logicalHeight);
+   group.pivot=new Vector2(.5f,1-centerY/logicalHeight);
+   group.anchoredPosition=new Vector2(centerX,-centerY)*unit;
+   group.localScale=Vector3.one*scale;
+   return group;
+  }
+  FestivalMenuGraphic MenuLayer(Transform parent,string name,FestivalMenuGraphic.Layer part){
+   var image=NRect(name,parent,0,0,390,logicalHeight).gameObject.AddComponent<FestivalMenuGraphic>();image.Part=part;image.raycastTarget=false;return image;
+  }
+  internal RectTransform HomeTitle {get;private set;}
   void BuildNativeHome(){
-   var background=NPanel("Festival home backdrop",nativeHome,0,0,390,logicalHeight,"07182A",0);
-   float scale=Mathf.Min(AppRect.width/830,AppRect.height/1895);
-   var scene=CrispUI.Rect("Festival home scene",nativeHome,(AppRect.width-830*scale)/2,(AppRect.height-1895*scale)/2,830*scale,1895*scale).gameObject.AddComponent<Image>();scene.sprite=FestivalArt.Sprite("opening-end");scene.raycastTarget=false;
+   MenuLayer(nativeHome,"Dusk landscape",FestivalMenuGraphic.Layer.Landscape);
+   var stand=MenuGroup("Home bowling stand",195,logicalHeight*.56f,.86f);
+   MenuLayer(stand,"Bowling booth",FestivalMenuGraphic.Layer.Booth);
+   float standTop=logicalHeight*.35f,standHeight=logicalHeight*.43f;
+   float pinBottom=standTop+standHeight*.63f;
+   var heroPins=new[]{MenuHeroPin(stand,"Purple hero pin","menu-pin-purple",94,pinBottom,65,88),MenuHeroPin(stand,"Cyan hero pin","menu-pin-cyan",160,pinBottom,70,95),MenuHeroPin(stand,"Pink hero pin","menu-pin-pink",241,pinBottom,65,88)};
+   MenuLayer(stand,"Lighted booth roof",FestivalMenuGraphic.Layer.Roof);
+   float compactTitle=Mathf.Clamp01((844-logicalHeight)/276f);
+   float logoY=logicalHeight*.12f-20*compactTitle;
+   float logoCenter=logoY+45;
+   var logo=HomeTitle=MenuGroup("Home title group",195,logoCenter,.84f);
+   float titleShift=logoCenter+SplashStrike.OpeningP.y;
+   void Letter(string name,string asset,Vector2 center,Vector2 size)=>
+    MenuImage(name,logo,asset,center.x-size.x/2,-center.y-size.y/2+titleShift,size.x,size.y);
+   Letter("Logo P","logo-p",SplashStrike.OpeningP,SplashStrike.OpeningPSize);
+   Letter("Logo pin","menu-pin-pink",SplashStrike.OpeningI,SplashStrike.OpeningISize);
+   Letter("Logo NPOP","logo-npop",SplashStrike.OpeningNpop,SplashStrike.OpeningNpopSize);
+   NText("Bowling Festival",logo,55,239+titleShift,280,23,"BOWLING FESTIVAL",16,"FFF2D7");
+   for(int i=0;i<3;i++)
+    NIcon("Logo star "+i,logo,155+i*32,263+titleShift,15,CrispIcon.Kind.Sparkle,"FFD78B");
    BuildHeaderWallet("home",nativeHome);BuildHeaderSettings("home","homeSettings",nativeHome);
-   float nav=logicalHeight-safeBottom-58,playY=logicalHeight-safeBottom-160;
-   NPanel("Current level shadow",nativeHome,130,playY-43,130,31,"08273F",15);NPanel("Current level rim",nativeHome,129,playY-46,132,32,"F2C66E",16);NPanel("Current level surface",nativeHome,131,playY-44,128,28,"163F61",14);
-   shownHomeLevel=-1;homeLevelLabel=NText("Home current level",nativeHome,133,playY-44,124,28,"",15,"FFF1D5");
-   var play=ReplaceButton("home","play",nativeHome,80,playY,230,60,"OYNA","F5C46B");nativeHome.Find("PLAY shadow").gameObject.SetActive(false);var artwork=(RectTransform)play.targetGraphic.transform;((CrispShape)play.targetGraphic).Radius=15*unit;
-   var inner=NPanel("Play pink surface",artwork,2,2,226,56,"DF3C7C",13);inner.transform.SetAsFirstSibling();var shine=NPanel("Play gloss",artwork,4,3,222,14,"FFB5D2",9);shine.color=new Color(1,.69f,.8f,.45f);shine.transform.SetSiblingIndex(1);
+   float playY=logicalHeight-safeBottom-130,nav=logicalHeight-safeBottom-47;
+   NPanel("Current level rim",stand,127,standTop+standHeight*.83f,136,30,"C58C5B",10);
+   NPanel("Current level surface",stand,130,standTop+standHeight*.835f,130,25,"FCE4AD",9);
+   shownHomeLevel=-1;homeLevelLabel=NText("Home current level",stand,132,standTop+standHeight*.835f,126,25,"",13,"654366");
+   var play=ReplaceButton("home","play",nativeHome,80,playY,230,60,"PLAY","F4B65D");
+   nativeHome.Find("PLAY shadow").gameObject.SetActive(false);
+   var artwork=(RectTransform)play.targetGraphic.transform;((CrispShape)play.targetGraphic).Radius=18*unit;
+   var surface=NPanel("Play orange surface",artwork,3,12,224,44,"EC8739",15);surface.transform.SetAsFirstSibling();
+   var shine=NPanel("Play gloss",artwork,5,3,220,11,"FFE696",8);shine.color=new Color(1,.9f,.59f,.7f);shine.transform.SetSiblingIndex(1);
    var label=play.GetComponentInChildren<Text>();label.fontSize=Mathf.RoundToInt(25*unit);
-   NPanel("Navigation",nativeHome,8,nav-4,374,66,"0B2C49",14);ReplaceButton("home","homeShop",nativeHome,15,nav+2,174,52,"Mağaza","1A4D70",CrispIcon.Kind.Shop);ReplaceButton("home","homeTab",nativeHome,201,nav+2,174,52,"Harita","1A4D70",CrispIcon.Kind.Map);
-   var motion=nativeHome.gameObject.AddComponent<FestivalHomeMotion>();motion.Configure(game,scene.rectTransform,play.GetComponent<RectTransform>());
+   ReplaceButton("home","homeShop",nativeHome,81,nav,107,38,"STORE","4A3B58",CrispIcon.Kind.Shop);
+   ReplaceButton("home","homeTab",nativeHome,202,nav,107,38,"MAP","4A3B58",CrispIcon.Kind.Map);
+   var motion=nativeHome.gameObject.AddComponent<FestivalHomeMotion>();motion.Configure(game,null,play.GetComponent<RectTransform>(),heroPins);
   }
   void BuildNativeGame(){
-   NativeField("game/level",nativeGame,83,safeTop+1,224,29,18,"294B61");
-   NPanel("Moves card",nativeGame,135,safeTop+46,120,36,"294B61",12);
+   NativeField("game/level",nativeGame,83,safeTop+1,224,29,18,"FFF1D5");
+   NPanel("Moves card",nativeGame,135,safeTop+46,120,36,"342942",12);
    NText("Move caption",nativeGame,142,safeTop+51,62,25,"HAMLE",12);
    NativeField("game/moves",nativeGame,204,safeTop+47,44,34,24);
    BuildHeaderSettings("game","settings",nativeGame);
    BuildHeaderWallet("game",nativeGame);
 
-   // Translucent individual surfaces separate helpers from the grass without shifting the table.
-   var rail=NRect("Helper rail",nativeGame,4,safeTop+57,54,216);
-   for(int i=0;i<4;i++){
-    int id=i;var target=NRect("BOOSTER_"+i,rail,0,i*54,54,54);var hit=target.gameObject.AddComponent<Image>();hit.color=Color.clear;hit.raycastTarget=true;
-    var artwork=NRect("Helper artwork "+i,target,3,3,48,48);
-    var rim=NPanel("Helper rim "+i,artwork,0,0,48,48,"FFF7DF",15);rim.color=new Color(1,.97f,.87f,.48f);
-    var background=NPanel("Helper background "+i,artwork,1,1,46,46,"FFF3D9",14);background.color=new Color(1,.95f,.85f,.72f);
-    NIcon("Helper symbol "+i,artwork,12,5,24,(CrispIcon.Kind)i,"294B61");
-    var button=target.gameObject.AddComponent<Button>();button.targetGraphic=background;button.onClick.AddListener(()=>game.GetComponent<AdventureHUD>().ShowBooster(id));boosterButtons[i]=button;
-    var colors=button.colors;colors.highlightedColor=Color.white;colors.pressedColor=new Color(.65f,.85f,.9f);colors.disabledColor=new Color(.65f,.7f,.72f);button.colors=colors;
-    target.gameObject.AddComponent<HtmlButtonFeedback>().Artwork=artwork;
-    boosterCounts[i]=NText("Booster stock "+i,artwork,8,27,32,18,"",12,"294B61");
-   }
+   float dockGap=Mathf.Lerp(6,12,Mathf.InverseLerp(615,810,logicalHeight));
+   BuildHelperMenu();
    var shadowDock=NPanel("Dock shadow",nativeGame,73,controlTop+3,244,68,"6E8065",18);shadowDock.color=new Color(.2f,.3f,.22f,.14f);
    NPanel("Dock rim",nativeGame,72,controlTop,246,68,"DCCA9F",18);
    var panel=NPanel("Control dock",nativeGame,73,controlTop+1,244,66,"FFF3D9",17);
-   nextTitle=NText("Next title",panel.transform,7,2,114,21,"SIRADAKİ",13,"496966",false);
-   NextBalls=new Image[3];NextNumbers=new Text[3];NextColors=new int[3];
+   queueEffectLayer=NRect("Queue effects clip",panel.transform,0,0,127,66);
+   queueEffectLayer.gameObject.AddComponent<RectMask2D>();
+   NextBalls=new Image[3];NextColors=new int[3];
    for(int i=0;i<3;i++){
-    float x=9+i*36;
-    var plate=NPanel("Next ball socket "+i,panel.transform,x,25,33,34,i==0?"E7C977":"FFF3D9",16);if(i==0)firstQueueFrame=plate.rectTransform;
+    float x=9+i*39;
+    var plate=NPanel("Next ball socket "+i,panel.transform,x,8,33,34,i==0?"E7C977":"FFF3D9",16);if(i==0)firstQueueFrame=plate.rectTransform;
     var image=NRect("Next bowling ball preview "+i,plate.transform,1,1,31,31).gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;NextBalls[i]=image;
-    NPanel("Order badge "+i,plate.transform,21,21,16,16,"FFF9EC",8);NextNumbers[i]=NText("Order "+i,plate.transform,21,21,16,16,(i+1).ToString(),12,"36596A");
+    NText("Queue position "+i,plate.transform,0,36,33,16,(i+1).ToString(),13,"51344C");
    }
-   var swap=ReplaceButton("game","swap",panel.transform,144,14,80,40,"SWAP","8770AF",CrispIcon.Kind.Swap);
+   queueEffectLayer.SetAsLastSibling();
+   var swap=ReplaceButton("game","swap",panel.transform,149,14,80,40,"SWAP","634D76",CrispIcon.Kind.Swap);
    var swapHit=swap.GetComponent<RectTransform>();swapHit.anchoredPosition+=new Vector2(-5,5)*unit;swapHit.sizeDelta=new Vector2(90,64)*unit;((RectTransform)swap.targetGraphic.transform).anchoredPosition=new Vector2(5,-12)*unit;
    var swapIcon=swap.GetComponentInChildren<CrispIcon>();swapIcon.rectTransform.anchoredPosition=new Vector2(8,-10)*unit;swapIcon.rectTransform.sizeDelta=new Vector2(20,20)*unit;
    var swapLabel=swap.GetComponentInChildren<Text>();swapLabel.rectTransform.anchoredPosition=new Vector2(30,0)*unit;swapLabel.rectTransform.sizeDelta=new Vector2(46,40)*unit;swapLabel.fontSize=Mathf.RoundToInt(14*unit);
@@ -97,36 +136,134 @@ namespace PinPop {
    swapStockLabel=NText("Swap stock",swap.targetGraphic.transform,61,-8,24,24,"",13,"4B3B67");
    // Replenish is the same button when empty; no permanent extra plus control.
    swapPlus.gameObject.SetActive(false);
-   instructions=NText("Instructions",nativeGame,55,controlTop-30,280,22,"",14,"496966",false);
-   toast.gameObject.SetActive(false);toast=NText("Toast",nativeGame,55,controlTop-49,280,44,"",16,"294B61");
+   instructions=NText("Instructions",nativeGame,55,controlTop-70-dockGap,280,22,"",14,"FFF1D5",false);
+   toast.gameObject.SetActive(false);toast=NText("Toast",nativeGame,55,controlTop-76-dockGap,280,28,"",14,"FFF1D5");
   }
+  void BuildHelperMenu(){
+   const float hitSize=54,step=59;
+   var coin=(RectTransform)nativeGame.Find("Coin");
+   float toggleSize=coin.rect.width*CrispIcon.CoinFaceDiameterFraction/unit;
+   float inset=(hitSize-toggleSize)*.5f;
+   float scale=toggleSize/44;
+   float x=(coin.anchoredPosition.x+coin.rect.width*.5f)/unit-hitSize*.5f;
+   float y=(-coin.anchoredPosition.y+coin.rect.height)/unit+5;
+   helperTools=NRect("Helper menu",nativeGame,x,y,hitSize,hitSize+4*step);
+   helperToggle=NButton("TOGGLE_HELPERS",helperTools,inset,inset,toggleSize,toggleSize,"",()=>SetHelperMenu(!helperRail.gameObject.activeSelf),"F5E1BD");
+   helperSparkle=NIcon("Helper menu sparkle",helperToggle.targetGraphic.transform,7*scale,10*scale,21*scale,CrispIcon.Kind.Sparkle,"51344C");
+   helperChevron=NIcon("Helper menu chevron",helperToggle.targetGraphic.transform,28*scale,17*scale,10*scale,CrispIcon.Kind.ChevronDown,"51344C");
+   helperChevron.rectTransform.pivot=Vector2.one*.5f;
+   helperChevron.rectTransform.anchoredPosition=new Vector2(33,-22)*(unit*scale);
+   helperRail=NRect("Helper rail",helperTools,0,step,hitSize,4*step);
+   helperFade=helperRail.gameObject.AddComponent<CanvasGroup>();
+   string[] iconColors={"EFACDA","FFE29B","A6E2EC","E2DBFF"};
+   for(int i=0;i<boosterButtons.Length;i++){
+    int id=i;
+    var button=NButton("BOOSTER_"+id,helperRail,5,id*step+5,44,44,"",()=>{
+     SetHelperMenu(false);
+     game.GetComponent<AdventureHUD>().ShowBooster(id);
+    },"35556A");
+    boosterButtons[id]=button;
+    var artwork=button.targetGraphic.transform;
+    NIcon("Helper symbol "+id,artwork,9,7,24,(CrispIcon.Kind)id,iconColors[id]);
+    NPanel("Helper stock badge "+id,artwork,20,28,22,14,"26374F",5);
+    boosterCounts[id]=NText("Booster stock "+id,artwork,20,28,22,14,"",9,"FFE5A3");
+   }
+   SetHelperMenu(false);
+  }
+  void SetHelperMenu(bool open){
+   if(helperRail==null)return;
+   if(helperReveal!=null){StopCoroutine(helperReveal);helperReveal=null;}
+   helperRail.gameObject.SetActive(open);
+   helperToggle.targetGraphic.color=Art.Hex(open?"513B60":"F5E1BD");
+   helperSparkle.color=helperChevron.color=Art.Hex(open?"FFF3DA":"51344C");
+   helperChevron.rectTransform.localRotation=Quaternion.Euler(0,0,open?180:0);
+   if(open)helperReveal=StartCoroutine(Fade(helperFade));
+  }
+  internal bool CloseHelperMenu(){
+   if(helperRail==null||!helperRail.gameObject.activeSelf)return false;
+   SetHelperMenu(false);
+   return true;
+  }
+  internal void DismissHelpersOutside(GameObject hit){
+   if(helperTools!=null&&(hit==null||!hit.transform.IsChildOf(helperTools)))CloseHelperMenu();
+  }
+
   CarnivalPopup victoryPopup;readonly System.Collections.Generic.Dictionary<string,CarnivalPopup> settingsPopups=new System.Collections.Generic.Dictionary<string,CarnivalPopup>();
   void RegisterCarnivalButton(string view,string id,Button button){string key=view+"/"+id;buttons[key]=button;buttonImages[key]=(Image)button.targetGraphic;if(!buttonSpecs.ContainsKey(key))buttonSpecs[key]=new ButtonData{id=id,rect=new RectData()};fields[key]=button.GetComponentInChildren<Text>();}
   void BuildNativeWin(){
-   victoryPopup=CarnivalPopup.Create(views["win"],game,CarnivalPopup.ScreenKind.Success,()=>owner.Navigate(owner.ReturnHome),ContinueCarnivalResult);
+   victoryPopup=CarnivalPopup.Create(views["win"],game,CarnivalPopup.ScreenKind.Success,owner.NavigateHome,ContinueCarnivalResult);
    victoryPopup.CloseButton.name="RESULT_HOME";RegisterCarnivalButton("win","continue",victoryPopup.Primary);RegisterCarnivalButton("win","resultHome",victoryPopup.CloseButton);
    fields["win/resultBody"]=victoryPopup.Body;fields["win/resultReward"]=victoryPopup.Reward;winDetail=victoryPopup.Detail;winChest=victoryPopup.Chest;
    fireworks=CreateResultFX(views["win"],false,new Rect(40,305,520,480));flyingCoins=CreateResultFX(views["win"],true,new Rect(40,305,520,480));
   }
   void BuildNativeSettings(string id){
-   var popup=CarnivalPopup.Create(views[id],game,CarnivalPopup.ScreenKind.Settings,()=>owner.Navigate(owner.CloseOverlays));settingsPopups[id]=popup;popup.CloseButton.name="CLOSE_SETTINGS";RegisterCarnivalButton(id,"closeSettings",popup.CloseButton);
+   var popup=CarnivalPopup.Create(views[id],game,CarnivalPopup.ScreenKind.Settings,owner.CloseOverlays);settingsPopups[id]=popup;popup.CloseButton.name="CLOSE_SETTINGS";RegisterCarnivalButton(id,"closeSettings",popup.CloseButton);
    RegisterCarnivalButton(id,"sound",popup.Sound);
-   bool playing=id=="settingsGame";popup.Restart.gameObject.SetActive(playing);popup.Restart.onClick.AddListener(ShowCarnivalRestart);if(playing){popup.Help.gameObject.SetActive(false);popup.Home=popup.Choice("GO_HOME",popup.Content,23,304,140,44,"MAIN MENU",()=>owner.Navigate(owner.ReturnHome));popup.Home.GetComponentInChildren<Text>().fontSize=11;RegisterCarnivalButton(id,"goHome",popup.Home);}if(!playing){popup.Help.gameObject.SetActive(false);popup.Help=popup.Choice("HELP_SETTINGS",popup.Content,23,304,276,44,"NASIL OYNANIR?",()=>owner.Navigate(owner.ShowHelp));popup.Help.GetComponentInChildren<Text>().fontSize=13;}
+   bool playing=id=="settingsGame";popup.Restart.gameObject.SetActive(playing);popup.Restart.onClick.AddListener(ShowCarnivalRestart);if(playing){popup.Help.gameObject.SetActive(false);popup.Home=popup.Choice("GO_HOME",popup.Content,23,304,140,44,"MAIN MENU",owner.NavigateHome);popup.Home.GetComponentInChildren<Text>().fontSize=11;RegisterCarnivalButton(id,"goHome",popup.Home);}if(!playing){popup.Help.gameObject.SetActive(false);popup.Help=popup.Choice("HELP_SETTINGS",popup.Content,23,304,276,44,"NASIL OYNANIR?",()=>owner.Navigate(owner.ShowHelp));popup.Help.GetComponentInChildren<Text>().fontSize=13;}
    int privacyIndex=adPrivacyButtons.FindIndex(b=>b.name=="AD_PRIVACY_"+id);if(privacyIndex>=0){adPrivacyButtons[privacyIndex].gameObject.SetActive(false);adPrivacyButtons[privacyIndex]=popup.Choice("AD_PRIVACY_"+id,popup.Stage,72,680,246,44,"REKLAM TERCİHLERİ",()=>game.RewardedVideo.ShowPrivacyOptions());}
 
   }
   void RefreshCrispUI(){if(!crispReady)return;
-   if(homeLevelLabel!=null&&shownHomeLevel!=game.Level){shownHomeLevel=game.Level;homeLevelLabel.text=GameLocalization.Format("BÖLÜM {0}",game.Level+1);}
+   int current=AdventureRules.ClampLevel(game.HighestLevel);
+   if(homeLevelLabel!=null&&shownHomeLevel!=current){shownHomeLevel=current;homeLevelLabel.text=GameLocalization.Format("BÖLÜM {0}",current+1);}
    foreach(var popup in settingsPopups.Values)if(popup!=null)popup.RefreshSettings();
-   for(int i=0;i<3;i++)NextBalls[i].transform.parent.gameObject.SetActive(NextBalls[i].gameObject.activeSelf);
+   foreach(var ball in NextBalls)
+    ball.transform.parent.gameObject.SetActive(ball.gameObject.activeSelf);
    if(shownSwapStock!=game.SwapCredits){shownSwapStock=game.SwapCredits;bool empty=shownSwapStock<=0;swapStockBadge.color=Art.Hex(empty?"FFD15B":"D8C4F2");swapStockLabel.text=empty?"+":PinPopEconomy.Compact(shownSwapStock);swapStockLabel.fontSize=Mathf.RoundToInt((empty?20:13)*unit);}
-   for(int i=0;i<4;i++){if(game.Adventure==null)continue;if(shownStock[i]!=game.Adventure.Data.stock[i]){shownStock[i]=game.Adventure.Data.stock[i];boosterCounts[i].text=shownStock[i].ToString();}boosterButtons[i].interactable=!game.Busy&&!game.IsPulling&&!game.Finished&&!game.Transitioning;}
+   bool showHelpers=!home&&string.IsNullOrEmpty(overlay)&&!game.Paused&&!game.Finished&&!game.Transitioning;
+   if(!showHelpers)CloseHelperMenu();
+   helperTools.gameObject.SetActive(showHelpers);
+   helperToggle.interactable=!game.IsPulling;
+   bool canUse=showHelpers&&!game.Busy&&!game.IsPulling;
+   for(int i=0;i<boosterButtons.Length;i++){
+    if(game.Adventure!=null&&shownStock[i]!=game.Adventure.Data.stock[i]){
+     shownStock[i]=game.Adventure.Data.stock[i];
+     boosterCounts[i].text="×"+shownStock[i];
+    }
+    boosterButtons[i].interactable=canUse;
+   }
+  }
+  public void ShatterQueueColor(int color){
+   if(NextBalls==null||home||!views.TryGetValue("game",out var gameView)||!gameView.gameObject.activeInHierarchy)return;
+   bool animated=false;
+   for(int i=0;i<NextBalls.Length;i++){
+    var image=NextBalls[i];if(image==null||!image.gameObject.activeInHierarchy||NextColors[i]!=color||image.sprite==null)continue;
+    var parent=queueEffectLayer;
+    var objectFx=new GameObject("Queue ball fracture "+i,typeof(RectTransform),typeof(CanvasRenderer),typeof(QueueBallShatterFX));
+    var rect=objectFx.GetComponent<RectTransform>();rect.SetParent(parent,false);rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(.5f,.5f);rect.sizeDelta=image.rectTransform.rect.size;rect.position=image.rectTransform.position;rect.rotation=image.rectTransform.rotation;rect.SetAsLastSibling();
+    objectFx.GetComponent<QueueBallShatterFX>().Build(image.sprite);
+    if(game.MatchTray.Pending){objectFx.SetActive(false);StartCoroutine(PlayAfterTray(objectFx,game.AttemptId));}
+    queueRevealAt[i]=Time.unscaledTime+.35f;animated=true;
+   }
+   if(animated)StartCoroutine(RevealQueueAfterFracture(game.AttemptId));
+  }
+  System.Collections.IEnumerator PlayAfterTray(GameObject effect,int attempt){
+   while(game.AttemptId==attempt&&game.MatchTray.Pending&&!game.Finished&&effect!=null)yield return null;
+   if(effect==null)yield break;
+   if(attempt!=game.AttemptId||game.Finished){Destroy(effect);yield break;}
+   effect.SetActive(true);
+  }
+  System.Collections.IEnumerator RevealQueueAfterFracture(int attempt){
+   yield return new WaitForSecondsRealtime(.36f);
+   if(game.AttemptId!=attempt)yield break;
+   Refresh();PopQueue();
+  }
+  public void ResetQueueEffects(){
+   for(int i=0;i<queueRevealAt.Length;i++)queueRevealAt[i]=0;
+   foreach(var effect in GetComponentsInChildren<QueueBallShatterFX>(true)){effect.gameObject.SetActive(false);Destroy(effect.gameObject);}
   }
   void NativeResult(){if(!crispReady||!resultWin||victoryPopup==null)return;
    int earned=game.BonusMoves>=2?3:game.BonusMoves==1?2:1;for(int i=0;i<3;i++)victoryPopup.Stars[i].color=i<earned?Color.white:new Color(.45f,.39f,.5f,1);
    victoryPopup.Body.text=GameLocalization.Format("{0} duba toplandı.\n{1} hamle cebinde kaldı!",game.Total,game.Moves);
+   bool final=AdventureRules.FinalLevel(game.Level);
+   bool chest=game.Adventure!=null&&game.Adventure.LastChest>0;
+   victoryPopup.SetVictoryPresentation(final,game.LastReward>0,game.Level+1,!final&&!chest&&game.Level<6&&(game.Adventure.Data.lessons&(1<<7))==0);
    victoryPopup.Reward.text="+"+PinPopEconomy.Compact(game.LastReward);winDetail.text=game.LastReward==0?"Bu bölümün ödülü zaten alındı.":game.VideoRescueUsed?"Video desteğiyle tamamlandı":GameLocalization.Format("Bölüm {0} + hamle bonusu {1}",game.LastBaseReward,game.LastMoveReward);
-   bool chest=game.Adventure!=null&&game.Adventure.LastChest>0;winChest.gameObject.SetActive(chest);if(chest)winChest.text=GameLocalization.Format("SANDIK +{0} COIN · +1 {1}",game.Adventure.LastChestCoins,AdventureRules.Boosters[(game.Adventure.LastChest-1)%4]);
+   winChest.gameObject.SetActive(chest);
+   if(chest){
+    string[] names={"Color Picker","Rainbow Roll","Tray Pocket","Extra Moves"};
+    winChest.text="Chest reward: +"+game.Adventure.LastChestCoins+" coins\n1 "+names[(game.Adventure.LastChest-1)%4]+" booster";
+   }
   }
  }
 }

@@ -14,7 +14,7 @@ namespace PinPop {
   Effect comboEffect;readonly List<Effect> effects=new List<Effect>();readonly int[] colorCounts=new int[PinPopPalette.Count];readonly HashSet<int> ids=new HashSet<int>();readonly List<int> remove=new List<int>();
   sealed class Effect {public RectTransform Rect;public Graphic Graphic;public float Age,Life;public Vector2 Origin,Velocity;public bool Ring;}
   public void Build(PinPopGame model,HtmlReferenceHUD view,Font typeface,Sprite shape){game=model;hud=view;font=typeface;rounded=shape;for(int color=0;color<PinPopPalette.Count;color++){var source=Resources.Load<Sprite>("PinIcons/pin-"+color);var r=new UnityEngine.Rect(0,0,source.texture.width,source.texture.height);var icon=Sprite.Create(source.texture,new UnityEngine.Rect(r.x+r.width*50/192f,r.y+r.height*2/256f,r.width*92/192f,r.height*244/256f),Vector2.one*.5f,source.pixelsPerUnit,0,SpriteMeshType.FullRect);icon.name="Close-cropped tray pin "+color;croppedPinIcons.Add(icon);pinIcons[color]=icon;}
-   trayTop=hud.CollectionTop;var frame=Surface("557D8D","2B475A","AEC3BC",false);var well=Surface("172E40","243F50","527181",false);
+   trayTop=hud.CollectionTop;var frame=Surface("604659","382B43","D2A67B",false);var well=Surface("251F36","402C48","926778",false);
    shadow=Image("Collection base shadow",30,trayTop+5,540,69,new Color(.08f,.18f,.23f,.35f));
    panel=Image("Collection tray",30,trayTop,540,69,Color.white);panel.sprite=frame;
    for(int i=0;i<10;i++){wells[i]=Image("Collection slot "+i,40+i*52.5f,trayTop+10,47.5f,47.5f,Color.white);wells[i].sprite=well;dots[i]=Image("Empty slot glint "+i,61.25f+i*52.5f,trayTop+32,5,3,Art.Hex("577583"));}
@@ -29,7 +29,7 @@ namespace PinPop {
   void LayoutToTable(){
    trayTop=hud.CollectionTop;var a=hud.AppRect;var left=game.Camera.WorldToScreenPoint(new Vector3(WorldCenterX-4.275f*WidthFraction,0,PinPopGame.VisualTableBack));var right=game.Camera.WorldToScreenPoint(new Vector3(WorldCenterX+4.275f*WidthFraction,0,PinPopGame.VisualTableBack));
    if(left.z<=0||right.z<=0)return;
-   float center=(left.x+right.x)*.5f,half=(right.x-left.x)*.5f;float safeLeft=a.x+64*a.width/390f,safeRight=a.xMax-12*a.width/390f;half=Mathf.Min(half,Mathf.Min(center-safeLeft,safeRight-center));half*=SizeScale;float min=center-half,max=center+half;trayLeft=(min-a.x)*600/a.width;trayWidth=Mathf.Max(1,(max-min)*600/a.width);trayScale=trayWidth/540;
+   float center=(left.x+right.x)*.5f,half=(right.x-left.x)*.5f;float safeLeft=a.x+12*a.width/390f,safeRight=a.xMax-12*a.width/390f;half=Mathf.Min(half,Mathf.Min(center-safeLeft,safeRight-center));half*=SizeScale;float min=center-half,max=center+half;trayLeft=(min-a.x)*600/a.width;trayWidth=Mathf.Max(1,(max-min)*600/a.width);trayScale=trayWidth/540;
    Place(panel.rectTransform,trayLeft,trayTop,trayWidth,Vertical(BoardHeight));Place(shadow.rectTransform,trayLeft,trayTop+Vertical(5),trayWidth,Vertical(BoardHeight));panel.pixelsPerUnitMultiplier=shadow.pixelsPerUnitMultiplier=600/(a.width*trayScale);
    for(int i=0;i<10;i++){Place(wells[i].rectTransform,trayLeft+(10+i*52.5f)*trayScale,trayTop+Vertical(9),47.5f*trayScale,Vertical(IconHeight));wells[i].pixelsPerUnitMultiplier=600/(a.width*trayScale);Place(dots[i].rectTransform,trayLeft+(31.25f+i*52.5f)*trayScale,trayTop+Vertical(BoardHeight*.5f-1.5f),5*trayScale,Vertical(3));}
   }
@@ -41,7 +41,9 @@ namespace PinPop {
   void LateUpdate(){if(game==null||game.MatchTray==null)return;var model=game.MatchTray;LayoutToTable();
    if(version!=model.Version){foreach(var t in tiles.Values)Destroy(t.gameObject);tiles.Clear();foreach(var e in effects)Destroy(e.Rect.gameObject);effects.Clear();comboEffect=null;version=model.Version;matchPulse=0;System.Array.Clear(landPulse,0,landPulse.Length);}
    float dt=game.Transitioning?0:game.TrayOverflow&&!game.Finished?Time.unscaledDeltaTime:game.Paused?0:Time.deltaTime;visualClock+=dt;matchPulse=Mathf.Max(0,matchPulse-dt*2.5f);
-   bool danger=model.LiveCount>=8;panel.color=Color.Lerp(danger?Art.Hex("D78689"):Color.white,Art.Hex("FFF0B6"),matchPulse*.45f);
+   int displayed=model.DisplayCount;
+   bool danger=displayed>=8;
+   panel.color=Color.Lerp(danger?Art.Hex("D78689"):Color.white,Art.Hex("FFF0B6"),matchPulse*.45f);
    System.Array.Clear(colorCounts,0,colorCounts.Length);foreach(var item in model.Items)if(!item.Matched)colorCounts[item.Color]++;
    for(int i=0;i<10;i++){landPulse[i]=Mathf.Max(0,landPulse[i]-dt*3);Color tint=Color.white;PinPopMatchTray.Item occupant=null;foreach(var entry in model.Items)if(entry.Presented&&entry.SlotTarget==i&&(entry.MergeAge<0||entry.MergeAge<PinPopMatchTray.ConvergeDuration*.4f)){occupant=entry;break;}bool occupied=occupant!=null;if(occupied&&occupant.Arrived)tint=Color.Lerp(Color.white,Art.Colors[occupant.Color],.34f+landPulse[i]*.3f);wells[i].color=tint;dots[i].enabled=!occupied;}
 
@@ -59,7 +61,7 @@ namespace PinPop {
     bool pair=item.Arrived&&(item.Matched||colorCounts[item.Color]>=2);var glowColor=Color.Lerp(Art.Colors[item.Color],Color.white,.65f);glowColor.a=pair?alpha*(game.ReducedMotion?.75f:.62f+.18f*Mathf.Sin(visualClock*3)):0;rect.GetComponent<UnityEngine.UI.Outline>().effectColor=glowColor;
    }
    remove.Clear();foreach(var pair in tiles)if(!ids.Contains(pair.Key)){Destroy(pair.Value.gameObject);remove.Add(pair.Key);}foreach(int id in remove)tiles.Remove(id);
-   for(int i=effects.Count-1;i>=0;i--){var e=effects[i];e.Age+=dt;float k=e.Age/e.Life;if(k>=1){if(e==comboEffect)comboEffect=null;Destroy(e.Rect.gameObject);effects.RemoveAt(i);continue;}var position=e.Origin+e.Velocity*e.Age;float size=e.Ring?10+100*k:8*(1-k);if(e.Graphic is Text){float w=Mathf.Min(360,trayWidth-8);Place(e.Rect,trayLeft+(trayWidth-w)/2,position.y-15,w,30);}else Place(e.Rect,position.x-size/2,position.y-size/2,size,size);var c=e.Graphic.color;c.a=1-k;e.Graphic.color=c;}
+   for(int i=effects.Count-1;i>=0;i--){var e=effects[i];e.Age+=dt;float k=e.Age/e.Life;if(k>=1){if(e==comboEffect)comboEffect=null;Destroy(e.Rect.gameObject);effects.RemoveAt(i);continue;}var position=e.Origin+e.Velocity*e.Age;float size=e.Ring?10+100*k:8*(1-k);if(e.Graphic is Text){float w=Mathf.Min(132,trayWidth-8);float x=Mathf.Clamp(position.x-w/2,trayLeft,trayLeft+trayWidth-w);Place(e.Rect,x,position.y-Vertical(15),w,Vertical(30));}else Place(e.Rect,position.x-size/2,position.y-size/2,size,size);var c=e.Graphic.color;c.a=1-k;e.Graphic.color=c;}
   }
   void OnEnable(){if(game!=null){game.MatchTray.Matched-=OnMatched;game.MatchTray.Matched+=OnMatched;game.MatchTray.Landed-=OnLanded;game.MatchTray.Landed+=OnLanded;}}
   void OnDisable(){if(game!=null){game.MatchTray.Matched-=OnMatched;game.MatchTray.Landed-=OnLanded;}}
@@ -69,9 +71,9 @@ namespace PinPop {
   void Burst(PinPopMatchTray.Item item,int combo){Vector2 at=new Vector2(SlotX(item.MergeSlot),MergeCenterY);Color color=Art.Colors[item.Color];
    var circle=Image("Match ring",0,0,10,10,color);circle.sprite=ring;circle.type=UnityEngine.UI.Image.Type.Simple;effects.Add(new Effect{Rect=circle.rectTransform,Graphic=circle,Origin=at,Life=.5f,Ring=true});
    if(!game.ReducedMotion)for(int i=0;i<10+combo*2;i++){float angle=Random.value*Mathf.PI*2,distance=Random.Range(30,75);var spark=Image("Match spark",0,0,8,8,color);effects.Add(new Effect{Rect=spark.rectTransform,Graphic=spark,Origin=at,Velocity=new Vector2(Mathf.Cos(angle)*distance,Mathf.Sin(angle)*distance-14)/.5f,Life=.5f});}
-   string copy=combo>1?GameLocalization.Format("{0} x{1}",combo==2?"GÜZEL!":combo==3?"HARİKA!":combo==4?"SÜPER!":"MUHTEŞEM!",combo):"+3";
-   if(comboEffect==null){var text=Label("Triple match",0,0,360,34,copy,22,color);text.alignment=TextAnchor.MiddleCenter;var outline=text.gameObject.AddComponent<UnityEngine.UI.Outline>();outline.effectColor=Art.Hex("173448");outline.effectDistance=new Vector2(1,-1);comboEffect=new Effect{Rect=text.rectTransform,Graphic=text,Life=1.05f,Velocity=new Vector2(0,20)};effects.Add(comboEffect);}
-   ((Text)comboEffect.Graphic).text=copy;comboEffect.Graphic.color=color;comboEffect.Age=0;comboEffect.Origin=new Vector2(trayLeft+trayWidth/2,MergeCenterY+Vertical(72));
+   string copy=combo>1?"TRIO ×"+combo:"TRIO";
+   if(comboEffect==null){var text=Label("Triple match",0,0,132,30,copy,19,Color.white);text.alignment=TextAnchor.MiddleCenter;text.verticalOverflow=VerticalWrapMode.Overflow;var outline=text.gameObject.AddComponent<UnityEngine.UI.Outline>();outline.effectColor=Art.Hex("38233B");outline.effectDistance=new Vector2(1,-1);comboEffect=new Effect{Rect=text.rectTransform,Graphic=text,Life=.72f,Velocity=new Vector2(0,-Vertical(12))};effects.Add(comboEffect);}
+   ((Text)comboEffect.Graphic).text=copy;comboEffect.Graphic.color=Color.Lerp(color,Color.white,.78f);comboEffect.Age=0;comboEffect.Origin=new Vector2(at.x,trayTop-Vertical(38));
 
   }
   Sprite Surface(string topHex,string bottomHex,string edgeHex,bool outlineOnly){

@@ -13,8 +13,8 @@ namespace PinPop {
      string prefix=home?"Home coin":"Coin",button=home?"HOME_SETTINGS":"SETTINGS";
      var plate=GameObject.Find(home?"Home coin plate":"Coin plate").GetComponent<CrispShape>();
      var gear=GameObject.Find(button).GetComponent<Button>();var coin=GameObject.Find(prefix).GetComponent<CrispIcon>();
-     Check(plate.color.a>.1f&&plate.color.a<.4f,"Wallet has a translucent background / "+size+" / "+home);
-     Check(gear.targetGraphic.color.a==0,"Settings has no circular background");
+     Check(plate.color==CrispUI.CoinPlateTint&&Mathf.Approximately(plate.color.a,.025f),"Home and gameplay share the same translucent wallet / "+size+" / "+home);
+     Check(gear.targetGraphic.color.a==0&&(!home||GameObject.Find("Home settings plate")==null),"Settings has no circular background");
      var gearBounds=Bounds(gear.GetComponent<RectTransform>());Check(FullyInside(gearBounds,CrispUI.SafeArea)&&gearBounds.width>=44*size.x/390f,"Settings touch target fits safe area");
      Check(Mathf.Abs(Bounds(coin.rectTransform).center.y-Bounds(gear.targetGraphic.rectTransform).center.y)<1,"Coin and gear share a horizontal center");
      foreach(int amount in new[]{0,240,1000,12500,999999}){

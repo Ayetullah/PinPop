@@ -35,7 +35,12 @@ namespace PinPop {
   public void Reload(){try{Data=JsonUtility.FromJson<AdventureSave>(PlayerPrefs.GetString(SaveKey,""))??new AdventureSave();}catch{Data=new AdventureSave();}if(Data.stock==null||Data.stock.Length!=4)Data.stock=new[]{3,2,2,2};for(int i=0;i<4;i++)Data.stock[i]=Mathf.Clamp(Data.stock[i],0,999);Data.chests&=(1<<AdventureRules.MapPageCount)-1;Save();}
   public void Save(){PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(Data));PlayerPrefs.Save();}
   public void ResetLevel(){PocketColor=-1;RainbowArmed=ShotRainbow=false;LastChest=LastChestCoins=0;band.Clear();moving=null;phase=0;if(world!=null){world.gameObject.SetActive(false);Destroy(world.gameObject);}world=new GameObject("Adventure obstacles").transform;world.SetParent(transform,false);
-   if(AdventureRules.Fixed(game.Level)){Barrier("Left bumper",new Vector3(-1.75f,.38f,PinPopGame.FixedBarrierZ),new Vector3(1.15f,.76f,.42f),false);Barrier("Right bumper",new Vector3(1.75f,.38f,PinPopGame.FixedBarrierZ),new Vector3(1.15f,.76f,.42f),false);}
+   if(AdventureRules.Fixed(game.Level)){
+    // Leave room to angle around the bumpers in front of the deeper pin formations.
+    float bumperZ=game.Level<10?PinPopGame.FixedBarrierZ:PinPopGame.LateFixedBarrierZ;
+    Barrier("Left bumper",new Vector3(-1.75f,.38f,bumperZ),new Vector3(1.15f,.76f,.42f),false);
+    Barrier("Right bumper",new Vector3(1.75f,.38f,bumperZ),new Vector3(1.15f,.76f,.42f),false);
+   }
    if(AdventureRules.Moving(game.Level))moving=Barrier("Moving festival gate",new Vector3(0,.42f,PinPopGame.MovingBarrierZ),new Vector3(1.1f,.84f,.35f),true);
    if(AdventureRules.Ice(game.Level))for(int c=0;c<Mathf.Min(4,PinPopLayouts.ColorCount(game.Level));c++){var p=game.Pins.Find(x=>x.ColorId==c);if(p!=null)p.Protect(true,false);}
    if(AdventureRules.Band(game.Level)){var group=game.Pins.FindAll(x=>x.ColorId==PinPopLayouts.QueueColor(game.Level,1));for(int i=0;i<Mathf.Min(3,group.Count);i++){group[i].Protect(false,true);band.Add(group[i]);}}

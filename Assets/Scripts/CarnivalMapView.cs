@@ -4,39 +4,45 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace PinPop {
  public sealed class CarnivalMapView:MonoBehaviour {
-  PinPopGame game;RectTransform root,scrollContent,mapClip,backdropRect,headerSceneRect,headerRect,headerChrome;Font font;int region,firstLevel,levelCount;CarnivalRegion theme;RectTransform currentArt;Image glow;readonly Dictionary<Text,int> sizes=new Dictionary<Text,int>();float scale=-1;readonly List<RectTransform> readyChests=new List<RectTransform>();
+  PinPopGame game;RectTransform root,scrollContent,routeViewport,routeItems,mapClip,backdropRect,headerChrome;Font font;int region,firstLevel,levelCount;CarnivalRegion theme;RectTransform currentArt;Image glow;readonly Dictionary<Text,int> sizes=new Dictionary<Text,int>();float scale=-1;readonly List<RectTransform> readyChests=new List<RectTransform>();
   public ScrollRect MapScroll {get;private set;}
   public float ScrollOffset=>scrollContent==null?0:scrollContent.anchoredPosition.y;
   public int FocusedLevel {get;private set;}
-  public void SetScrollOffset(float offset){MapScroll.StopMovement();scrollContent.anchoredPosition=new Vector2(0,Mathf.Clamp(offset,0,Mathf.Max(0,scrollContent.rect.height-mapClip.rect.height)));}
+  public void SetScrollOffset(float offset){MapScroll.StopMovement();scrollContent.anchoredPosition=new Vector2(0,Mathf.Clamp(offset,0,Mathf.Max(0,scrollContent.rect.height-routeViewport.rect.height)));}
   public void FocusOnLevel(int level){FocusedLevel=Mathf.Clamp(level,firstLevel,firstLevel+levelCount-1);SetScrollOffset(CarnivalMapCatalog.ScrollStop(FocusedLevel-firstLevel).y-CarnivalMapCatalog.MapCenter);}
   public void Build(PinPopGame model,int focusLevel,Action<int> select,Action<int> claim,Action onClose,Action<int> visitRegion){game=model;region=focusLevel/AdventureRules.LevelsPerRegion;firstLevel=region*AdventureRules.LevelsPerRegion;levelCount=AdventureRules.RegionSize(region);theme=CarnivalMapCatalog.Region(region);font=CrispUI.Bold;root=R("Carnival map canvas",transform,0,0,600,1000);root.anchorMin=root.anchorMax=new Vector2(.5f,.5f);root.pivot=Vector2.one*.5f;root.anchoredPosition=Vector2.zero;
    var clip=Panel("Adventure card",root,0,0,600,1000,Color.white);mapClip=clip.rectTransform;clip.gameObject.AddComponent<RectMask2D>();clip.raycastTarget=true;
    var backdrop=Picture("Map background "+theme.id,clip.transform,0,0,600,1000,Resources.Load<Sprite>("MapArt/region-"+theme.id));backdrop.preserveAspect=false;backdropRect=backdrop.rectTransform;
-   scrollContent=R("Map scroll content",clip.transform,0,0,600,CarnivalMapCatalog.ScrollHeight(levelCount));
-   MapScroll=clip.gameObject.AddComponent<ScrollRect>();MapScroll.viewport=clip.rectTransform;MapScroll.content=scrollContent;MapScroll.horizontal=false;MapScroll.vertical=true;MapScroll.movementType=ScrollRect.MovementType.Clamped;MapScroll.inertia=true;MapScroll.decelerationRate=.08f;MapScroll.scrollSensitivity=45;
-   var route=Graphic("Map route",scrollContent,false);route.rectTransform.sizeDelta=new Vector2(600,scrollContent.rect.height);
+   var routeWindow=Panel("Map route viewport",clip.transform,0,0,600,1000,Color.clear);
+   routeWindow.raycastTarget=true;routeViewport=routeWindow.rectTransform;
+   routeWindow.gameObject.AddComponent<RectMask2D>().softness=new Vector2Int(0,7);
+   scrollContent=R("Map scroll content",routeViewport,0,0,600,CarnivalMapCatalog.ScrollHeight(levelCount));
+   routeItems=R("Map route items",scrollContent,0,0,600,scrollContent.rect.height);
+   MapScroll=routeWindow.gameObject.AddComponent<ScrollRect>();MapScroll.viewport=routeViewport;MapScroll.content=scrollContent;MapScroll.horizontal=false;MapScroll.vertical=true;MapScroll.movementType=ScrollRect.MovementType.Clamped;MapScroll.inertia=true;MapScroll.decelerationRate=.08f;MapScroll.scrollSensitivity=45;
+   var route=Graphic("Map route",routeItems,false);route.rectTransform.sizeDelta=new Vector2(600,routeItems.rect.height);
    var plate=Art.Hex(theme.plate);plate.a=.94f;
-   for(int i=0;i<levelCount;i++){int level=firstLevel+i;var at=CarnivalMapCatalog.ScrollStop(i);bool unlocked=level<=game.HighestLevel,done=level<game.HighestLevel,active=level==game.HighestLevel;var node=R("MAP_LEVEL_"+level,scrollContent,at.x-42,at.y-42,84,84);node.pivot=Vector2.one*.5f;node.anchoredPosition=new Vector2(at.x,-at.y);var hit=node.gameObject.AddComponent<Image>();hit.color=Color.clear;var button=node.gameObject.AddComponent<Button>();button.onClick.AddListener(()=>select(level));button.interactable=unlocked;
+   for(int i=0;i<levelCount;i++){int level=firstLevel+i;var at=CarnivalMapCatalog.ScrollStop(i);bool unlocked=level<=game.HighestLevel,done=level<game.HighestLevel,active=level==game.HighestLevel;var node=R("MAP_LEVEL_"+level,routeItems,at.x-42,at.y-42,84,84);node.pivot=Vector2.one*.5f;node.anchoredPosition=new Vector2(at.x,-at.y);var hit=node.gameObject.AddComponent<Image>();hit.color=Color.clear;var button=node.gameObject.AddComponent<Button>();button.onClick.AddListener(()=>select(level));button.interactable=unlocked;
     var body=R("Node artwork "+level,node,0,0,84,84);body.anchorMin=body.anchorMax=new Vector2(.5f,.5f);body.pivot=Vector2.one*.5f;body.anchoredPosition=Vector2.zero;Circle("Stop shadow",body,-1,6,86,86,new Color(.13f,.25f,.25f,.27f));if(active){glow=Circle("Current stop glow",body,-11,-11,106,106,new Color(1,.93f,.65f,.35f));currentArt=body;}Circle("Stop border",body,-1,-1,86,86,Art.Hex(active?"FFF0AE":done?"E4EAB4":"D4D8CE"));var face=Circle("Stop face",body,4,4,76,76,Art.Hex(done?"83B89F":active?theme.accent:"B1C1BB"));button.targetGraphic=face;var colors=button.colors;colors.disabledColor=new Color(1,1,1,.85f);button.colors=colors;
     var icon=Picture("Map unique icon "+level,body,16,16,52,52,Resources.Load<Sprite>("MapArt/Icons/"+CarnivalMapCatalog.StopIcon(level)));icon.color=new Color(1,1,1,unlocked?1:.65f);Circle("Stop number badge",body,54,54,30,30,Art.Hex(active?"FFF1C6":"37596A"));Label("Stop number "+level,body,54,54,30,30,(level+1).ToString(),18,active?"365367":"FFF4DA",TextAnchor.MiddleCenter);
     if(!unlocked)Picture("Stop lock "+level,body,0,58,24,24,Resources.Load<Sprite>("MapArt/Icons/lock"));
     float lx=at.x<300?at.x+57:64,lw=at.x<300?536-lx:at.x-122;
-    PolishedPlate("Stop label plate "+level,scrollContent,lx,at.y-28,lw,66);
-    var attraction=Label("Stop attraction "+level,scrollContent,lx+13,at.y-25,lw-26,32,CarnivalMapCatalog.StopName(level),21,"304F53",at.x<300?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);TextHighlight(attraction);
-    var detail=Label("Stop rule "+level,scrollContent,lx+13,at.y+8,lw-26,27,CarnivalMapCatalog.Detail(level),15,"826B4E",at.x<300?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);detail.font=CrispUI.Regular;detail.fontStyle=FontStyle.Normal;
+    var levelLabel=PolishedPlate("MAP_LABEL_"+level,routeItems,lx,at.y-28,lw,66);
+    levelLabel.raycastTarget=unlocked;
+    var labelButton=levelLabel.gameObject.AddComponent<Button>();
+    labelButton.targetGraphic=levelLabel;labelButton.interactable=unlocked;
+    labelButton.onClick.AddListener(()=>select(level));
+    var attraction=Label("Stop attraction "+level,routeItems,lx+13,at.y-25,lw-26,32,CarnivalMapCatalog.StopName(level),21,"304F53",at.x<300?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);TextHighlight(attraction);
+    var detail=Label("Stop rule "+level,routeItems,lx+13,at.y+8,lw-26,27,CarnivalMapCatalog.Detail(level),15,"826B4E",at.x<300?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);detail.font=CrispUI.Regular;detail.fontStyle=FontStyle.Normal;
     if(done){int stars=game.MapStars(level);for(int j=0;j<stars;j++)Picture("Earned star "+level+" "+j,body,24+j*13,63,10,10,Resources.Load<Sprite>("MapArt/Icons/star"));}
-    if(active){var now=Panel("Current stop banner",scrollContent,at.x-80,at.y-68,160,30,Art.Hex("36596A"));Label("Current stop text",now.transform,0,0,160,30,"BURADASIN",10,"FFF1BC",TextAnchor.MiddleCenter);}
-    if((level+1)%AdventureRules.MapPageSize==0){int checkpoint=level/AdventureRules.MapPageSize;bool claimed=(game.Adventure.Data.chests&(1<<checkpoint))!=0,ready=game.HighestLevel>=level+1;string title=AdventureRules.RegionChest(checkpoint)?"BÖLGE SANDIĞI":"ARA SANDIK";int progress=Mathf.Clamp(game.HighestLevel-checkpoint*AdventureRules.MapPageSize,0,AdventureRules.MapPageSize);var chest=Button("MAP_CHEST_"+checkpoint,scrollContent,72,at.y+80,456,60,claimed?"SANDIK ALINDI":ready?"SANDIĞI AÇ":GameLocalization.Format("{0} · {1} / {2}",title,AdventureRules.RegionChest(checkpoint)?Mathf.Clamp(game.HighestLevel-(level/AdventureRules.LevelsPerRegion)*AdventureRules.LevelsPerRegion,0,AdventureRules.LevelsPerRegion):progress,AdventureRules.RegionChest(checkpoint)?AdventureRules.LevelsPerRegion:AdventureRules.MapPageSize),()=>claim(checkpoint),ready&&!claimed?theme.accent:theme.plate,theme.ink);chest.interactable=ready&&!claimed;var art=Picture("Map reward chest "+checkpoint,chest.targetGraphic.transform,10,6,56,48,Resources.Load<Sprite>("MapArt/Icons/chest")).rectTransform;if(ready&&!claimed)readyChests.Add(art);var label=chest.GetComponentInChildren<Text>().rectTransform;label.anchorMin=Vector2.zero;label.anchorMax=Vector2.one;label.offsetMin=new Vector2(72,0);label.offsetMax=new Vector2(-8,0);}
+    if(active){var now=Panel("Current stop banner",routeItems,at.x-80,at.y-68,160,30,Art.Hex("5B3E60"));Label("Current stop text",now.transform,0,0,160,30,"BURADASIN",10,"FFF1BC",TextAnchor.MiddleCenter);}
+    if((level+1)%AdventureRules.MapPageSize==0){int checkpoint=level/AdventureRules.MapPageSize;bool claimed=(game.Adventure.Data.chests&(1<<checkpoint))!=0,ready=game.HighestLevel>=level+1;string title=AdventureRules.RegionChest(checkpoint)?"BÖLGE SANDIĞI":"ARA SANDIK";int progress=Mathf.Clamp(game.HighestLevel-checkpoint*AdventureRules.MapPageSize,0,AdventureRules.MapPageSize);var chest=Button("MAP_CHEST_"+checkpoint,routeItems,72,at.y+80,456,60,claimed?"SANDIK ALINDI":ready?"SANDIĞI AÇ":GameLocalization.Format("{0} · {1} / {2}",title,AdventureRules.RegionChest(checkpoint)?Mathf.Clamp(game.HighestLevel-(level/AdventureRules.LevelsPerRegion)*AdventureRules.LevelsPerRegion,0,AdventureRules.LevelsPerRegion):progress,AdventureRules.RegionChest(checkpoint)?AdventureRules.LevelsPerRegion:AdventureRules.MapPageSize),()=>claim(checkpoint),ready&&!claimed?theme.accent:theme.plate,theme.ink);chest.interactable=ready&&!claimed;var art=Picture("Map reward chest "+checkpoint,chest.targetGraphic.transform,10,6,56,48,Resources.Load<Sprite>("MapArt/Icons/chest")).rectTransform;if(ready&&!claimed)readyChests.Add(art);var label=chest.GetComponentInChildren<Text>().rectTransform;label.anchorMin=Vector2.zero;label.anchorMax=Vector2.one;label.offsetMin=new Vector2(72,0);label.offsetMax=new Vector2(-8,0);}
    }
-   // Fixed header stays above the moving route and blocks clicks through its plates.
-   var header=R("Map fixed header",clip.transform,0,0,600,230);headerRect=header;header.gameObject.AddComponent<RectMask2D>();var block=header.gameObject.AddComponent<Image>();block.color=Color.clear;block.raycastTarget=true;var headerScene=Picture("Map header scenery",header,0,0,540,820,Resources.Load<Sprite>("MapArt/region-"+theme.id));headerScene.preserveAspect=false;headerSceneRect=headerScene.rectTransform;
    headerChrome=R("Map safe header",root,0,-90,600,330);
    Graphic("Map theme effects",headerChrome,true);
    var titleRim=Panel("Region title gold rim",headerChrome,80,108,440,81,Art.Hex("F1C36A"));((CrispShape)titleRim).Radius=18;
-   var titleFace=Panel("Region title plate",headerChrome,83,111,434,75,Art.Hex("234D60"));((CrispShape)titleFace).Radius=15;titleFace.raycastTarget=true;
-   var regionTitle=Label("Region title",headerChrome,78,116,440,37,theme.title,27,"FFF3D8",TextAnchor.MiddleCenter);
-   var subtitle=Label("Region subtitle",headerChrome,78,151,440,27,game.HighestLevel>=AdventureRules.Chapters?"TÜM BÖLÜMLER TAMAMLANDI":game.HighestLevel>=firstLevel+levelCount?"BÖLGE TAMAMLANDI":theme.subtitle,15,"F4DDAE",TextAnchor.MiddleCenter);subtitle.font=CrispUI.Regular;subtitle.fontStyle=FontStyle.Normal;
+   var titleFace=Panel("Region title plate",headerChrome,83,111,434,75,Art.Hex("FFF1D7"));((CrispShape)titleFace).Radius=15;titleFace.raycastTarget=true;
+   var regionTitle=Label("Region title",headerChrome,78,116,440,37,theme.title,27,"493344",TextAnchor.MiddleCenter);
+   var subtitle=Label("Region subtitle",headerChrome,78,151,440,27,game.HighestLevel>=AdventureRules.Chapters?"TÜM BÖLÜMLER TAMAMLANDI":game.HighestLevel>=firstLevel+levelCount?"BÖLGE TAMAMLANDI":theme.subtitle,15,"744C54",TextAnchor.MiddleCenter);subtitle.font=CrispUI.Regular;subtitle.fontStyle=FontStyle.Normal;
    for(int i=0;i<AdventureRules.RegionCount;i++){int target=i;var tab=Button("MAP_REGION_"+i,headerChrome,78+i*225,195,219,44,i==0?"LUNAPARK":AdventureRules.Regions[i],()=>visitRegion(target),i==region?theme.accent:theme.plate,theme.ink);tab.interactable=i!=region&&AdventureRules.CanVisitRegion(i,game.HighestLevel);tab.GetComponentInChildren<Text>().fontSize=13;sizes[tab.GetComponentInChildren<Text>()]=13;if(!AdventureRules.CanVisitRegion(i,game.HighestLevel)){var text=tab.GetComponentInChildren<Text>().rectTransform;text.anchoredPosition=new Vector2(8,0);text.sizeDelta=new Vector2(181,44);Picture("Region lock "+i,tab.targetGraphic.transform,190,13,18,18,Resources.Load<Sprite>("MapArt/Icons/lock"));}}
    var close=Button("ADVENTURE_CLOSE",headerChrome,528,101,56,52,"",()=>onClose(),"E3CBA3","745E4A");close.GetComponent<RectTransform>().sizeDelta=Vector2.one*84;((CrispShape)close.targetGraphic).Radius=26;close.targetGraphic.transform.Find("Map button inset").GetComponent<CrispShape>().Radius=24;var closeText=close.GetComponentInChildren<Text>();sizes.Remove(closeText);Destroy(closeText.gameObject);CrispUI.Icon("Map close cross",close.targetGraphic.transform,14,12,28,28,CrispIcon.Kind.Close,Art.Hex("745E4A"));
    LayoutFullscreen();Canvas.ForceUpdateCanvases();FocusOnLevel(focusLevel);
@@ -46,9 +52,15 @@ namespace PinPop {
    float inherited=Mathf.Min(app.width/600,app.height/1000);
    root.localScale=Vector3.one*(fit/Mathf.Max(.01f,inherited));
    float height=CrispUI.Height/fit,top=(CrispUI.Height-CrispUI.SafeArea.yMax)/fit;
-   root.sizeDelta=new Vector2(600,height);mapClip.sizeDelta=backdropRect.sizeDelta=headerSceneRect.sizeDelta=new Vector2(600,height);
-   headerRect.sizeDelta=new Vector2(600,top+188);headerChrome.anchoredPosition=new Vector2(0,90-top-12);
-   scrollContent.sizeDelta=new Vector2(600,Mathf.Max(height,CarnivalMapCatalog.ScrollStop(levelCount-1).y+Mathf.Max(410,height-410)));
+   root.sizeDelta=new Vector2(600,height);mapClip.sizeDelta=backdropRect.sizeDelta=root.sizeDelta;
+   headerChrome.anchoredPosition=new Vector2(0,90-top-12);
+   float headerInset=top+179;
+   routeViewport.anchoredPosition=new Vector2(0,-headerInset);
+   routeViewport.sizeDelta=new Vector2(600,Mathf.Max(1,height-headerInset));
+   float contentHeight=Mathf.Max(height,CarnivalMapCatalog.ScrollStop(levelCount-1).y+Mathf.Max(410,height-410));
+   scrollContent.sizeDelta=new Vector2(600,contentHeight-headerInset);
+   routeItems.anchoredPosition=new Vector2(0,headerInset);
+   routeItems.sizeDelta=new Vector2(600,contentHeight);
    if(Mathf.Abs(scale-fit)>.001f){scale=fit;foreach(var row in sizes)if(row.Key!=null)row.Key.fontSize=Mathf.Max(row.Value,Mathf.CeilToInt((row.Key.name.StartsWith("Stop attraction")?12:11)/fit));}
   }
   void Update(){if(root==null)return;LayoutFullscreen();if(currentArt!=null){float pulse=game.ReducedMotion?0:Mathf.Sin(Time.unscaledTime*2)*.022f;currentArt.localScale=Vector3.one*(1+pulse);if(glow!=null){var c=glow.color;c.a=.28f+(game.ReducedMotion?0:(pulse+.022f)*3);glow.color=c;}}foreach(var art in readyChests)if(art!=null)art.localRotation=Quaternion.Euler(0,0,game.ReducedMotion?0:Mathf.Sin(Time.unscaledTime*2)*3);}

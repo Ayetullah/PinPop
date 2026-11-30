@@ -18,7 +18,7 @@ namespace PinPop
         public static readonly int[] BallPrices={0,90,180,300};
         public EconomySave Data {get;private set;}
         public PinPopEconomy(EconomySave save){Data=save??new EconomySave();Normalize();}
-        public static int MoveBudget(int level)=>PinPopLayouts.TargetCount(level);
+        public static int MoveBudget(int level)=>PinPopLayouts.FullTargetCount(level);
         public void Normalize(){
             Data.version=2;Data.coins=Mathf.Clamp(Data.coins,0,MaxCoins);Data.swaps=Mathf.Clamp(Data.swaps,0,MaxSwaps);Data.ownedMask=Data.ownedMask>=1&&Data.ownedMask<=15?(Data.ownedMask|1):1;
             Data.legacyRewardedBefore=Mathf.Max(0,Data.legacyRewardedBefore);Data.highestLevel=Mathf.Max(Data.legacyRewardedBefore,Data.highestLevel);if(Data.selectedBall<0||Data.selectedBall>=4||!Owns(Data.selectedBall))Data.selectedBall=0;

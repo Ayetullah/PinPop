@@ -20,16 +20,72 @@ namespace PinPop {
   }
   void ShowPolishedBooster(int id){
    if(id<0||id>3||game.Busy||game.Finished||game.Transitioning||game.IsPulling)return;
-   string[] descriptions={"Sıradaki topun rengini seç. Hamle harcamaz.\nMasada kalan renklerden birini seçebilirsin.","Bir sonraki top bütün renklere etki eder.\nDüşen dubalar kendi renkleriyle toplanır.","Bekleyen bir dubayı tek kişilik cebe taşı.\nAynı renkten iki duba gelince üçlü tamamlanır.","Mevcut masayı koruyarak üç hamle ekle.\nÖdüllü video hakkını tüketmez."};
-   var popup=OpenPolished(GameLocalization.Text(AdventureRules.Boosters[id]).ToUpper(GameLocalization.Culture),CarnivalPopup.PurchasePanelHeight);popup.Body.text=descriptions[id];popup.Body.rectTransform.sizeDelta=new Vector2(274,77);
-   popup.Plate("Helper stock border",popup.Content,62,178,198,34,"D9BA77",17);popup.Plate("Helper stock",popup.Content,64,180,194,30,"FFF8E5",15);popup.Copy("Helper inventory",popup.Content,65,179,192,32,GameLocalization.Format("Envanter: {0}",game.Adventure.Data.stock[id]),14);
-   if(id==0){for(int c=0;c<PinPopLayouts.ColorCount(game.Level);c++){int color=c;float x=21+c%4*72,y=225+c/4*78;var button=popup.Choice("COLOR_CHOICE_"+c,popup.Content,x,y,64,68,"",()=>ApplyHelper(id,color));popup.Picture("Color ball "+c,button.targetGraphic.transform,15,4,34,34,BallLooks.Icon(game.SelectedBall,c));var label=button.GetComponentInChildren<Text>();label.text=Art.Names[c];label.fontSize=11;label.rectTransform.anchoredPosition=new Vector2(2,-39);label.rectTransform.sizeDelta=new Vector2(60,25);button.interactable=game.Adventure.Data.stock[id]>0&&game.Pins.Exists(p=>p!=null&&!p.Cleared&&p.ColorId==color);}}
-   else if(id==2){int n=0;if(game.Adventure.PocketColor<0)foreach(var item in game.MatchTray.Items){if(item.Matched||!item.Arrived)continue;int token=item.Id;float x=19+n%4*73,y=213+n/4*64;var button=popup.Choice("POCKET_CHOICE_"+token,popup.Content,x,y,66,61,"",()=>ApplyHelper(id,-1,token));popup.Picture("Pocket figure",button.targetGraphic.transform,15,2,36,54,Resources.Load<Sprite>("PinIcons/pin-"+item.Color));button.interactable=game.Adventure.PocketColor<0&&game.Adventure.Data.stock[id]>0;n++;}
-    if(n==0||game.Adventure.PocketColor>=0){popup.Plate("Pocket empty state",popup.Content,24,236,274,113,"FFF8E5",15);CrispUI.Icon("Pocket symbol",popup.Content,140,248,42,42,CrispIcon.Kind.Pocket,Art.Hex("AE8B47"));popup.Copy("Pocket availability",popup.Content,34,296,254,46,game.Adventure.PocketColor>=0?"Cep dolu; iki eşini toplayarak boşalt.":"Önce tepsiye bir duba topla.",13,false);}
-   }else {popup.Plate("Helper symbol border",popup.Content,124,230,74,74,"D9BA77",37);popup.Plate("Helper symbol surface",popup.Content,127,233,68,68,"FFF8E5",34);CrispUI.Icon("Helper symbol",popup.Content,140,246,42,42,(CrispIcon.Kind)id,Art.Hex("8766AC"));popup.Choice("BOOSTER_USE",popup.Content,38,324,246,61,"KULLAN",()=>ApplyHelper(id),true).interactable=game.Adventure.Data.stock[id]>0&&(id!=1||!game.Adventure.RainbowArmed);}
-   var buy=popup.PurchaseAction("BOOSTER_BUY",AdventureRules.Prices[id],()=>{if(game.Adventure.Buy(id)){ShowPolishedBooster(id);game.Hud.Toast(GameLocalization.Format("Envantere +1 {0}",AdventureRules.Boosters[id]),2);}});buy.interactable=game.Coins>=AdventureRules.Prices[id]&&game.Adventure.Data.stock[id]<999;
-   if(game.Adventure.Data.stock[id]>=999)buy.GetComponent<CarnivalPurchaseButton>().SetOffer(AdventureRules.Prices[id],"LİMİTE ULAŞILDI");
+   string[] names={"COLOR PICKER","RAINBOW ROLL","TRAY POCKET","EXTRA MOVES"};
+   string[] descriptions={
+    "Choose the next ball’s color. Your move count stays the same.",
+    "Your next shot can move pins of any color.",
+    "Move one waiting pin out of the tray. Two matching pins complete its trio.",
+    "Add three moves to the current level."
+   };
+   var colors=new System.Collections.Generic.List<int>();
+   var waiting=new System.Collections.Generic.List<PinPopMatchTray.Item>();
+   if(id==0){
+    for(int c=0;c<PinPopPalette.Count;c++)if(game.Pins.Exists(pin=>pin!=null&&!pin.Cleared&&pin.ColorId==c))colors.Add(c);
+   }else if(id==2&&game.Adventure.PocketColor<0){
+    foreach(var item in game.MatchTray.Items)if(item.Arrived&&!item.Matched)waiting.Add(item);
+   }
+   int count=id==0?colors.Count:waiting.Count;
+   bool choosing=id==0||id==2;
+   int rows=Mathf.Max(1,Mathf.CeilToInt(count/4f));
+   float actionY=choosing?178+rows*63:258;
+   const float buyHeight=46,footerHeight=176;
+   var popup=OpenPolished(names[id],actionY+footerHeight);
+   popup.HideLevelHeader();
+   popup.Title.rectTransform.anchoredPosition=new Vector2(21,-32);
+   popup.Body.rectTransform.anchoredPosition=new Vector2(24,-83);
+   popup.Body.rectTransform.sizeDelta=new Vector2(274,54);
+   popup.Body.text=descriptions[id];
+   popup.Copy("Helper inventory",popup.Content,25,138,272,30,"INVENTORY "+game.Adventure.Data.stock[id],12);
 
+   int selected=-1,token=-1;
+   Button use=null;
+   var labels=new System.Collections.Generic.List<Text>();
+   var buttons=new System.Collections.Generic.List<Button>();
+   if(choosing){
+    for(int n=0;n<count;n++){
+     int color=id==0?colors[n]:waiting[n].Color;
+     int item=id==2?waiting[n].Id:-1;
+     int index=n;
+     var choice=popup.Choice(id==0?"COLOR_CHOICE_"+color:"POCKET_CHOICE_"+item,popup.Content,19+n%4*72,173+n/4*63,67,59,"",()=>{
+      selected=color;token=item;use.interactable=game.Adventure.Data.stock[id]>0;
+      for(int i=0;i<buttons.Count;i++)buttons[i].targetGraphic.color=Art.Hex(i==index?"986581":"D9BA77");
+      for(int i=0;i<labels.Count;i++)labels[i].color=Art.Hex(i==index?"553351":"705036");
+     });
+     var icon=id==0?BallLooks.Icon(game.SelectedBall,color):Resources.Load<Sprite>("PinIcons/pin-"+color);
+     popup.Picture("Helper choice art "+n,choice.targetGraphic.transform,16,3,35,32,icon);
+     var label=choice.GetComponentInChildren<Text>();
+     label.text=(color+1)+" · "+GameLocalization.Text(Art.Names[color]);label.fontSize=9;
+     label.rectTransform.anchoredPosition=new Vector2(1,-37);label.rectTransform.sizeDelta=new Vector2(65,18);
+     labels.Add(label);buttons.Add(choice);
+    }
+    if(count==0)popup.Copy("Pocket availability",popup.Content,28,182,266,40,game.Adventure.PocketColor>=0?"Your pocket is full.":"Collect a pin in the tray first.",12);
+   }else{
+    popup.Plate("Helper symbol surface",popup.Content,126,179,70,70,"FFF8E5",35);
+    CrispUI.Icon("Helper symbol",popup.Content,140,193,42,42,(CrispIcon.Kind)id,Art.Hex("785477"));
+   }
+
+   use=popup.Button("BOOSTER_USE",popup.Content,37,actionY,248,46,"USE",()=>{
+    if(!choosing||selected>=0)ApplyHelper(id,selected,token);
+   });
+   use.interactable=!choosing&&game.Adventure.Data.stock[id]>0&&(id!=1||!game.Adventure.RainbowArmed);
+   int price=AdventureRules.Prices[id];
+   var buy=popup.PurchaseFooter("BOOSTER_BUY",buyHeight,price,()=>{
+    if(game.Adventure.Buy(id)){ShowPolishedBooster(id);game.Hud.Toast(GameLocalization.Format("Envantere +1 {0}",AdventureRules.Boosters[id]),2);}
+   });
+   bool full=game.Adventure.Data.stock[id]>=999;
+   buy.interactable=!full&&game.Coins>=price;
+   if(full)buy.GetComponent<CarnivalPurchaseButton>().SetOffer(price,"LİMİTE ULAŞILDI");
+   else if(game.Coins<price)popup.Copy("Helper coin shortage",popup.Content,25,actionY+128,272,17,"Need "+(price-game.Coins)+" more coins",10);
   }
  }
 }

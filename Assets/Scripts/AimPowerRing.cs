@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 namespace PinPop {
- // The aiming endpoint carries power; the trajectory keeps the ball's matching color.
+ // The ready ball carries the power ring; the trajectory keeps the ball's matching color.
  public sealed class AimPowerRing:MonoBehaviour {
   public const int Segments=96;
   public const float OuterRadius=1f;
@@ -17,9 +17,9 @@ namespace PinPop {
    haloMaterial=new Material(Resources.Load<Shader>("AimPowerOverlay")){renderQueue=4001};Art.LandingRing(transform,"Maximum power glow",.70f,OuterRadius,haloMaterial,-.001f);halo=transform.Find("Maximum power glow");SetProgress(0,true);
   }
   public void SetProgress(float power,bool reducedMotion){
-   Power=Mathf.Clamp01(power);Tint=Power<.5f?Color.Lerp(Art.Hex("43CEC8"),Art.Hex("FFD15C"),Power*2):Color.Lerp(Art.Hex("FFD15C"),Art.Hex("F27672"),(Power-.5f)*2);arcMaterial.color=Tint;arcRenderer.enabled=Power>.001f;
-   if(!Mathf.Approximately(drawnPower,Power)){drawnPower=Power;for(int i=0;i<=Segments;i++){float angle=Mathf.PI/2-Mathf.PI*2*Power*i/Segments;var direction=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));vertices[i*2]=direction*.80f;vertices[i*2+1]=direction*OuterRadius;}arc.vertices=vertices;arc.RecalculateBounds();}
-   float pulse=reducedMotion?0:Mathf.Sin(Time.unscaledTime*4);halo.gameObject.SetActive(Maximum);haloMaterial.color=new Color(Tint.r,Tint.g,Tint.b,.10f+pulse*.035f);halo.localScale=Vector3.one;
+   Power=Mathf.Clamp01(power);Tint=Power<.5f?Color.Lerp(Art.Hex("60F4E6"),Art.Hex("FFF075"),Power*2):Color.Lerp(Art.Hex("FFF075"),Art.Hex("FF8D87"),(Power-.5f)*2);arcMaterial.color=Tint;arcRenderer.enabled=Power>.001f;
+   if(!Mathf.Approximately(drawnPower,Power)){drawnPower=Power;float inner=Mathf.Lerp(.82f,.66f,Power);for(int i=0;i<=Segments;i++){float angle=Mathf.PI/2-Mathf.PI*2*Power*i/Segments;var direction=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));vertices[i*2]=direction*inner;vertices[i*2+1]=direction*OuterRadius;}arc.vertices=vertices;arc.RecalculateBounds();}
+   float pulse=reducedMotion?0:Mathf.Sin(Time.unscaledTime*4);halo.gameObject.SetActive(Maximum);haloMaterial.color=new Color(Tint.r,Tint.g,Tint.b,.25f+pulse*.07f);halo.localScale=Vector3.one*1.12f;
   }
   void OnDestroy(){if(arc!=null)Destroy(arc);if(arcMaterial!=null)Destroy(arcMaterial);if(haloMaterial!=null)Destroy(haloMaterial);if(trackMaterial!=null)Destroy(trackMaterial);}
  }

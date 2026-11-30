@@ -12,7 +12,13 @@ namespace PinPop {
     int moves=game.Moves,coins=game.Coins,attempt=game.AttemptId;
     adventure.ShowMap();yield return new WaitForSecondsRealtime(.4f);Canvas.ForceUpdateCanvases();
     var map=FindFirstObjectByType<CarnivalMapView>();var viewport=Bounds(map.MapScroll.viewport);
-    Check(Vector2.Distance(viewport.min,Vector2.zero)<1&&Vector2.Distance(viewport.max,new Vector2(size.x,size.y))<1,"Map covers every screen edge: "+language+" / "+size);
+    var fullMap=Bounds(GameObject.Find("Adventure card").GetComponent<RectTransform>());
+    Check(Vector2.Distance(fullMap.min,Vector2.zero)<1&&Vector2.Distance(fullMap.max,new Vector2(size.x,size.y))<1,"Map covers every screen edge: "+language+" / "+size);
+    var tabs=Bounds(GameObject.Find("MAP_REGION_0").GetComponent<Button>().targetGraphic.rectTransform);
+    Check(viewport.yMax<tabs.yMin&&map.MapScroll.viewport.GetComponent<RectMask2D>()!=null,"The scrolling route is clipped below the region header");
+    var allowed=GameObject.Find("MAP_LABEL_"+AdventureRules.ClampLevel(game.HighestLevel)).GetComponent<Button>();
+    Check(allowed.interactable&&allowed.targetGraphic.raycastTarget,"Current level can be opened from its name card");
+    if(game.HighestLevel<19)Check(!GameObject.Find("MAP_LABEL_19").GetComponent<Button>().interactable,"A locked name card cannot open a level");
     Check(GameObject.Find("Map card border")==null&&GameObject.Find("Map card shadow")==null,"Map has no floating card border or shadow");
     var close=GameObject.Find("ADVENTURE_CLOSE");Check(FullyInside(Bounds(close.GetComponent<RectTransform>()),CrispUI.SafeArea),"Full close target respects safe area");
     foreach(string name in new[]{"Region title","Region subtitle"}){
@@ -28,7 +34,7 @@ namespace PinPop {
     Check(!adventure.ModalVisible&&!game.Paused&&game.Moves==moves&&game.Coins==coins&&game.AttemptId==attempt,"Map cross resumes unchanged game");
     game.Hud.ShowShop();yield return new WaitForSecondsRealtime(.3f);var shop=FindPopup("Custom");
     Check(!shop.Stage.Find("Popup level").gameObject.activeSelf&&!shop.Stage.Find("Level chip").gameObject.activeSelf,"Shop hides level text and plate");
-    Check(shop.Stage.Find("Popup balance").gameObject.activeInHierarchy,"Shop retains balance");Capture("shop-no-level-"+language+"-"+size.x);Click("CLOSE_SHOP");yield return null;
+    Check(shop.transform.Find("Purchase wallet").gameObject.activeInHierarchy,"Shop shows its wallet in the screen header");Capture("shop-no-level-"+language+"-"+size.x);Click("CLOSE_SHOP");yield return null;
     game.Hud.ShowSettings();yield return null;Check(!FindPopup("Settings").Stage.Find("Popup level").gameObject.activeInHierarchy,"Settings hides level header");game.Hud.CloseOverlays();
    }
   }

@@ -34,31 +34,137 @@ namespace PinPop {
    foreach(var size in new[]{new Vector2Int(320,568),new Vector2Int(390,844),new Vector2Int(1170,2532)}){
     Size(size);if(size.x==390)CrispUI.ReviewSafeArea=new Rect(0,34,390,763);yield return new WaitForSecondsRealtime(.3f);Board(3);game.SetMenu(true);game.Hud.ShowHome();yield return new WaitForSecondsRealtime(.5f);
     int coins=game.Coins,swaps=game.SwapCredits;var inventory=(int[])game.Adventure.Data.stock.Clone();
-    var scene=GameObject.Find("Festival home scene").GetComponent<Image>();Check(scene.sprite.texture.name=="opening-end","Home uses the actual splash artwork");Check(scene.material.shader.name=="UI/PinPopFestivalHome"&&scene.material.GetFloat("_Motion")==1,"Main-menu pennants use live GPU animation");Check(scene.material.HasProperty("_TitleMotion")&&scene.material.GetFloat("_TitleMotion")>.5f,"Main-menu title animation starts after splash");Check(GameObject.Find("Logo")==null,"Home removes the old flat wordmark");Check(GameObject.Find("Home current level").GetComponent<Text>().text==GameLocalization.Format("BÖLÜM {0}",4),"Home retains live current level");
+    var landscape=GameObject.Find("Dusk landscape").GetComponent<FestivalMenuGraphic>();Check(landscape.Part==FestivalMenuGraphic.Layer.Landscape,"Home uses the dusk bowling booth artwork");
+    var standGroup=GameObject.Find("Home bowling stand").GetComponent<RectTransform>();var titleGroup=GameObject.Find("Home title group").GetComponent<RectTransform>();
+    Check(standGroup.localScale.x<.9f&&titleGroup.localScale.x<.9f&&GameObject.Find("Bowling booth").transform.IsChildOf(standGroup)&&GameObject.Find("Logo NPOP").transform.IsChildOf(titleGroup),"Whole stand and PINPOP title shrink together / "+size);
+    var logoBounds=Bounds(GameObject.Find("Logo P").GetComponent<RectTransform>());
+    Check(logoBounds.yMax>=size.y*.8f&&logoBounds.xMin>=size.x*.05f,"Reduced PINPOP title remains centered above the bunting / "+size);
+    var star0=Bounds(GameObject.Find("Logo star 0").GetComponent<RectTransform>());var star1=Bounds(GameObject.Find("Logo star 1").GetComponent<RectTransform>());var star2=Bounds(GameObject.Find("Logo star 2").GetComponent<RectTransform>());
+    var subtitleBounds=Bounds(GameObject.Find("Bowling Festival").GetComponent<RectTransform>());
+    Check(star0.center.x<star1.center.x&&star1.center.x<star2.center.x&&Mathf.Abs(star1.center.x-subtitleBounds.center.x)<size.x*.03f&&star1.center.y<subtitleBounds.center.y,"Three gold stars sit below Bowling Festival / "+size);
+    var roof=GameObject.Find("Lighted booth roof").GetComponent<FestivalMenuGraphic>();Canvas.ForceUpdateCanvases();var roofVertices=new System.Collections.Generic.List<Vector3>();roof.canvasRenderer.GetMesh().GetVertices(roofVertices);
+    float roofLeft=float.PositiveInfinity,roofRight=float.NegativeInfinity;foreach(var vertex in roofVertices){roofLeft=Mathf.Min(roofLeft,vertex.x);roofRight=Mathf.Max(roofRight,vertex.x);}
+    float roofWidth=roof.rectTransform.rect.width,roofScale=standGroup.localScale.x;
+    roofLeft=roofWidth*.5f+(roofLeft-roofWidth*.5f)*roofScale;roofRight=roofWidth*.5f+(roofRight-roofWidth*.5f)*roofScale;
+    Check(roofVertices.Count>0&&roofLeft>=roofWidth*.05f&&roofRight<=roofWidth*.95f&&Mathf.Approximately(roof.rectTransform.localScale.x,1),"Whole stand leaves HTML-like roof margins without scaling the roof separately / "+size);
+    var pins=new[]{GameObject.Find("Purple hero pin").GetComponent<RectTransform>(),GameObject.Find("Cyan hero pin").GetComponent<RectTransform>(),GameObject.Find("Pink hero pin").GetComponent<RectTransform>()};
+    var initialAngles=new float[pins.Length];for(int i=0;i<pins.Length;i++)initialAngles[i]=pins[i].localEulerAngles.z;
+    Canvas.ForceUpdateCanvases();var firstVertices=new System.Collections.Generic.List<Vector3>();landscape.canvasRenderer.GetMesh().GetVertices(firstVertices);
+    yield return new WaitForSecondsRealtime(.28f);Canvas.ForceUpdateCanvases();var laterVertices=new System.Collections.Generic.List<Vector3>();landscape.canvasRenderer.GetMesh().GetVertices(laterVertices);
+    bool flagsMoved=false;for(int vertex=0;vertex<Mathf.Min(firstVertices.Count,laterVertices.Count);vertex++)if((firstVertices[vertex]-laterVertices[vertex]).sqrMagnitude>.01f){flagsMoved=true;break;}
+    Check(flagsMoved,"Main-menu pennants flutter while the menu is open");
+    bool pinsSway=false;for(int i=0;i<pins.Length;i++)if(Mathf.Abs(Mathf.DeltaAngle(initialAngles[i],pins[i].localEulerAngles.z))>.2f)pinsSway=true;
+    Check(pinsSway,"Hero pins sway independently while the menu is open");
+    Check(pins[0].pivot.y==0&&pins[1].pivot.y==0&&pins[2].pivot.y==0&&Mathf.Abs(pins[0].anchoredPosition.y-pins[1].anchoredPosition.y)<.01f&&Mathf.Abs(pins[1].anchoredPosition.y-pins[2].anchoredPosition.y)<.01f,"Hero pins share the shelf baseline");
+    var logo=GameObject.Find("Logo NPOP").GetComponent<Image>();Check(logo.sprite!=null&&logo.sprite.texture.name=="logo-npop"&&GameObject.Find("Logo bowling ball")==null,"Home wordmark uses the original O letter");
+    Check(GameObject.Find("Home current level").GetComponent<Text>().text==GameLocalization.Format("BÖLÜM {0}",4),"Home retains live current level");
     foreach(string name in new[]{"PLAY","HOME_SHOP","HOME_TAB","HOME_SETTINGS"}){
      var button=GameObject.Find(name).GetComponent<Button>();var bounds=Bounds(button.GetComponent<RectTransform>());Check(FullyInside(bounds,CrispUI.SafeArea),"Home action stays in safe area: "+name+" / "+size);Check(bounds.width>=44*size.x/390f&&bounds.height>=44*size.x/390f,"Home action keeps comfortable touch size: "+name);
     }
     Capture("home-"+size.x);
-    Click("HOME_SETTINGS");Check(game.Hud.NavigationBusy&&game.Paused,"Settings transition starts and pauses simulation immediately");
-    int duplicate=0;Check(!game.Hud.Navigate(()=>duplicate++)&&duplicate==0,"Repeated navigation cannot stack actions");
-    yield return new WaitForSecondsRealtime(.12f);var pointer=new PointerEventData(events){position=new Vector2(size.x*.5f,size.y*.5f)};var hits=new System.Collections.Generic.List<RaycastResult>();events.RaycastAll(pointer,hits);Check(hits.Count>0&&hits[0].gameObject.name=="Festival navigation blocker","Wipe intercepts taps, including unpainted areas");Capture("navigation-early-"+size.x);
-    var transition=game.GetComponent<FestivalNavigation>();while(game.Hud.NavigationBusy&&transition.Progress<.49f)yield return null;Capture("navigation-cover-"+size.x);yield return FinishNavigation();
-    Check(game.Hud.SettingsVisible&&game.Paused,"Settings opens at the covered midpoint");Capture("settings-"+size.x);Click("CLOSE_SETTINGS");yield return FinishNavigation();Check(game.Hud.HomeVisible&&!game.Paused&&!game.Hud.SettingsVisible,"Settings cross returns to home");
-    Click("HOME_SHOP");yield return FinishNavigation();Check(game.Hud.ShopVisible&&game.Paused,"Shop navigation preserves modal pause");Click("CLOSE_SHOP");yield return FinishNavigation();Check(!game.Hud.ShopVisible&&!game.Paused,"Shop cross resumes home");
-    Click("PLAY");yield return FinishNavigation();var adventure=game.GetComponent<AdventureHUD>();Check(adventure.ModalVisible&&game.Paused,"Play opens map through shared transition");Capture("map-"+size.x);Click("ADVENTURE_CLOSE");yield return FinishNavigation();Check(!adventure.ModalVisible&&!game.Paused,"Map cross returns through shared transition");
-    Click("HOME_TAB");yield return FinishNavigation();var map=FindFirstObjectByType<CarnivalMapView>();map.FocusOnLevel(3);yield return null;Click("MAP_LEVEL_3");Check(game.Transitioning,"Map selection starts real level loading");
-    yield return new WaitForSecondsRealtime(BowlingTransition.Duration*.54f);var curtain=GameObject.Find("Loading curtain").GetComponent<BowlingTransition>();Check(curtain!=null&&curtain.GetComponent<CanvasRenderer>()!=null&&curtain.raycastTarget,"Level curtain remains a valid input blocker");Check(GameObject.Find("Transition level")==null,"Loading transition has no redundant level label");var rollingBall=GameObject.Find("Transition bowling ball").GetComponent<RectTransform>();float ballX=rollingBall.anchoredPosition.x;Capture("level-transition-"+size.x);
-    yield return new WaitForSecondsRealtime(BowlingTransition.Duration*.22f);Check(rollingBall.anchoredPosition.x-ballX>20,"Transition ball rolls continuously into the late part of the reveal");var title=GameObject.Find("Transition gold NPOP").GetComponent<RectTransform>();float titleY=title.anchoredPosition.y;yield return new WaitForSecondsRealtime(.12f);Check(Mathf.Abs(title.anchoredPosition.y-titleY)>.05f,"Transition title gently moves after the pin lands");
+    Click("HOME_SETTINGS");Check(!game.Hud.NavigationBusy&&game.Hud.SettingsVisible&&game.Paused,"Settings opens directly over the paused scene");
+    yield return new WaitForSecondsRealtime(.24f);var pointer=new PointerEventData(events){position=new Vector2(size.x*.5f,size.y*.9f)};var hits=new System.Collections.Generic.List<RaycastResult>();events.RaycastAll(pointer,hits);Check(hits.Count>0&&hits[0].gameObject.name=="Carnival Settings","Settings scrim intercepts taps outside the card");Capture("settings-"+size.x);
+    Click("CLOSE_SETTINGS");Check(game.Hud.HomeVisible&&!game.Paused&&!game.Hud.SettingsVisible,"Settings cross returns immediately to home");
+    Check(game.Hud.Navigate(()=>{}),"A navigation action may resolve without opening a panel");
+    yield return FinishNavigation();
+    Check(!game.Paused&&game.Hud.HomeVisible,"A navigation action without a panel change restores play");
+    Click("HOME_SHOP");int duplicate=0;Check(!game.Hud.Navigate(()=>duplicate++)&&duplicate==0,"Repeated navigation cannot stack actions");
+    yield return ReviewNavigationWipe("shop-enter-"+size.x);
+    yield return FinishNavigation();Check(game.Hud.ShopVisible&&game.Paused,"Shop navigation preserves modal pause");
+    Click("CLOSE_SHOP");yield return ReviewNavigationWipe("shop-exit-"+size.x);
+    yield return FinishNavigation();Check(!game.Hud.ShopVisible&&!game.Paused,"Shop cross resumes home");
+    Click("HOME_TAB");yield return ReviewNavigationWipe("map-enter-"+size.x);yield return FinishNavigation();
+    var adventure=game.GetComponent<AdventureHUD>();Check(adventure.ModalVisible&&game.Paused,"Map opens through shared navigation");Capture("map-"+size.x);
+    Click("ADVENTURE_CLOSE");yield return ReviewNavigationWipe("map-exit-"+size.x);yield return FinishNavigation();Check(!adventure.ModalVisible&&!game.Paused,"Map cross returns through shared transition");
+    Click("PLAY");Check(game.Transitioning&&!game.Hud.NavigationBusy&&!adventure.ModalVisible,"Play starts the chapter transition without a separate navigation wipe");
+    var curtain=FindFirstObjectByType<BowlingTransition>();Check(curtain!=null&&curtain.GetComponent<CanvasRenderer>()!=null&&curtain.raycastTarget,"Level curtain remains a valid input blocker");
+    Check(GameObject.Find("Splash bowling table")!=null&&GameObject.Find("Transition prompt").GetComponent<Text>().text=="READY TO ROLL","Chapter transition uses the shared bowling scene");
+    var rolling=GameObject.Find("Splash bowling ball").GetComponent<RectTransform>();
+    var pin=GameObject.Find("Splash logo pin").GetComponent<RectTransform>();
+    var composition=GameObject.Find("Transition composition").GetComponent<RectTransform>();
+    Check(Mathf.Approximately(composition.localScale.x,composition.localScale.y)&&
+     Vector2.SqrMagnitude(composition.anchoredPosition)<.01f,"Chapter artwork stays centered and proportional at "+size);
+    var backdrop=curtain.transform.GetComponentInChildren<SplashBackdropGraphic>().rectTransform;
+    Check(FullyInside(Bounds(curtain.rectTransform),Bounds(backdrop)),"The festival gradient covers the screen edge to edge at "+size);
+    var ballStart=rolling.anchoredPosition;
+    while(curtain.Progress<.26f)yield return null;
+    Canvas.ForceUpdateCanvases();
+    var curtainColors=curtain.canvasRenderer.GetMesh()?.colors32;
+    Check(HasTransitionColor(curtainColors,FestivalArt.NightPurple)&&HasTransitionColor(curtainColors,FestivalArt.DuskPlum),
+     "Chapter transition keeps the festival palette underneath the animated artwork");
+    Check(rolling.anchoredPosition.x>ballStart.x+60&&rolling.anchoredPosition.y>ballStart.y+12&&Mathf.Abs(Mathf.DeltaAngle(0,pin.localEulerAngles.z))<1,
+     "The ball rolls toward the upright pins before impact");
+    Capture("level-transition-approach-"+size.x);
+    while(curtain.Progress<.83f)yield return null;
+    Check(Vector2.Distance(pin.anchoredPosition,SplashStrike.PinSlot)<.01f&&Vector2.Distance(rolling.anchoredPosition,SplashStrike.BallSlot)<.01f,
+     "The same pin and ball finish in the I and O slots before the chapter appears");
+    Capture("level-transition-"+size.x);
     float began=Time.unscaledTime;while(game.Transitioning&&Time.unscaledTime-began<6)yield return null;
-    Check(!game.Transitioning&&!game.InMenu&&game.Level==3&&!game.Paused,"Loading animation completes into the selected level");Check(string.IsNullOrEmpty(GameObject.Find("Banner").GetComponent<Text>().text),"Board entrance has no oversized level banner");Check(GameObject.Find("level").GetComponent<Text>().text==GameLocalization.Format("BÖLÜM {0}",4),"Persistent gameplay level header is preserved");Capture("game-"+size.x);
+    Check(!game.Transitioning&&!game.InMenu&&game.Level==3&&!game.Paused,"Loading animation completes into the selected level");
+    Check(GameObject.Find("level").GetComponent<Text>().text=="LEVEL 4","Persistent gameplay level header is preserved");Capture("game-"+size.x);
+    var gameplay=GameObject.Find("Crisp game");
+    Check(gameplay.transform.Find("GAME_HELP")==null&&gameplay.transform.Find("Game how to play")==null,"Gameplay does not contain a How to Play control");
+    var dock=GameObject.Find("Control dock").GetComponent<RectTransform>();
+    Check(dock.Find("Next title")==null,"The queue has no header");
+    var queue=game.GetComponent<HtmlReferenceHUD>().NextBalls;
+    for(int i=0;i<queue.Length;i++){
+     var preview=queue[i];
+     var socket=(RectTransform)preview.transform.parent;
+     var number=socket.Find("Queue position "+i).GetComponent<Text>();
+     var ballBounds=Bounds(preview.rectTransform);var numberBounds=Bounds(number.rectTransform);
+     Check(preview.gameObject.activeInHierarchy&&preview.sprite!=null&&number.text==(i+1).ToString(),"Upcoming ball shows its position: "+i);
+     Check(numberBounds.yMax<ballBounds.yMin&&Mathf.Abs(numberBounds.center.x-ballBounds.center.x)<1&&FullyInside(numberBounds,Bounds(dock)),
+      "Queue number fits centered beneath its ball: "+i);
+    }
     Check(game.Coins==coins&&game.SwapCredits==swaps,"Navigation does not spend coins or swap stock");for(int i=0;i<4;i++)Check(game.Adventure.Data.stock[i]==inventory[i],"Navigation preserves helper inventory "+i);
+    game.Hud.ShowSwapShop();yield return null;Click("SWAP_BUY_CANCEL");yield return ReviewNavigationWipe("swap-exit-"+size.x);yield return FinishNavigation();
+    Check(!game.Hud.SwapShopVisible&&!game.Paused,"Swap close resumes gameplay");
+    adventure.ShowBooster(1);yield return null;
+    Check(GameObject.Find("Adventure fullscreen shade").GetComponent<Image>().color==FestivalArt.NightShade(.65f),"Helper and map share the purple fullscreen shade");
+    adventure.Close();
     Click("SETTINGS");yield return FinishNavigation();Check(game.Hud.SettingsVisible&&game.Paused,"Gameplay settings opens normally");
     Check(GameObject.Find("HELP_SETTINGS")==null&&GameObject.Find("GO_HOME")!=null,"Gameplay settings replaces How to Play with Main Menu");
     Check(GameObject.Find("GO_HOME").GetComponentInChildren<Text>().text=="MAIN MENU"&&GameObject.Find("RESTART")!=null,"Main Menu label and Restart action are both present");Capture("settings-main-menu-"+size.x);
-    Click("GO_HOME");yield return FinishNavigation();Check(game.InMenu&&game.Hud.HomeVisible&&!game.Hud.SettingsVisible&&!game.Paused,"Main Menu button returns home and clears the pause");
+    Click("GO_HOME");yield return ReviewNavigationWipe("main-menu-"+size.x,quiet:true);yield return FinishNavigation();Check(game.InMenu&&game.Hud.HomeVisible&&!game.Hud.SettingsVisible&&!game.Paused,"Main Menu button returns home and clears the pause");
     Check(game.Coins==coins&&game.SwapCredits==swaps&&game.Level==3,"Main Menu action preserves currency, swap stock and selected level");
+    Click("HOME_SETTINGS");yield return FinishNavigation();
+    Click("HELP_SETTINGS");yield return ReviewNavigationWipe("help-enter-"+size.x);yield return FinishNavigation();
+    var help=GameObject.Find("How to play").GetComponentInChildren<CarnivalPopup>();
+    Check(game.Hud.HelpVisible&&help!=null&&!help.Stage.Find("Level chip").gameObject.activeSelf&&!help.Stage.Find("Balance chip").gameObject.activeSelf,"How to Play opens from home settings and hides its level and balance");
+    Check(GameObject.Find("How to play").GetComponent<Image>().color==FestivalArt.NightShade(.72f),"How to Play uses the festival purple shade");
+    Capture("help-"+size.x);Click("HELP_CLOSE");yield return ReviewNavigationWipe("help-exit-"+size.x);yield return FinishNavigation();
+    Click("CLOSE_SETTINGS");yield return FinishNavigation();
    }
+   Size(new Vector2Int(390,844));
+   yield return new WaitForSecondsRealtime(.3f);
+   new PinPopEconomy(new EconomySave{coins=300,swaps=3,highestLevel=39}).Save();game.ReloadEconomy();
+   game.GetComponent<AdventureHUD>().ShowMap();yield return null;
+   Click("MAP_REGION_0");yield return ReviewNavigationWipe("map-region-switch");yield return FinishNavigation();
+   Check(FindFirstObjectByType<CarnivalMapView>()?.FocusedLevel==19,"Region switch reaches the first region");
+   Board(39);
+   typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);
+   game.SendMessage("End",true);
+   yield return new WaitForSecondsRealtime(.42f);
+   Click("CONTINUE");yield return ReviewNavigationWipe("campaign-to-map");yield return FinishNavigation();
+   Check(FindFirstObjectByType<CarnivalMapView>()?.FocusedLevel==39,"Campaign result opens the final map stop");
+   game.GetComponent<AdventureHUD>().Close();
    CrispUI.ReviewReducedMotion=true;
+  }
+  static bool HasTransitionColor(Color32[] colors,Color target){
+   Color32 expected=target;
+   return colors!=null&&System.Array.Exists(colors,c=>c.r==expected.r&&c.g==expected.g&&c.b==expected.b);
+  }
+  IEnumerator ReviewNavigationWipe(string captureName,bool quiet=false){
+   var navigation=game.GetComponent<FestivalNavigation>();
+   while(navigation.Busy&&navigation.Progress<.20f)yield return null;
+   Canvas.ForceUpdateCanvases();
+   var wipe=GameObject.Find("Festival navigation blocker")?.GetComponent<FestivalWipe>();
+   var colors=wipe?.canvasRenderer.GetMesh()?.colors32;
+   bool colored=HasTransitionColor(colors,FestivalArt.NightPurple)&&
+    (quiet||HasTransitionColor(colors,FestivalArt.DuskPlum)&&HasTransitionColor(colors,Art.Hex("F5C368")));
+   Check(wipe!=null&&wipe.raycastTarget&&wipe.Quiet==quiet&&colored,
+    "Navigation renders the festival palette: "+captureName);
+   Capture(captureName);
   }
  }
 }

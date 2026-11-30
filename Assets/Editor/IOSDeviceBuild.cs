@@ -106,6 +106,7 @@ public static class IOSDeviceBuild
     public static void ValidateExport(string output)
     {
         var plist = new PlistDocument(); plist.ReadFromFile(Path.Combine(output, "Info.plist"));
+        IOSLaunchScreen.ValidateExport(output, plist.root);
         if (plist.root["GADApplicationIdentifier"].AsString() != "ca-app-pub-3940256099942544~1458002511")
             throw new InvalidOperationException("Expected the existing Google iOS sample application ID in device test export");
         if (plist.root["SKAdNetworkItems"].AsArray().values.Count == 0)

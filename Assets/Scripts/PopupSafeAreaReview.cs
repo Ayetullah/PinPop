@@ -7,9 +7,9 @@ namespace PinPop {
  public sealed partial class CarnivalUIReview {
   bool FullyInside(Rect bounds,Rect area)=>bounds.xMin>=area.xMin-1&&bounds.xMax<=area.xMax+1&&bounds.yMin>=area.yMin-1&&bounds.yMax<=area.yMax+1;
   void InspectSafeFrame(CarnivalPopup popup,string context){
-   var emblem=popup.Stage.Find("Popup entrance/Bowling emblem");var backdrop=popup.Stage.Find("Bowling backdrop");
+   var emblem=popup.Stage.Find("Popup entrance/Bowling emblem");var backdrop=popup.transform.Find("Bowling backdrop");
    Check(emblem!=null&&emblem.GetComponent<Image>().sprite.name=="bowling-emblem"&&!emblem.GetComponent<Image>().raycastTarget,context+": shared bowling emblem is present and cannot block touches");
-   Check(backdrop!=null&&backdrop.GetComponent<Image>().sprite.name=="backdrop-bowling",context+": shared bowling background is present");
+   Check(backdrop!=null&&backdrop.GetComponent<Image>().sprite.name=="backdrop-bowling"&&((RectTransform)backdrop).anchorMin==Vector2.zero&&((RectTransform)backdrop).anchorMax==Vector2.one,context+": shared bowling background is present");
    Check(popup.Content.GetComponent<Image>().sprite.texture.name=="panel-settings",context+": shared cream-gold panel");
    Check(popup.Title==null||popup.Title.color.grayscale<.6f,context+": heading uses dark ink on cream");
    Check(popup.Stage.Find("Ferris wheel silhouette")==null&&popup.Stage.Find("Popup entrance/Festival canopy")==null,context+": no previous wheel or tent artwork");
@@ -20,7 +20,11 @@ namespace PinPop {
    Check(FullyInside(Bounds(popup.Stage),available),context+": entire stage fits the actual safe area and game viewport");
    foreach(var rect in popup.GetComponentsInChildren<RectTransform>()){
     if(!rect.gameObject.activeInHierarchy)continue;
-    if(rect.name!="Popup level"&&rect.name!="Popup balance"&&rect.name!="Popup coin"&&rect.name!="Bowling emblem"&&rect.name!="Festival brand")continue;
+    if(rect.name=="Balance chip"||rect.name=="Coin plate"){
+     var coinPlate=rect.GetComponent<CrispShape>();
+     Check(coinPlate!=null&&coinPlate.color==CrispUI.CoinPlateTint&&Mathf.Approximately(coinPlate.Radius/rect.rect.width,10f/88f),context+": visible wallet matches the home background");
+    }
+    else if(rect.name!="Popup level"&&rect.name!="Popup balance"&&rect.name!="Popup coin"&&rect.name!="Bowling emblem"&&rect.name!="Festival brand")continue;
     Check(FullyInside(Bounds(rect),available),context+": complete visible bounds of "+rect.name);
     var graphic=rect.GetComponent<Graphic>();Check(graphic!=null&&!graphic.canvasRenderer.cull,context+": header/artwork is not clipped: "+rect.name);
    }

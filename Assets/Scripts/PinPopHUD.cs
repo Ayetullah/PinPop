@@ -7,10 +7,13 @@ namespace PinPop {
   public Camera UICamera=>view.UICamera;
   public bool NavigationBusy=>GetComponent<FestivalNavigation>()?.Busy==true;
   public bool Navigate(System.Action action){if(game.Transitioning||PinPopSplash.Visible||game.RewardedVideo!=null&&game.RewardedVideo.Busy)return false;return (GetComponent<FestivalNavigation>()??gameObject.AddComponent<FestivalNavigation>()).Run(game,action);}
+  public void NavigateHome(){if(game.RewardedVideo!=null&&game.RewardedVideo.Busy)return;(GetComponent<FestivalNavigation>()??gameObject.AddComponent<FestivalNavigation>()).Run(game,ReturnHome,quiet:true);}
   public bool HelpVisible=>view.HelpVisible;public bool ResultVisible=>view.ResultVisible;public bool HomeVisible=>view.HomeVisible;public bool SwapShopVisible=>view.SwapShopVisible;public bool ShopVisible=>view.ShopVisible;public bool SettingsVisible=>view.SettingsVisible;
   public int GetPreviewColor(int index)=>view.NextColors[index];
   public void Build(PinPopGame owner){game=owner;view=gameObject.AddComponent<HtmlReferenceHUD>();view.Build(this,owner);}
   public IEnumerator BuildAsync(PinPopGame owner){game=owner;view=gameObject.AddComponent<HtmlReferenceHUD>();yield return view.BuildAsync(this,owner);}
+  internal bool CloseHelperMenu()=>view.CloseHelperMenu();
+  internal void DismissHelpersOutside(GameObject hit)=>view.DismissHelpersOutside(hit);
   public void Refresh(){view.Refresh();}public void SetPower(float value){view.SetPower(value);}
   public void ShowHome(){helpReturnOverlay="";view.Home(true);view.Refresh();}public void ShowGame(){helpReturnOverlay="";view.Home(false);view.Refresh();}
   public void ShowSettings(){if(game.TrayOverflow||game.Transitioning||game.Finished||view.ResultVisible||view.ShopVisible||view.SwapShopVisible||view.HelpVisible)return;game.CancelPull();Time.timeScale=0;view.Overlay(game.InMenu?"settingsHome":"settingsGame");}
@@ -31,15 +34,18 @@ if(game.Level!=0||game.InMenu||game.Transitioning||game.Finished||PlayerPrefs.Ge
    // Present the curtain before building the next board. Reduced motion changes animation, not readability.
    yield return new WaitForEndOfFrame();
    float presentedAt=Time.realtimeSinceStartup;
-   yield return new WaitForSecondsRealtime(.24f);
+   yield return new WaitForSecondsRealtime(BowlingTransition.CoverDuration);
+   yield return new WaitForEndOfFrame();
    yield return game.LoadLevelAsync(level);game.SetMenu(false);view.Home(false);
    while(Time.realtimeSinceStartup-presentedAt<BowlingTransition.Duration)yield return null;
    game.AnimateEntrance();yield return view.FinishCurtain();game.Transitioning=false;
-   if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);game.PlayEntryChime();view.Refresh();TryShowFirstPlayHelp();
+   if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+   game.PlayEntryChime();view.Refresh();
+   if(!TryShowFirstPlayHelp())game.GetComponent<AdventureHUD>().ShowEntryLesson();
   }
   public void RescueEffect(){view.RescueEffect();}
   public void RecoveryMessage(string text){view.RecoveryMessage(text);}
   public void CountEffect(){view.CountEffect();}public void PurchaseEffect(){view.PurchaseEffect();}
-  public void ShowResult(bool won){view.Result(won);}public void HideResult(){view.HideResult();}public void AnimateQueue(){view.PopQueue();}public void Combo(string text){view.Banner(text);}public void Toast(string text,float duration=1.5f){view.Toast(text,duration);}
+  public void ShowResult(bool won){view.Result(won);}public void HideResult(){view.HideResult();}public void AnimateQueue(){view.PopQueue();}public void ShatterQueueColor(int color){view.ShatterQueueColor(color);}public void ResetQueueEffects(){view.ResetQueueEffects();}public void Combo(string text){view.Banner(text);}public void Toast(string text,float duration=1.5f){view.Toast(text,duration);}
  }
 }

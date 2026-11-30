@@ -1,0 +1,9 @@
+8/8 passed.
+PASS: A color due to disappear is visible in the next-ball queue
+PASS: Finished color leaves every queue position without spending a move or swap
+PASS: Replacement balls match colors with remaining pins
+PASS: A now-invalid ready ball uses the existing world fracture
+PASS: Visible retired ball starts the twenty-piece queue fracture
+PASS: Valid ready and preview balls appear while fragments finish flying
+PASS: Queue fragments clean up after the existing ball fracture duration
+PASS: Extra moves add only colors still on the table

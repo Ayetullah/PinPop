@@ -12,12 +12,35 @@ namespace PinPop {
   [Serializable] class Node{public string name;public int parent,geometry;public int[] materials;public float[] position,rotation,scale;public bool castShadow,receiveShadow;}
   public PinPopGame Model;public Transform Table {get;private set;} public Transform Cart {get;private set;}
   Transform wheel;readonly System.Collections.Generic.List<Transform> cabins=new System.Collections.Generic.List<Transform>(); float clock;Texture2D plaqueTexture,plaqueOriginal;Color32[] plaqueBase; Material plaque; int level=-1;string plaqueLanguage;
+  readonly System.Collections.Generic.Dictionary<Material,Material> duskTerrain=new System.Collections.Generic.Dictionary<Material,Material>();
   public void Build(){
    var asset=Resources.Load<GameObject>("Prepared/World");
    if(asset==null)throw new InvalidOperationException("Prepared world is missing. Run PinPop/Prepare production assets before building.");
    var world=Instantiate(asset,transform,false).GetComponent<PreparedWorld>();
    Table=world.Table;Cart=world.Cart;wheel=world.Wheel;cabins.AddRange(world.Cabins);plaque=new Material(world.Plaque);plaqueOriginal=(Texture2D)world.Plaque.mainTexture;
-   foreach(var renderer in world.GetComponentsInChildren<MeshRenderer>(true)){var assigned=renderer.sharedMaterials;bool changed=false;for(int i=0;i<assigned.Length;i++)if(assigned[i]==world.Plaque){assigned[i]=plaque;changed=true;}if(changed)renderer.sharedMaterials=assigned;}
+   foreach(var renderer in world.GetComponentsInChildren<MeshRenderer>(true)){
+    var assigned=renderer.sharedMaterials;
+    bool changed=false;
+    for(int i=0;i<assigned.Length;i++){
+     var source=assigned[i];
+     if(source==world.Plaque){assigned[i]=plaque;changed=true;continue;}
+     if(source==null||!source.name.StartsWith("material-",StringComparison.Ordinal)
+        ||!int.TryParse(source.name.Substring(9),out var materialIndex)||materialIndex>8||materialIndex==5)continue;
+     if(!duskTerrain.TryGetValue(source,out var dusk)){
+      var original=source.GetVector("_Color");
+      dusk=new Material(source){name=source.name+" · Dusk"};
+      dusk.SetVector("_Color",new Vector4(original.x*.30f,original.y*.23f,original.z*.63f,original.w));
+      duskTerrain.Add(source,dusk);
+     }
+     assigned[i]=dusk;changed=true;
+    }
+    if(changed)renderer.sharedMaterials=assigned;
+   }
+  }
+  void OnDestroy(){
+   foreach(var material in duskTerrain.Values)Destroy(material);
+   if(plaque!=null)Destroy(plaque);
+   if(plaqueTexture!=null)Destroy(plaqueTexture);
   }
 #if UNITY_EDITOR
   public PreparedWorld BuildSource(){

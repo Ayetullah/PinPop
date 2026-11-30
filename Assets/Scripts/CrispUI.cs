@@ -37,6 +37,20 @@ namespace PinPop {
   public static CrispShape Panel(string name,Transform parent,float x,float y,float w,float h,Color color,float radius=12){var p=Rect(name,parent,x,y,w,h).gameObject.AddComponent<CrispShape>();p.color=color;p.Radius=radius;p.raycastTarget=false;return p;}
   public static Text Text(string name,Transform parent,float x,float y,float w,float h,string value,float size,Color color,bool bold=true){var t=Rect(name,parent,x,y,w,h).gameObject.AddComponent<CrispText>();t.font=bold?Bold:Regular;t.fontSize=Mathf.RoundToInt(size);t.text=value;t.color=color;t.alignment=TextAnchor.MiddleCenter;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;t.raycastTarget=false;return t;}
   public static CrispIcon Icon(string name,Transform parent,float x,float y,float w,float h,CrispIcon.Kind kind,Color color){var i=Rect(name,parent,x,y,w,h).gameObject.AddComponent<CrispIcon>();i.Symbol=kind;i.color=color;i.raycastTarget=false;return i;}
+  public static Vector2 CoinHeaderOrigin(Rect app,Rect safeArea){
+   float unit=app.width/390f;
+   return new Vector2(Mathf.Max(app.xMin,safeArea.xMin)-app.xMin,Mathf.Max(12*unit,app.yMax-safeArea.yMax)+11*unit);
+  }
+  internal static readonly Color CoinPlateTint=new Color(.15f,.46f,.39f,.025f);
+  public static Text CoinHeader(Transform parent,float unit,Vector2 origin,string plateName="Coin plate",string iconName="Coin",string valueName="coins"){
+   Panel(plateName,parent,origin.x+14*unit,origin.y,88*unit,34*unit,CoinPlateTint,10*unit);
+   Icon(iconName,parent,origin.x+13*unit,origin.y,34*unit,34*unit,CrispIcon.Kind.Coin,Art.Hex("FFF4DB"));
+   var value=Text(valueName,parent,origin.x+46*unit,origin.y,50*unit,34*unit,"",Mathf.RoundToInt(21*unit),Art.Hex("FFF9E8"));
+   value.alignment=TextAnchor.MiddleLeft;value.resizeTextForBestFit=true;
+   value.resizeTextMinSize=Mathf.RoundToInt(15*unit);value.resizeTextMaxSize=Mathf.RoundToInt(21*unit);
+   var shadow=value.gameObject.AddComponent<Shadow>();shadow.effectColor=new Color(.08f,.22f,.18f,.55f);shadow.effectDistance=new Vector2(0,-unit);
+   return value;
+  }
  }
  public sealed class CrispShape:Image {
   public float Radius=12;
@@ -48,7 +62,8 @@ namespace PinPop {
   }
  }
  public sealed class CrispIcon:MaskableGraphic {
-  public enum Kind {Palette,Rainbow,Pocket,Moves,Star,Swap,Gear,Shop,Home,Coin,Close,Map,ChevronDown,Check,Globe,Speaker,Music,Vibration}
+  public enum Kind {Palette,Rainbow,Pocket,Moves,Star,Swap,Gear,Shop,Home,Coin,Close,Map,ChevronDown,Check,Globe,Speaker,Music,Vibration,Sparkle}
+  internal const float CoinFaceDiameterFraction=.88f;
   public Kind Symbol;
   Vector2 Map(Vector2 p){var r=rectTransform.rect;float s=Mathf.Min(r.width,r.height)/100;return r.center+(p-Vector2.one*50)*s;}
   void Poly(VertexHelper v,Color c,params Vector2[] p){
@@ -81,6 +96,10 @@ namespace PinPop {
   }
   protected override void OnPopulateMesh(VertexHelper v){v.Clear();var c=color;var dark=Art.Hex("294B61");
    switch(Symbol){
+    case Kind.Sparkle:
+     Poly(v,c,new Vector2(50,95),new Vector2(66,66),new Vector2(95,50),new Vector2(66,34),
+      new Vector2(50,5),new Vector2(34,34),new Vector2(5,50),new Vector2(34,66));
+     break;
     case Kind.Speaker:Poly(v,c,new Vector2(14,38),new Vector2(34,38),new Vector2(58,18),new Vector2(58,82),new Vector2(34,62),new Vector2(14,62));Arc(v,28,-52,52,6,c);Arc(v,42,-50,50,5,c);break;
     case Kind.Music:Line(v,new Vector2(40,28),new Vector2(40,78),7,c);Line(v,new Vector2(40,78),new Vector2(78,87),8,c);Line(v,new Vector2(78,87),new Vector2(78,37),7,c);Disc(v,29,25,13,c);Disc(v,67,34,13,c);break;
     case Kind.Vibration:Poly(v,c,new Vector2(30,13),new Vector2(70,13),new Vector2(70,87),new Vector2(30,87));Poly(v,Art.Hex("FFF8E5"),new Vector2(35,23),new Vector2(65,23),new Vector2(65,77),new Vector2(35,77));for(int side=0;side<2;side++){float x=side==0?17:83;Line(v,new Vector2(x,27),new Vector2(x+(side==0?-7:7),40),4,c);Line(v,new Vector2(x+(side==0?-7:7),40),new Vector2(x,53),4,c);Line(v,new Vector2(x,53),new Vector2(x+(side==0?-7:7),66),4,c);}break;
@@ -89,8 +108,8 @@ namespace PinPop {
     case Kind.Pocket:Poly(v,c,new Vector2(15,62),new Vector2(85,62),new Vector2(80,23),new Vector2(50,10),new Vector2(20,23));Line(v,new Vector2(20,63),new Vector2(80,63),7,Art.Hex("F4BD49"));Disc(v,50,82,9,c);Line(v,new Vector2(50,74),new Vector2(50,51),10,c);break;
     case Kind.Moves:Arc(v,35,35,320,9,c);Poly(v,c,new Vector2(84,66),new Vector2(87,89),new Vector2(63,80));Line(v,new Vector2(37,46),new Vector2(63,46),7,c);Line(v,new Vector2(50,33),new Vector2(50,59),7,c);break;
     case Kind.Coin:
-     Disc(v,51,46,44,new Color(.22f,.16f,.05f,.22f));
-     Disc(v,50,50,44,Art.Hex("A96C16"));Disc(v,49,53,42,Art.Hex("FFE785"));
+     Disc(v,51,46,50*CoinFaceDiameterFraction,new Color(.22f,.16f,.05f,.22f));
+     Disc(v,50,50,50*CoinFaceDiameterFraction,Art.Hex("A96C16"));Disc(v,49,53,42,Art.Hex("FFE785"));
      GoldDisc(v,50,51,39,Art.Hex("F7BC33"),Art.Hex("E6A01A"));
      Disc(v,50,51,34,Art.Hex("C28A16"));Disc(v,50,52,32,Art.Hex("FFCF4D"));
      GoldDisc(v,50,51,29,Art.Hex("E7A71B"),Art.Hex("F6BD2A"));break;

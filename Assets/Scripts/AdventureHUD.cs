@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace PinPop {
  public sealed partial class AdventureHUD:MonoBehaviour {
-  CarnivalPopup carnivalLesson;PinPopGame game;Image modalShade;RectTransform frame;GameObject modal,toolbar,homeButton;Text stock,pocket;readonly System.Collections.Generic.Dictionary<Text,int> fontSizes=new System.Collections.Generic.Dictionary<Text,int>();readonly Text[] counts=new Text[4];float fontScale=-1;int seenAttempt=-1,lastPocket=-2;readonly int[] lastStock={-1,-1,-1,-1};bool showing,testing,lesson;float openedAt;Font font;
+  CarnivalPopup carnivalLesson;PinPopGame game;Image modalShade;RectTransform frame;GameObject modal,toolbar,homeButton;Text stock,pocket;readonly System.Collections.Generic.Dictionary<Text,int> fontSizes=new System.Collections.Generic.Dictionary<Text,int>();readonly Text[] counts=new Text[4];float fontScale=-1;int lastPocket=-2;readonly int[] lastStock={-1,-1,-1,-1};bool showing,testing,lesson;Font font;
   static bool IsReviewSession(){
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
    return DevicePolishReview.Active||AuditFixesReview.Active||PopupCloseReview.Active||Array.Exists(Environment.GetCommandLineArgs(),a=>a.EndsWith("-test")||a=="-crisp-ui-review"||a=="-device-polish-review"||a=="-settings-language-review"||a=="-language-pref-verify");
@@ -13,7 +13,7 @@ namespace PinPop {
 #endif
   }
   public bool ModalVisible=>showing;
-  public void Build(PinPopGame owner){game=owner;testing=IsReviewSession();font=CrispUI.Bold;var canvas=new GameObject("Adventure interface",typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));canvas.layer=5;canvas.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceCamera;canvas.GetComponent<Canvas>().worldCamera=owner.Hud.UICamera;canvas.GetComponent<Canvas>().planeDistance=.8f;canvas.GetComponent<Canvas>().sortingOrder=40;var shade=CrispUI.Rect("Adventure fullscreen shade",canvas.transform,0,0,1,1);shade.anchorMin=Vector2.zero;shade.anchorMax=Vector2.one;shade.offsetMin=shade.offsetMax=Vector2.zero;modalShade=shade.gameObject.AddComponent<Image>();modalShade.color=new Color(.04f,.10f,.14f,.65f);modalShade.raycastTarget=true;modalShade.gameObject.SetActive(false);frame=Rect("Adventure frame",canvas.transform,0,0,600,1000);frame.anchorMin=frame.anchorMax=new Vector2(.5f,.5f);frame.pivot=new Vector2(.5f,.5f);
+  public void Build(PinPopGame owner){game=owner;testing=IsReviewSession();font=CrispUI.Bold;var canvas=new GameObject("Adventure interface",typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));canvas.layer=5;canvas.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceCamera;canvas.GetComponent<Canvas>().worldCamera=owner.Hud.UICamera;canvas.GetComponent<Canvas>().planeDistance=.8f;canvas.GetComponent<Canvas>().sortingOrder=40;var shade=CrispUI.Rect("Adventure fullscreen shade",canvas.transform,0,0,1,1);shade.anchorMin=Vector2.zero;shade.anchorMax=Vector2.one;shade.offsetMin=shade.offsetMax=Vector2.zero;modalShade=shade.gameObject.AddComponent<Image>();modalShade.color=FestivalArt.NightShade(.65f);modalShade.raycastTarget=true;modalShade.gameObject.SetActive(false);frame=Rect("Adventure frame",canvas.transform,0,0,600,1000);frame.anchorMin=frame.anchorMax=new Vector2(.5f,.5f);frame.pivot=new Vector2(.5f,.5f);
    toolbar=Rect("Booster toolbar",frame,28,785,390,90).gameObject;for(int i=0;i<4;i++){int id=i;var b=Button(toolbar.transform,"BOOSTER_"+id, i*96,0,90,67,AdventureRules.Symbols[i]+"\n"+GameLocalization.Text(new[]{"RENK","GÖKKUŞ.","CEP","HAMLE"}[i]),()=>ShowBooster(id),"466B7A");b.GetComponentInChildren<Text>().fontSize=14;counts[i]=Label(toolbar.transform,"Booster stock "+i,i*96,69,90,20,"",14,"FFF4D8");counts[i].alignment=TextAnchor.MiddleCenter;}
    stock=Label(toolbar.transform,"Booster inventory",0,69,345,18,"",11,"FFF4D8");pocket=Label(frame,"Pocket status",30,757,350,25,"",14,"FFF4D8");homeButton=Button(frame,"MAP_HOME",172,800,256,52,"BÖLÜM HARİTASI",ShowMap,"48758A").gameObject;
   }
@@ -21,8 +21,8 @@ namespace PinPop {
    bool clear=!game.Hud.SettingsVisible&&!game.Hud.ShopVisible&&!game.Hud.SwapShopVisible&&!game.Hud.HelpVisible&&!game.Transitioning;
    toolbar.SetActive(!view.CrispReady&&!game.InMenu&&!game.Finished&&clear&&!showing);homeButton.SetActive(false);pocket.gameObject.SetActive(!game.InMenu&&!game.Finished&&!showing&&clear&&game.Adventure.PocketColor>=0);
    stock.text="";for(int i=0;i<4;i++)if(lastStock[i]!=game.Adventure.Data.stock[i]){lastStock[i]=game.Adventure.Data.stock[i];counts[i].text="×"+lastStock[i];}float scale=Mathf.Min(frame.localScale.x,frame.localScale.y);if(Mathf.Abs(fontScale-scale)>.001f){fontScale=scale;ResizeFonts();}if(lastPocket!=game.Adventure.PocketColor){lastPocket=game.Adventure.PocketColor;pocket.text=lastPocket<0?"":GameLocalization.Format("CEP: {0} · iki eşini bekliyor",Art.Names[lastPocket]);}
-   if(!testing&&!game.InMenu&&!game.Transitioning&&!game.Busy&&!game.Finished&&clear&&!showing&&seenAttempt!=game.AttemptId){if(openedAt<=0)openedAt=Time.unscaledTime;if(Time.unscaledTime-openedAt>.7f){seenAttempt=game.AttemptId;openedAt=0;ShowNextLesson();}}
   }
+  public void ShowEntryLesson(){if(!testing)ShowNextLesson();}
   public void ShowNextLesson(){PresentLesson(game.Adventure.Lesson());}
   public void RefreshLanguage(){lastPocket=-2;}
   void PresentLesson(string text){if(string.IsNullOrEmpty(text))return;if(text.StartsWith(GameLocalization.Text("BAĞLI ÜÇLÜ"),StringComparison.Ordinal)||text.StartsWith("BAĞLI ÜÇLÜ",StringComparison.Ordinal)){ShowCarnivalBand();return;}ShowPolishedLesson(text);}

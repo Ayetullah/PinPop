@@ -23,12 +23,14 @@ namespace PinPop {
    PlayerPrefs.SetInt(PinPopHUD.TutorialSeenKey,1);CrispUI.ReviewReducedMotion=true;new PinPopEconomy(new EconomySave{coins=300,swaps=3,highestLevel=0}).Save();game.ReloadEconomy();PlayerPrefs.SetString(PinPopAdventure.SaveKey,JsonUtility.ToJson(new AdventureSave{lessons=511}));game.Adventure.Reload();
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-home-motion-recovery-test")>=0){yield return HomeMotionRecoveryChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-festival-navigation-test")>=0){yield return FestivalNavigationChecks();yield return AudioSettingsChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
+   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-help-header-test")>=0){yield return HelpHeaderChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-audio-settings-test")>=0){yield return AudioSettingsChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-header-style-test")>=0){yield return HeaderStyleChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-map-fullscreen-test")>=0){yield return MapFullscreenChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-popup-safe-area-test")>=0){yield return PopupSafeAreaChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-purchase-ui-test")>=0){yield return PurchaseChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-ball-despawn-test")>=0){yield return BallDespawnChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
+   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-polish-results-test")>=0){yield return PolishResultsChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-helper-use-test")>=0){yield return HelperUseChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    foreach(string language in new[]{"tr","en"}){
     GameLocalization.SetPreference(language);yield return null;
@@ -49,16 +51,68 @@ namespace PinPop {
     }
    }
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-all-popups-test")>=0)yield return AllPopupChecks();
-   // Test real result -> teaser -> next level -> band unlock, without fake rewards.
-   GameLocalization.SetPreference("tr");Size(new Vector2Int(390,844));yield return null;Board(5);game.Adventure.Data.lessons=127;game.Adventure.Save();int prior=game.Coins;
-   typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);game.SendMessage("End",true);yield return new WaitForSecondsRealtime(.2f);int reward=game.LastReward;Check(GameObject.Find("Completed level").GetComponent<Text>().text==GameLocalization.Format("BÖLÜM {0}",game.Level+1),"Victory card level stays current across board loads");Capture("success-real");Check(game.Won&&game.Coins==prior+reward,"Success uses actual completed-level reward");
-   Click("CONTINUE");yield return new WaitForSecondsRealtime(.2f);Check(FindPopup("Progress")!=null&&game.Paused,"Next level shows true feature progress");Capture("progress-real");Click("FEATURE_PROGRESS_CLOSE");yield return null;Check(game.Hud.ResultVisible&&FindPopup("Success")!=null&&game.Paused,"Feature teaser cross returns to completed result without advancing");Click("CONTINUE");yield return null;Click("FEATURE_CONTINUE");yield return new WaitForSecondsRealtime(2.5f);Check(game.Level==6&&!game.Transitioning&&game.Coins==prior+reward,"Progress continues once into level 7 without duplicate reward");
+   // Exercise the real result route with the inline progress indicator.
+   GameLocalization.SetPreference("en");Size(new Vector2Int(390,844));yield return null;
+   Board(5);game.Adventure.Data.lessons=127;game.Adventure.Save();int prior=game.Coins;
+   typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);game.SendMessage("End",true);
+   yield return new WaitForSecondsRealtime(.25f);
+   int reward=game.LastReward;
+   Check(GameObject.Find("Completed level").GetComponent<Text>().text=="LEVEL 6","Victory shows one current level chip");
+   Check(GameObject.Find("Linked trio progress").GetComponent<Text>().text=="LINKED TRIO · 100%","Feature progress is inline on the victory card");
+   Check(game.Won&&game.Coins==prior+reward,"Victory credits its reward once");
+   Capture("success-real");Click("CONTINUE");
+   yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);
+   Check(game.Level==6&&!game.Transitioning&&game.Coins==prior+reward&&FindPopup("Progress")==null,"Next Level goes directly to level 7 without a teaser or duplicate reward");
    game.GetComponent<AdventureHUD>().ShowNextLesson();yield return new WaitForSecondsRealtime(.2f);Check(FindPopup("Unlock")!=null,"Level 7 presents the new linked-triple unlock");Capture("unlock-real");game.GetComponent<AdventureHUD>().Close();
-   game.Hud.ShowSettings();yield return null;Click("RESTART");yield return null;int beforeAttempt=game.AttemptId;Click("CONFIRM_RESTART");yield return new WaitForSecondsRealtime(2.3f);Check(game.AttemptId==beforeAttempt+1&&game.Level==6&&!game.Paused,"Confirmed restart starts exactly one new attempt");
+   game.Hud.ShowSettings();yield return null;Click("RESTART");yield return null;int beforeAttempt=game.AttemptId;Click("CONFIRM_RESTART");yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);Check(game.AttemptId==beforeAttempt+1&&game.Level==6&&!game.Paused,"Confirmed restart starts exactly one new attempt");
    Board(3);typeof(PinPopGame).GetProperty("Moves").SetValue(game,0);game.SendMessage("End",false);yield return new WaitForSecondsRealtime(.2f);Check(game.Finished&&!game.Won&&GameObject.Find("WATCH_VIDEO").GetComponent<Button>().interactable,"Real failure enables rewarded rescue");int failureCoins=game.Coins;Click("WATCH_VIDEO");Check(game.RewardedVideo.Busy&&!GameObject.Find("RESULT_HOME").GetComponent<Button>().interactable,"Video request uses existing provider and locks result dismissal");game.RewardedVideo.Cancel();yield return null;Check(!game.RewardedVideo.Busy&&game.Finished&&game.Moves==0&&game.Coins==failureCoins&&!game.VideoRescueUsed,"Cancelling video grants nothing and restores failure controls");beforeAttempt=game.AttemptId;Click("CONTINUE");yield return new WaitForSecondsRealtime(2.2f);Check(!game.Finished&&game.Level==3&&game.AttemptId==beforeAttempt+1,"Failure retry starts one fresh attempt");
    // Normal motion advances while the simulation is paused; reduced motion is static.
    CrispUI.ReviewReducedMotion=false;game.Hud.ShowSettings();var popup=FindPopup("Settings");float alpha=popup.GetComponentInChildren<CanvasGroup>().alpha;yield return new WaitForSecondsRealtime(.75f);Check(alpha<1&&popup.GetComponentInChildren<CanvasGroup>().alpha>=.99f&&game.Paused,"Entrance animates on unscaled time while paused");game.Hud.CloseOverlays();CrispUI.ReviewReducedMotion=true;game.Hud.ShowSettings();yield return null;Check(FindPopup("Settings").GetComponentInChildren<CanvasGroup>().alpha==1,"Reduced motion has no entrance tween");
    Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);
+  }
+  IEnumerator PolishResultsChecks(){
+   CrispUI.ReviewReducedMotion=false;
+   Size(new Vector2Int(390,844));
+   yield return new WaitForSecondsRealtime(.3f);
+   Board(0);
+   game.Adventure.Data.lessons=0;
+   typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);
+   game.SendMessage("End",true);
+   yield return new WaitForSecondsRealtime(.3f);
+   var result=FindPopup("Success");
+   Check(result!=null&&!result.Stage.Find("Level chip").gameObject.activeSelf,"Victory has one level label");
+   Check(result!=null&&result.Stage.Find("Popup entrance").GetComponent<CanvasGroup>().alpha>.8f,
+    "Victory content is readable halfway through its entrance");
+   Check(GameObject.Find("Linked trio progress")!=null,"Victory displays inline progress");
+   Capture("victory");
+   Click("CONTINUE");
+   yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);
+   Check(FindPopup("Progress")==null&&game.Level==1&&!game.Transitioning,"Next Level does not open a teaser");
+   Board(0);game.Hud.ShowResult(true);
+   yield return null;
+   Check(GameObject.Find("Reward coin")==null,"A zero reward does not draw an extra coin");
+   Capture("replay");
+   Board(0);game.Hud.ShowResult(false);yield return new WaitForSecondsRealtime(.3f);
+   var failure=FindPopup("Failure");
+   Check(failure.Title.text=="OUT OF MOVES","Failure headline reflects the remaining pins");
+   Check(failure.Stage.Find("Popup entrance").GetComponent<CanvasGroup>().alpha>.8f,
+    "Retry content is readable halfway through its entrance");
+   Check(FullyInside(Bounds((RectTransform)failure.Primary.transform),Bounds(failure.Content))&&
+    FullyInside(Bounds((RectTransform)failure.Secondary.transform),Bounds(failure.Content)),"Retry and rewarded recovery touch areas fit inside the failure card");
+   Capture("failure");
+   Board(39);
+   typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);
+   game.SendMessage("End",true);
+   yield return new WaitForSecondsRealtime(.3f);
+   result=FindPopup("Success");
+   Check(result!=null&&result.Title.text=="CAMPAIGN\nCOMPLETE"&&GameObject.Find("Campaign trophy")!=null,"Final win displays the campaign trophy");
+   Check(result.Chest.text.Contains("Extra Moves booster"),"Final chest names the awarded booster");
+   Check(FullyInside(Bounds(result.Primary.targetGraphic.rectTransform),Bounds(result.Content)),"Final map action fits inside the result frame");
+   Capture("campaign-complete");
+   Click("CONTINUE");yield return new WaitForSecondsRealtime(1);
+   var map=FindFirstObjectByType<CarnivalMapView>();
+   Check(map!=null&&map.FocusedLevel==39&&game.InMenu,"Final continues to the last map node");
+   Capture("final-map");
   }
   CarnivalPopup FindPopup(string kind)=>Array.Find(FindObjectsByType<CarnivalPopup>(FindObjectsSortMode.None),p=>p.Kind.ToString()==kind);
   void Inspect(string kind){Canvas.ForceUpdateCanvases();var popup=FindPopup(kind);Check(popup!=null,"Native "+kind+" is active");if(popup==null)return;InspectSafeFrame(popup,kind);Check(GameObject.Find("KEEP_PLAYING")==null&&GameObject.Find("FEATURE_PLAY")==null,"No dismiss-only text button: "+kind);var point=new PointerEventData(events){position=new Vector2(CrispUI.Width*.5f,CrispUI.SafeArea.yMax-20),button=PointerEventData.InputButton.Left};var outsideHits=new List<RaycastResult>();events.RaycastAll(point,outsideHits);var outsideTarget=outsideHits.Count==0?null:ExecuteEvents.GetEventHandler<IPointerClickHandler>(outsideHits[0].gameObject);if(outsideTarget!=null)ExecuteEvents.Execute(outsideTarget,point,ExecuteEvents.pointerClickHandler);ExecuteEvents.Execute(popup.CloseButton.gameObject,new BaseEventData(events),ExecuteEvents.cancelHandler);Check(popup.gameObject.activeInHierarchy,"Outside/cancel do not dismiss "+kind);foreach(var button in popup.GetComponentsInChildren<Button>()){if(!button.IsActive())continue;var b=Bounds(button.GetComponent<RectTransform>());var safe=CrispUI.SafeArea;Check(b.xMin>=safe.xMin-1&&b.xMax<=safe.xMax+1&&b.yMin>=safe.yMin-1&&b.yMax<=safe.yMax+1,kind+" action fits safe area: "+button.name);Check(b.width>=43.9f*Mathf.Max(1,CrispUI.Width/390f)&&b.height>=43.9f*Mathf.Max(1,CrispUI.Width/390f),kind+" touch target: "+button.name);}foreach(var image in popup.GetComponentsInChildren<Image>())if(image.name=="Bowling emblem"||image.name=="Broken heart"||image.name=="Restart arrow")Check(image.sprite!=null,"Decorative sprite exists: "+image.name);foreach(var text in popup.GetComponentsInChildren<Text>()){if(!string.IsNullOrEmpty(text.text)&&!text.name.Contains("state")){Check(text.preferredHeight<=text.rectTransform.rect.height+2,"Text fits: "+kind+" / "+text.name);var mesh=text.canvasRenderer.GetMesh();Check(mesh!=null&&mesh.vertexCount>0,"Text renders glyphs: "+kind+" / "+text.name);}}}

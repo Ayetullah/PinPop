@@ -9,10 +9,13 @@ namespace PinPop {
   bool waitingForSplash;
   CanvasGroup group;
   RectTransform boundPlay;
+  RectTransform[] heroPins;
+  Vector2[] pinPositions;
   Material fabric;
 
-  public void Configure(PinPopGame game,RectTransform artwork,RectTransform play){
-   Game=game;Artwork=artwork;Play=play;started=-1;EnsurePlayGroup();
+  public void Configure(PinPopGame game,RectTransform artwork,RectTransform play,RectTransform[] pins=null){
+   Game=game;Artwork=artwork;Play=play;heroPins=pins;started=-1;EnsurePlayGroup();
+   if(pins!=null){pinPositions=new Vector2[pins.Length];for(int i=0;i<pins.Length;i++)pinPositions[i]=pins[i].anchoredPosition;}
   }
   void OnEnable(){started=-1;}
   bool EnsurePlayGroup(){
@@ -26,6 +29,11 @@ namespace PinPop {
   }
   void Update(){
    if(!Game||!EnsurePlayGroup())return;
+   if(heroPins!=null){float t=Time.unscaledTime;float unit=((RectTransform)transform).rect.width/390f;for(int i=0;i<heroPins.Length;i++){
+    if(!heroPins[i])continue;float wave=Game.ReducedMotion?0:Mathf.Sin(t*1.7f+i*.9f);
+    heroPins[i].localRotation=Quaternion.Euler(0,0,wave*2.5f);
+    heroPins[i].anchoredPosition=pinPositions[i]+Vector2.right*(wave*1.2f*unit);
+   }}
    if(!fabric&&Artwork&&Artwork.TryGetComponent<Image>(out var image)){
     var shader=Resources.Load<Shader>("StartupReference/FestivalHome");
     if(shader){fabric=new Material(shader);image.material=fabric;}
@@ -40,6 +48,6 @@ namespace PinPop {
    group.alpha=ease;Play.localScale=Vector3.one*Mathf.Lerp(.94f,1,ease);
   }
   void OnDestroy(){if(fabric)Destroy(fabric);}
-  void OnDisable(){if(Play)Play.localScale=Vector3.one;if(group)group.alpha=1;}
+  void OnDisable(){if(Play)Play.localScale=Vector3.one;if(group)group.alpha=1;if(heroPins!=null)for(int i=0;i<heroPins.Length;i++)if(heroPins[i]){heroPins[i].localRotation=Quaternion.identity;heroPins[i].anchoredPosition=pinPositions[i];}}
  }
 }
