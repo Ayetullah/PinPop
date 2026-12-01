@@ -8,6 +8,9 @@ namespace PinPop {
  // Shared native implementation of Design/CarnivalUI. Only decorative artwork is
  // raster art (3x); all copy, buttons, switches, progress and layout remain live UI.
  public sealed class CarnivalPopup : MonoBehaviour {
+  // Keep the reward video flow available while its result-screen offer is paused.
+  internal static readonly bool RewardedRetryVisible=false;
+  internal const string NoMovesTitle="No Moves Left!";
   public enum ScreenKind { Success, Failure, Restart, Settings, Unlock, Progress, Custom }
   public ScreenKind Kind {get;private set;}
   public RectTransform Stage {get;private set;}
@@ -16,12 +19,15 @@ namespace PinPop {
   public bool CustomCream {get;private set;}
   public Button Primary,Secondary,CloseButton,Sound,Music,Vibration,Help,Home,Restart;
   public Text Title,Body,Reward,Detail,Chest,Percentage;
-  Text purchaseCoins;
-  RectTransform purchaseWallet;
+  Text screenWalletCoins;
+  RectTransform screenWallet;
+  internal RectTransform WalletCoin {get;private set;}
+  internal RectTransform VictoryRewardSource=>rewardCoin.gameObject.activeSelf?rewardCoin.rectTransform:Chest.rectTransform;
+  int? walletDisplayOverride;
   public readonly Image[] Stars=new Image[3];
   public readonly RectTransform[] Pins=new RectTransform[3];
 
-  PinPopGame game;RectTransform viewport,card,emblem,hero,progressMask;readonly List<RectTransform> colorPins=new List<RectTransform>();Image soundTrack,musicTrack,vibrationTrack;RectTransform soundKnob,musicKnob,vibrationKnob,fill;Text soundState,musicState,vibrationState;CanvasGroup entrance;float began,progressTarget;bool soundOn;int shownLevel=-1,shownCoins=-1;Text level,coins,completedLevel,inlineFeature; Image rewardCoin,trophy,ribbonArt; RectTransform inlineProgress;readonly List<Image> bulbs=new List<Image>();readonly List<Vector2> pinOrigins=new List<Vector2>();static readonly Dictionary<string,Sprite> art=new Dictionary<string,Sprite>();
+  PinPopGame game;RectTransform viewport,card,emblem,hero,progressMask;readonly List<RectTransform> colorPins=new List<RectTransform>();Image soundTrack,musicTrack,vibrationTrack;RectTransform soundKnob,musicKnob,vibrationKnob,fill;Text soundState,musicState,vibrationState;CanvasGroup entrance;float began,progressTarget;bool soundOn;int shownLevel=-1,shownCoins=-1;Text level,coins,completedLevel,inlineFeature; CrispIcon rewardCoin; Image trophy,ribbonArt; RectTransform inlineProgress;readonly List<Image> bulbs=new List<Image>();readonly List<Vector2> pinOrigins=new List<Vector2>();static readonly Dictionary<string,Sprite> art=new Dictionary<string,Sprite>();
   public static CarnivalPopup Create(Transform parent,PinPopGame owner,ScreenKind kind,UnityAction close,UnityAction action=null){
    var r=CrispUI.Rect("Carnival "+kind,parent,0,0,1,1);r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;
    var result=r.gameObject.AddComponent<CarnivalPopup>();result.Build(owner,kind,close,action);return result;
@@ -51,24 +57,26 @@ namespace PinPop {
    bool cream=true;CustomCream=true;
    float panelHeight=kind switch{
     ScreenKind.Settings=>380,ScreenKind.Progress or ScreenKind.Unlock=>400,
-    ScreenKind.Success=>450,ScreenKind.Restart=>405,ScreenKind.Failure=>490,_=>370
+    ScreenKind.Success=>370,ScreenKind.Restart=>405,ScreenKind.Failure=>RewardedRetryVisible?490:350,_=>370
    };
    float panelTop=kind switch{
-    ScreenKind.Settings=>245,ScreenKind.Success=>220,ScreenKind.Restart=>234,ScreenKind.Failure=>200,_=>241
+    ScreenKind.Settings=>245,ScreenKind.Success=>250,ScreenKind.Restart=>234,ScreenKind.Failure=>RewardedRetryVisible?200:248,_=>241
    };
    card=Image(kind==ScreenKind.Settings?"Settings card":kind==ScreenKind.Success?"Victory card":kind==ScreenKind.Failure?"Recovery card":"Carnival card",entrance.transform,34,panelTop,322,panelHeight,"panel-settings").rectTransform;
    var panelImage=card.GetComponent<Image>();panelImage.sprite=SlicedArt("panel-settings");panelImage.type=UnityEngine.UI.Image.Type.Sliced;
    for(int side=0;side<2;side++)for(int i=0;i<11;i++){var glow=Panel("Light glow",card,side==0?-1:313,23+i*(panelHeight-54)/10,10,10,"FFCC56",5);glow.color=new Color(1,.75f,.3f,.13f);var lamp=Panel("Marquee light",card,side==0?2:316,26+i*(panelHeight-54)/10,4,4,"FFF0AE",2);bulbs.Add(lamp);}
-   CloseButton=Button("CARNIVAL_CLOSE",card,258,0,64,64,"",close,false,true);CloseButton.targetGraphic.color=Color.clear;
-   Panel("Close circle",CloseButton.targetGraphic.transform,18,17,29,29,cream?"E3CBA3":"432653",15);
-   CrispUI.Icon("Close cross",CloseButton.targetGraphic.transform,25,24,15,15,CrispIcon.Kind.Close,Art.Hex(cream?"745E4A":"F9EAC9"));
+   if(kind!=ScreenKind.Success&&kind!=ScreenKind.Failure){
+    CloseButton=Button("CARNIVAL_CLOSE",card,258,0,64,64,"",close,false,true);CloseButton.targetGraphic.color=Color.clear;
+    Panel("Close circle",CloseButton.targetGraphic.transform,18,17,29,29,cream?"E3CBA3":"432653",15);
+    CrispUI.Icon("Close cross",CloseButton.targetGraphic.transform,25,24,15,15,CrispIcon.Kind.Close,Art.Hex(cream?"745E4A":"F9EAC9"));
+   }
    emblem=Image("Bowling emblem",entrance.transform,50,panelTop-98,290,106,"bowling-emblem").rectTransform;
    if(kind==ScreenKind.Success)BuildSuccess(action);
    if(kind==ScreenKind.Failure||kind==ScreenKind.Restart)BuildRetry(action);
    if(kind==ScreenKind.Settings)BuildSettings();
    if(kind==ScreenKind.Unlock||kind==ScreenKind.Progress)BuildFeature(action);
    // The close target is always above artwork and never obscured by the canopy.
-   CloseButton.transform.SetAsLastSibling();Fit();RefreshHeader();began=Time.unscaledTime;
+   if(CloseButton!=null)CloseButton.transform.SetAsLastSibling();Fit();RefreshHeader();began=Time.unscaledTime;
   }
   public Button Button(string name,Transform parent,float x,float y,float w,float h,string value,UnityAction click,bool coral=false,bool secondary=false,bool purchase=false){
    var r=R(name,parent,x,y,w,Mathf.Max(61,h));var hit=r.gameObject.AddComponent<Image>();hit.color=Color.clear;hit.raycastTarget=true;
@@ -79,22 +87,23 @@ namespace PinPop {
   }
   void BuildSuccess(UnityAction action){
    HideLevelHeader();
-   var ribbon=ribbonArt=Image("Celebration ribbon",entrance.transform,81,70,225,57,"ribbon");ribbon.rectTransform.localEulerAngles=new Vector3(0,0,4);Heading("Celebration",ribbon.transform,4,0,217,51,"HARİKASIN!",25);Image("Ribbon star",ribbon.transform,-25,0,49,49,"star");
+   EnsureScreenWallet("Result wallet");
+   var ribbon=ribbonArt=Image("Celebration ribbon",entrance.transform,81,70,225,57,"ribbon");Heading("Celebration",ribbon.transform,4,0,217,51,"HARİKASIN!",25);Image("Ribbon star",ribbon.transform,-25,0,49,49,"star");
    trophy=Picture("Campaign trophy",entrance.transform,142,137,106,99,Resources.Load<Sprite>("MapArt/Icons/trophy"));trophy.gameObject.SetActive(false);
    Panel("Completed level plate",card,116,38,90,25,"E9D7AE",13);completedLevel=Text("Completed level",card,116,38,90,25,GameLocalization.Format("BÖLÜM {0}",game.Level+1),11,"79583E");
-   Title=Heading("Victory title",card,22,79,278,73,"MASA\nTERTEMİZ!",32,"79583E");
-   Body=Text("resultBody",card,29,163,264,43,"Renkleri buldun, masayı temizledin.",14,"725238");
-   for(int i=0;i<3;i++){float size=i==1?37:28;Stars[i]=Image("Earned star "+i,card,109+i*37-(size-28)/2,215-(size-28)/2,size,size,"star");}
-   rewardCoin=Image("Reward coin",card,101,249,27,27,"coin");Reward=Heading("resultReward",card,133,243,95,39,"",27,"8A5A20");
-   Detail=Text("Reward details",card,24,278,274,30,"",11,"725238");
-   Chest=Text("Chest rewards",card,24,310,274,42,"",11,"79583E");
-   inlineFeature=Text("Linked trio progress",card,32,309,258,23,"",12,"725238");
-   var track=Panel("Linked trio track",card,48,338,226,8,"54364D",4);
+   Title=Heading("Victory title",card,17,65,288,70,"LEVEL COMPLETED",27,"79583E");
+   for(int i=0;i<3;i++){float size=i==1?37:28;Stars[i]=Image("Earned star "+i,card,109+i*37-(size-28)/2,146-(size-28)/2,size,size,"star");}
+   rewardCoin=CrispUI.Icon("Reward coin",card,103,188,31,31,CrispIcon.Kind.Coin,Art.Hex("FFF4DB"));
+   Reward=Heading("resultReward",card,135,184,87,39,"",27,"8A5A20");
+   Reward.alignment=TextAnchor.MiddleLeft;
+   Chest=Text("Chest rewards",card,24,223,274,48,"",11,"79583E");
+   inlineFeature=Text("Linked trio progress",card,32,230,258,23,"",12,"725238");
+   var track=Panel("Linked trio track",card,48,258,226,8,"54364D",4);
    inlineProgress=Panel("Linked trio fill",track.transform,0,0,0,8,"EDAA60",4).rectTransform;
-   Primary=Button("CONTINUE",card,45,363,232,54,"SONRAKİ BÖLÜM",action);
+   Primary=Button("CONTINUE",card,45,289,232,54,"SONRAKİ BÖLÜM",action);
   }
   public void SetVictoryPresentation(bool final,bool paid,int chapter,bool showFeature){
-   Title.text=final?"CAMPAIGN\nCOMPLETE":"MASA\nTERTEMİZ!";
+   Title.text=final?"CAMPAIGN\nCOMPLETE":"LEVEL COMPLETED";
    ribbonArt.gameObject.SetActive(!final);
    emblem.gameObject.SetActive(!final);
    trophy.gameObject.SetActive(final);
@@ -109,14 +118,19 @@ namespace PinPop {
     inlineProgress.sizeDelta=new Vector2(226*percent,8);
    }
   }
-  void BuildRetry(UnityAction action){bool retry=Kind==ScreenKind.Failure;
+  void BuildRetry(UnityAction action){
+   bool retry=Kind==ScreenKind.Failure;
+   if(retry){HideLevelHeader();HideBalanceHeader();}
+   bool compact=retry&&!RewardedRetryVisible;
    hero=Image(retry?"Broken heart":"Restart arrow",card,93,34,136,139,retry?"heart":"restart").rectTransform;
-   Title=Heading(retry?"Recovery title":"Restart title",card,23,187,276,64,retry?"ÇOK YAKLAŞTIN!":"YENİDEN BAŞLAT?",26,"79583E");
-   Body=Text("resultBody",card,28,251,266,61,retry?"":"Bu bölüme baştan başlayacaksın.\nMevcut denemen sıfırlanacak.",14,"725238");
-   Primary=Button(retry?"CONTINUE":"CONFIRM_RESTART",card,45,322,232,55,retry?"TEKRAR DENE":"YENİDEN BAŞLAT",action,true);
-   if(retry)Secondary=Button("WATCH_VIDEO",card,24,385,274,44,"VİDEO İZLE · +3 HAMLE",null,false,true);
-   if(retry){var video=Image("Reward video icon",Secondary.targetGraphic.transform,30,14,16,16,"video");video.color=Art.Hex("79583E");}
-   if(retry)Detail=Text("Recovery status",card,24,448,274,25,"",12,"79583E");
+   Title=Heading(retry?"Recovery title":"Restart title",card,23,compact?171:187,276,64,retry?NoMovesTitle:"YENİDEN BAŞLAT?",26,"79583E");
+   Body=Text("resultBody",card,28,compact?231:251,266,compact?44:61,retry?"":"Bu bölüme baştan başlayacaksın.\nMevcut denemen sıfırlanacak.",14,"725238");
+   Primary=Button(retry?"CONTINUE":"CONFIRM_RESTART",card,45,compact?263:322,232,55,retry?"TEKRAR DENE":"YENİDEN BAŞLAT",action,true);
+   if(retry&&RewardedRetryVisible){
+    Secondary=Button("WATCH_VIDEO",card,24,385,274,44,"VİDEO İZLE · +3 HAMLE",null,false,true);
+    var video=Image("Reward video icon",Secondary.targetGraphic.transform,30,14,16,16,"video");video.color=Art.Hex("79583E");
+    Detail=Text("Recovery status",card,24,448,274,25,"",12,"79583E");
+   }
   }
   void BuildSettings(){
    HideLevelHeader();HideBalanceHeader();
@@ -159,13 +173,18 @@ namespace PinPop {
   }
   public void HideLevelHeader(){level.gameObject.SetActive(false);Stage.Find("Level chip").gameObject.SetActive(false);}
   public void HideBalanceHeader(){foreach(string name in new[]{"Balance chip","Popup coin","Popup balance"})Stage.Find(name).gameObject.SetActive(false);}
-  void EnsurePurchaseWallet(){
-   if(purchaseWallet!=null)return;
+  void EnsureScreenWallet(string name){
+   if(screenWallet!=null)return;
    HideBalanceHeader();
-   purchaseWallet=R("Purchase wallet",transform,0,0,102,34);
-   purchaseCoins=CrispUI.CoinHeader(purchaseWallet,1,Vector2.zero);
-   purchaseCoins.text=PinPopEconomy.Compact(game.Coins);
+   screenWallet=R(name,transform,0,0,102,34);
+   screenWalletCoins=CrispUI.CoinHeader(screenWallet,1,Vector2.zero);
+   WalletCoin=(RectTransform)screenWallet.Find("Coin");
+   screenWalletCoins.text=PinPopEconomy.Compact(game.Coins);
    Fit();
+  }
+  internal void SetWalletDisplay(int amount){
+   walletDisplayOverride=amount;
+   screenWalletCoins.text=PinPopEconomy.Compact(amount);
   }
   public const float PurchasePanelHeight=420;
   public static CarnivalPopup Purchase(Transform parent,PinPopGame owner,string title,UnityAction close)=>Custom(parent,owner,title,PurchasePanelHeight,close);
@@ -185,7 +204,7 @@ namespace PinPop {
    return PurchaseButton(name,card,(card.rect.width-248)/2,buttonTop,248,height,price,action);
   }
   public Button PurchaseButton(string name,Transform parent,float x,float y,float w,float h,int price,UnityAction action){
-   if(price>0)EnsurePurchaseWallet();
+   if(price>0)EnsureScreenWallet("Purchase wallet");
    var button=Button(name,parent,x,y,w,h,"SATIN AL",action,purchase:true);var surface=(Image)button.targetGraphic;var text=button.GetComponentInChildren<Text>();
    var coin=CrispUI.Icon(name+" coin",surface.transform,0,0,20,20,CrispIcon.Kind.Coin,Color.white);
    var view=button.gameObject.AddComponent<CarnivalPurchaseButton>();view.Bind(surface,text,coin,SlicedArt("panel-settings"),w<200,h);view.SetOffer(price);return button;
@@ -214,10 +233,10 @@ namespace PinPop {
    viewport.anchoredPosition=new Vector2(left,-(CrispUI.Height-top));viewport.sizeDelta=new Vector2(w,h);
    float scale=Mathf.Min(w/390,h/780);Stage.localScale=Vector3.one*scale;
    Stage.anchoredPosition=new Vector2((w-390*scale)/2,-(h-780*scale)/2);
-   if(purchaseWallet!=null){
+   if(screenWallet!=null){
     var origin=CrispUI.CoinHeaderOrigin(app,safe);
-    purchaseWallet.localScale=Vector3.one*(app.width/390f);
-    purchaseWallet.anchoredPosition=new Vector2(app.xMin+origin.x,-(CrispUI.Height-app.yMax+origin.y));
+    screenWallet.localScale=Vector3.one*(app.width/390f);
+    screenWallet.anchoredPosition=new Vector2(app.xMin+origin.x,-(CrispUI.Height-app.yMax+origin.y));
    }
   }
   void RefreshHeader(){
@@ -226,7 +245,7 @@ namespace PinPop {
    shownCoins=game.Coins;
    string amount=PinPopEconomy.Compact(shownCoins);
    coins.text=amount;
-   if(purchaseCoins!=null)purchaseCoins.text=amount;
+   if(screenWalletCoins!=null&&!walletDisplayOverride.HasValue)screenWalletCoins.text=amount;
   }
   void OnEnable(){began=Time.unscaledTime;if(entrance!=null)entrance.alpha=game!=null&&game.ReducedMotion?1:0;}
   void LateUpdate(){if(game==null||Stage==null)return;Fit();RefreshHeader();if(Sound!=null)RefreshSettings();float age=Time.unscaledTime-began;bool still=game.ReducedMotion;bool settings=Kind==ScreenKind.Settings;float p=still?1:Mathf.Clamp01(age/(settings?.19f:.65f));float ease=1-Mathf.Pow(1-p,3);

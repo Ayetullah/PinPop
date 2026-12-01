@@ -4,7 +4,9 @@ using UnityEngine.UI;
 namespace PinPop {
  public sealed partial class HtmlReferenceHUD {
   bool crispReady;bool settingsPrivacyVisible;readonly int[] shownStock={-1,-1,-1,-1};float unit,logicalHeight,safeTop,safeBottom,controlTop;
-  RectTransform nativeGame,nativeHome,queueEffectLayer;Text homeLevelLabel;int shownHomeLevel=-1;Text winDetail,winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];RectTransform firstQueueFrame;CrispShape swapStockBadge;Text swapStockLabel;int shownSwapStock=-1;
+  RectTransform nativeGame,nativeHome;Text homeLevelLabel;int shownHomeLevel=-1;Text winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];RectTransform firstQueueFrame;CrispShape swapStockBadge;Text swapStockLabel;int shownSwapStock=-1;
+  readonly RectTransform[] queueEffectSlots=new RectTransform[3];
+  readonly QueueBallShatterFX[] queueFractures=new QueueBallShatterFX[3];
   RectTransform helperTools,helperRail;
   Button helperToggle;
   CrispIcon helperSparkle,helperChevron;
@@ -32,7 +34,7 @@ namespace PinPop {
    foreach(var image in root.GetComponentsInChildren<Image>(true))if(image.gameObject.name=="HTML raster")image.gameObject.SetActive(false);
    if(walletImages.TryGetValue("game/coins",out var wallet))wallet.gameObject.SetActive(false);foreach(string key in new[]{"home/homeCoins","home/homeSwaps"})if(walletImages.TryGetValue(key,out var w))w.gameObject.SetActive(false);
    // The UI is composed by a separate camera after all scene effects.
-   UICamera.allowMSAA=true;crispReady=true;RefreshCrispUI();
+   UICamera.allowMSAA=true;crispReady=true;if(overlay=="win")NativeResult();RefreshCrispUI();
   }
   void BuildHeaderWallet(string view,Transform parent){
    bool home=view=="home";
@@ -118,7 +120,7 @@ namespace PinPop {
    NativeField("game/level",nativeGame,83,safeTop+1,224,29,18,"FFF1D5");
    NPanel("Moves card",nativeGame,135,safeTop+46,120,36,"342942",12);
    NText("Move caption",nativeGame,142,safeTop+51,62,25,"HAMLE",12);
-   NativeField("game/moves",nativeGame,204,safeTop+47,44,34,24);
+   NativeField("game/moves",nativeGame,204,safeTop+47,44,34,14);
    BuildHeaderSettings("game","settings",nativeGame);
    BuildHeaderWallet("game",nativeGame);
 
@@ -127,11 +129,13 @@ namespace PinPop {
    var shadowDock=NPanel("Dock shadow",nativeGame,73,controlTop+3,244,68,"6E8065",18);shadowDock.color=new Color(.2f,.3f,.22f,.14f);
    NPanel("Dock rim",nativeGame,72,controlTop,246,68,"DCCA9F",18);
    var panel=NPanel("Control dock",nativeGame,73,controlTop+1,244,66,"FFF3D9",17);
-   queueEffectLayer=NRect("Queue effects clip",panel.transform,0,0,127,66);
-   queueEffectLayer.gameObject.AddComponent<RectMask2D>();
+   ResetQueueEffects();
+   var queueEffectLayer=NRect("Queue effects",panel.transform,0,0,127,66);
    NextBalls=new Image[3];NextColors=new int[3];
    for(int i=0;i<3;i++){
     float x=9+i*39;
+    queueEffectSlots[i]=NRect("Queue fracture clip "+i,queueEffectLayer,x-3,0,39,66);
+    queueEffectSlots[i].gameObject.AddComponent<RectMask2D>();
     var plate=NPanel("Next ball socket "+i,panel.transform,x,8,33,34,i==0?"E7C977":"FFF3D9",16);if(i==0)firstQueueFrame=plate.rectTransform;
     var image=NRect("Next bowling ball preview "+i,plate.transform,1,1,31,31).gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;NextBalls[i]=image;
     NText("Queue position "+i,plate.transform,0,36,33,16,(i+1).ToString(),13,"51344C");
@@ -200,10 +204,10 @@ namespace PinPop {
   CarnivalPopup victoryPopup;readonly System.Collections.Generic.Dictionary<string,CarnivalPopup> settingsPopups=new System.Collections.Generic.Dictionary<string,CarnivalPopup>();
   void RegisterCarnivalButton(string view,string id,Button button){string key=view+"/"+id;buttons[key]=button;buttonImages[key]=(Image)button.targetGraphic;if(!buttonSpecs.ContainsKey(key))buttonSpecs[key]=new ButtonData{id=id,rect=new RectData()};fields[key]=button.GetComponentInChildren<Text>();}
   void BuildNativeWin(){
-   victoryPopup=CarnivalPopup.Create(views["win"],game,CarnivalPopup.ScreenKind.Success,owner.NavigateHome,ContinueCarnivalResult);
-   victoryPopup.CloseButton.name="RESULT_HOME";RegisterCarnivalButton("win","continue",victoryPopup.Primary);RegisterCarnivalButton("win","resultHome",victoryPopup.CloseButton);
-   fields["win/resultBody"]=victoryPopup.Body;fields["win/resultReward"]=victoryPopup.Reward;winDetail=victoryPopup.Detail;winChest=victoryPopup.Chest;
-   fireworks=CreateResultFX(views["win"],false,new Rect(40,305,520,480));flyingCoins=CreateResultFX(views["win"],true,new Rect(40,305,520,480));
+   victoryPopup=CarnivalPopup.Create(views["win"],game,CarnivalPopup.ScreenKind.Success,null,ContinueCarnivalResult);
+   RegisterCarnivalButton("win","continue",victoryPopup.Primary);
+   winChest=victoryPopup.Chest;
+   fireworks=CreateResultFX(views["win"],new Rect(40,305,520,480));
   }
   void BuildNativeSettings(string id){
    var popup=CarnivalPopup.Create(views[id],game,CarnivalPopup.ScreenKind.Settings,owner.CloseOverlays);settingsPopups[id]=popup;popup.CloseButton.name="CLOSE_SETTINGS";RegisterCarnivalButton(id,"closeSettings",popup.CloseButton);
@@ -213,6 +217,7 @@ namespace PinPop {
 
   }
   void RefreshCrispUI(){if(!crispReady)return;
+   victoryPopup.Primary.interactable=!victoryRewardPlaying;
    int current=AdventureRules.ClampLevel(game.HighestLevel);
    if(homeLevelLabel!=null&&shownHomeLevel!=current){shownHomeLevel=current;homeLevelLabel.text=GameLocalization.Format("BÖLÜM {0}",current+1);}
    foreach(var popup in settingsPopups.Values)if(popup!=null)popup.RefreshSettings();
@@ -234,40 +239,44 @@ namespace PinPop {
   }
   public void ShatterQueueColor(int color){
    if(NextBalls==null||home||!views.TryGetValue("game",out var gameView)||!gameView.gameObject.activeInHierarchy)return;
-   bool animated=false;
    for(int i=0;i<NextBalls.Length;i++){
-    var image=NextBalls[i];if(image==null||!image.gameObject.activeInHierarchy||NextColors[i]!=color||image.sprite==null)continue;
-    var parent=queueEffectLayer;
+    var image=NextBalls[i];
+    if(image==null||!image.gameObject.activeInHierarchy||NextColors[i]!=color||image.sprite==null)continue;
     var objectFx=new GameObject("Queue ball fracture "+i,typeof(RectTransform),typeof(CanvasRenderer),typeof(QueueBallShatterFX));
-    var rect=objectFx.GetComponent<RectTransform>();rect.SetParent(parent,false);rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(.5f,.5f);rect.sizeDelta=image.rectTransform.rect.size;rect.position=image.rectTransform.position;rect.rotation=image.rectTransform.rotation;rect.SetAsLastSibling();
-    objectFx.GetComponent<QueueBallShatterFX>().Build(image.sprite);
-    if(game.MatchTray.Pending){objectFx.SetActive(false);StartCoroutine(PlayAfterTray(objectFx,game.AttemptId));}
-    queueRevealAt[i]=Time.unscaledTime+.35f;animated=true;
+    var rect=objectFx.GetComponent<RectTransform>();
+    rect.SetParent(queueEffectSlots[i],false);
+    rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;
+    rect.sizeDelta=image.rectTransform.rect.size;
+    rect.position=image.rectTransform.TransformPoint(image.rectTransform.rect.center);
+    var effect=objectFx.GetComponent<QueueBallShatterFX>();
+    effect.Build(image.sprite);
+    queueFractures[i]=effect;
+    image.gameObject.SetActive(false);
+    StartCoroutine(RevealQueueAfterFracture(i,effect));
    }
-   if(animated)StartCoroutine(RevealQueueAfterFracture(game.AttemptId));
   }
-  System.Collections.IEnumerator PlayAfterTray(GameObject effect,int attempt){
-   while(game.AttemptId==attempt&&game.MatchTray.Pending&&!game.Finished&&effect!=null)yield return null;
-   if(effect==null)yield break;
-   if(attempt!=game.AttemptId||game.Finished){Destroy(effect);yield break;}
-   effect.SetActive(true);
-  }
-  System.Collections.IEnumerator RevealQueueAfterFracture(int attempt){
-   yield return new WaitForSecondsRealtime(.36f);
-   if(game.AttemptId!=attempt)yield break;
-   Refresh();PopQueue();
+  System.Collections.IEnumerator RevealQueueAfterFracture(int slot,QueueBallShatterFX effect){
+   while(effect!=null&&ReferenceEquals(queueFractures[slot],effect))yield return null;
+   if(!ReferenceEquals(queueFractures[slot],effect))yield break;
+   queueFractures[slot]=null;
+   Refresh();
   }
   public void ResetQueueEffects(){
-   for(int i=0;i<queueRevealAt.Length;i++)queueRevealAt[i]=0;
-   foreach(var effect in GetComponentsInChildren<QueueBallShatterFX>(true)){effect.gameObject.SetActive(false);Destroy(effect.gameObject);}
+   for(int i=0;i<queueFractures.Length;i++){
+    var effect=queueFractures[i];
+    queueFractures[i]=null;
+    if(effect==null)continue;
+    effect.gameObject.SetActive(false);
+    Destroy(effect.gameObject);
+   }
   }
   void NativeResult(){if(!crispReady||!resultWin||victoryPopup==null)return;
    int earned=game.BonusMoves>=2?3:game.BonusMoves==1?2:1;for(int i=0;i<3;i++)victoryPopup.Stars[i].color=i<earned?Color.white:new Color(.45f,.39f,.5f,1);
-   victoryPopup.Body.text=GameLocalization.Format("{0} duba toplandı.\n{1} hamle cebinde kaldı!",game.Total,game.Moves);
    bool final=AdventureRules.FinalLevel(game.Level);
    bool chest=game.Adventure!=null&&game.Adventure.LastChest>0;
    victoryPopup.SetVictoryPresentation(final,game.LastReward>0,game.Level+1,!final&&!chest&&game.Level<6&&(game.Adventure.Data.lessons&(1<<7))==0);
-   victoryPopup.Reward.text="+"+PinPopEconomy.Compact(game.LastReward);winDetail.text=game.LastReward==0?"Bu bölümün ödülü zaten alındı.":game.VideoRescueUsed?"Video desteğiyle tamamlandı":GameLocalization.Format("Bölüm {0} + hamle bonusu {1}",game.LastBaseReward,game.LastMoveReward);
+   victoryPopup.Reward.text="+"+PinPopEconomy.Compact(game.LastReward);
+   victoryPopup.SetWalletDisplay(victoryWalletAmount);
    winChest.gameObject.SetActive(chest);
    if(chest){
     string[] names={"Color Picker","Rainbow Roll","Tray Pocket","Extra Moves"};

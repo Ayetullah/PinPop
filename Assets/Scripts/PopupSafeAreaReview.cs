@@ -15,8 +15,8 @@ namespace PinPop {
    Check(popup.Content.GetComponent<Image>().sprite.texture.name=="panel-settings",context+": shared cream-gold panel");
    Check(popup.Title==null||popup.Title.color.grayscale<.6f,context+": heading uses dark ink on cream");
    Check(popup.Stage.Find("Ferris wheel silhouette")==null&&popup.Stage.Find("Popup entrance/Festival canopy")==null,context+": no previous wheel or tent artwork");
-   var closeArt=popup.CloseButton.targetGraphic.transform.Find("Close circle") as RectTransform;
-   Check(emblem!=null&&closeArt!=null&&!Bounds(emblem.GetComponent<RectTransform>()).Overlaps(Bounds(closeArt)),context+": emblem cannot cover close artwork");
+   var closeArt=popup.CloseButton==null?null:popup.CloseButton.targetGraphic.transform.Find("Close circle") as RectTransform;
+   if(popup.CloseButton!=null)Check(emblem!=null&&closeArt!=null&&!Bounds(emblem.GetComponent<RectTransform>()).Overlaps(Bounds(closeArt)),context+": emblem cannot cover close artwork");
    Rect safe=CrispUI.SafeArea,app=game.GetComponent<HtmlReferenceHUD>().AppRect;
    Rect available=Rect.MinMaxRect(Mathf.Max(safe.xMin,app.xMin),Mathf.Max(safe.yMin,app.yMin),Mathf.Min(safe.xMax,app.xMax),Mathf.Min(safe.yMax,app.yMax));
    Check(FullyInside(Bounds(popup.Stage),available),context+": entire stage fits the actual safe area and game viewport");
@@ -30,7 +30,7 @@ namespace PinPop {
     Check(FullyInside(Bounds(rect),available),context+": complete visible bounds of "+rect.name);
     var graphic=rect.GetComponent<Graphic>();Check(graphic!=null&&!graphic.canvasRenderer.cull,context+": header/artwork is not clipped: "+rect.name);
    }
-   Check(FullyInside(Bounds(popup.Content),available)&&FullyInside(Bounds(popup.CloseButton.GetComponent<RectTransform>()),available),context+": panel and full close target fit");
+   Check(FullyInside(Bounds(popup.Content),available)&&(popup.CloseButton==null||FullyInside(Bounds(popup.CloseButton.GetComponent<RectTransform>()),available)),context+": panel and any close target fit");
   }
   IEnumerator CaptureSafePopup(string kind,string name){
    yield return null;var popup=FindPopup(kind);Check(popup!=null,"Safe-area fixture exists: "+name);if(popup==null)yield break;popup.Settle();yield return null;Inspect(kind);Capture(name);

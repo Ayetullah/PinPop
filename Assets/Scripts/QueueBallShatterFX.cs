@@ -7,6 +7,7 @@ namespace PinPop
     // The queue icon breaks into the same twenty solid wedges as a retired world ball.
     public sealed class QueueBallShatterFX : MaskableGraphic
     {
+        const float Duration = .36f;
         Sprite icon;
         float age;
         public override Texture mainTexture => icon != null ? icon.texture : base.mainTexture;
@@ -21,7 +22,7 @@ namespace PinPop
 
         void Update()
         {
-            age += Time.unscaledDeltaTime;
+            age += Time.unscaledDeltaTime * (BallDespawnFX.Duration / Duration);
             if (age >= BallDespawnFX.Duration) { Destroy(gameObject); return; }
             SetVerticesDirty();
         }

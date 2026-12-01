@@ -65,7 +65,7 @@ namespace PinPop {
    Check(game.Level==6&&!game.Transitioning&&game.Coins==prior+reward&&FindPopup("Progress")==null,"Next Level goes directly to level 7 without a teaser or duplicate reward");
    game.GetComponent<AdventureHUD>().ShowNextLesson();yield return new WaitForSecondsRealtime(.2f);Check(FindPopup("Unlock")!=null,"Level 7 presents the new linked-triple unlock");Capture("unlock-real");game.GetComponent<AdventureHUD>().Close();
    game.Hud.ShowSettings();yield return null;Click("RESTART");yield return null;int beforeAttempt=game.AttemptId;Click("CONFIRM_RESTART");yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);Check(game.AttemptId==beforeAttempt+1&&game.Level==6&&!game.Paused,"Confirmed restart starts exactly one new attempt");
-   Board(3);typeof(PinPopGame).GetProperty("Moves").SetValue(game,0);game.SendMessage("End",false);yield return new WaitForSecondsRealtime(.2f);Check(game.Finished&&!game.Won&&GameObject.Find("WATCH_VIDEO").GetComponent<Button>().interactable,"Real failure enables rewarded rescue");int failureCoins=game.Coins;Click("WATCH_VIDEO");Check(game.RewardedVideo.Busy&&!GameObject.Find("RESULT_HOME").GetComponent<Button>().interactable,"Video request uses existing provider and locks result dismissal");game.RewardedVideo.Cancel();yield return null;Check(!game.RewardedVideo.Busy&&game.Finished&&game.Moves==0&&game.Coins==failureCoins&&!game.VideoRescueUsed,"Cancelling video grants nothing and restores failure controls");beforeAttempt=game.AttemptId;Click("CONTINUE");yield return new WaitForSecondsRealtime(2.2f);Check(!game.Finished&&game.Level==3&&game.AttemptId==beforeAttempt+1,"Failure retry starts one fresh attempt");
+   Board(3);typeof(PinPopGame).GetProperty("Moves").SetValue(game,0);game.SendMessage("End",false);yield return new WaitForSecondsRealtime(.2f);Check(game.Finished&&!game.Won&&GameObject.Find("WATCH_VIDEO")==null,"Real failure hides the rewarded offer");int failureCoins=game.Coins;game.RewardedVideo.Watch();yield return null;Check(game.RewardedVideo.Busy&&!FindPopup("Failure").Primary.interactable,"The reward provider still locks retry while preparing");game.RewardedVideo.Cancel();yield return null;Check(!game.RewardedVideo.Busy&&game.Finished&&game.Moves==0&&game.Coins==failureCoins&&!game.VideoRescueUsed,"Cancelling video grants nothing and restores failure controls");beforeAttempt=game.AttemptId;Click("CONTINUE");yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);Check(!game.Finished&&!game.Transitioning&&game.Level==3&&game.AttemptId==beforeAttempt+1,"Failure retry starts one fresh attempt");
    // Normal motion advances while the simulation is paused; reduced motion is static.
    CrispUI.ReviewReducedMotion=false;game.Hud.ShowSettings();var popup=FindPopup("Settings");float alpha=popup.GetComponentInChildren<CanvasGroup>().alpha;yield return new WaitForSecondsRealtime(.75f);Check(alpha<1&&popup.GetComponentInChildren<CanvasGroup>().alpha>=.99f&&game.Paused,"Entrance animates on unscaled time while paused");game.Hud.CloseOverlays();CrispUI.ReviewReducedMotion=true;game.Hud.ShowSettings();yield return null;Check(FindPopup("Settings").GetComponentInChildren<CanvasGroup>().alpha==1,"Reduced motion has no entrance tween");
    Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);
@@ -76,6 +76,7 @@ namespace PinPop {
    yield return new WaitForSecondsRealtime(.3f);
    Board(0);
    game.Adventure.Data.lessons=0;
+   int balanceBeforeWin=game.Coins;
    typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);
    game.SendMessage("End",true);
    yield return new WaitForSecondsRealtime(.3f);
@@ -84,21 +85,49 @@ namespace PinPop {
    Check(result!=null&&result.Stage.Find("Popup entrance").GetComponent<CanvasGroup>().alpha>.8f,
     "Victory content is readable halfway through its entrance");
    Check(GameObject.Find("Linked trio progress")!=null,"Victory displays inline progress");
+   Check(result.Title.text=="LEVEL COMPLETED"&&result.CloseButton==null&&result.Body==null&&result.Detail==null,"Victory shows the new headline without stats, breakdown or close action");
+   Check(GameObject.Find("Reward coin").GetComponent<CrispIcon>().Symbol==CrispIcon.Kind.Coin,"Victory uses the HUD coin icon");
+   var wallet=result.transform.Find("Result wallet");
+   var gameplayWallet=GameObject.Find("Crisp game").transform;
+   foreach(string name in new[]{"Coin plate","Coin","coins"}){
+    var expected=Bounds((RectTransform)gameplayWallet.Find(name));
+    var actual=Bounds((RectTransform)wallet.Find(name));
+    Check(Vector2.Distance(expected.center,actual.center)<1&&Vector2.Distance(expected.size,actual.size)<1,"Victory wallet matches gameplay geometry: "+name);
+   }
+   Check(!result.Stage.Find("Balance chip").gameObject.activeSelf&&wallet.Find("Coin plate").GetComponent<CrispShape>().color==CrispUI.CoinPlateTint,"Victory uses the gameplay plate tint and hides its old right-hand wallet");
+   Check(Quaternion.Angle(result.Stage.Find("Popup entrance/Celebration ribbon").localRotation,Quaternion.identity)<.01f,"The Amazing ribbon is horizontal");
+   var walletAmount=wallet.Find("coins").GetComponent<Text>();
+   string initialAmount=PinPopEconomy.Compact(balanceBeforeWin);
+   string finalAmount=PinPopEconomy.Compact(game.Coins);
+   Check(walletAmount.text==initialAmount&&GameObject.Find("Flying victory coin")==null&&game.Coins>balanceBeforeWin,"Opening victory defers the wallet presentation while saving the earned reward");
    Capture("victory");
    Click("CONTINUE");
+   result.Primary.onClick.Invoke();
+   yield return new WaitForSecondsRealtime(.20f);
+   Check(!game.Transitioning&&walletAmount.text==initialAmount&&!result.Primary.interactable&&GameObject.Find("Flying victory coin")!=null,"Next Level starts the flight without an early count or duplicate transition");
+   Capture("victory-coin-flight");
+   float counterDeadline=Time.unscaledTime+.5f;
+   while(walletAmount.text==initialAmount&&Time.unscaledTime<counterDeadline)yield return null;
+   Check(walletAmount.text!=initialAmount&&walletAmount.text!=finalAmount&&!game.Transitioning,"Wallet counts up as coins arrive before the level transition");
+   while(!game.Transitioning&&Time.unscaledTime<counterDeadline+.6f)yield return null;
+   Check(game.Transitioning&&walletAmount.text==finalAmount&&GameObject.Find("Flying victory coin")==null,"The completed flight shows the exact new balance before advancing");
    yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);
    Check(FindPopup("Progress")==null&&game.Level==1&&!game.Transitioning,"Next Level does not open a teaser");
    Board(0);game.Hud.ShowResult(true);
    yield return null;
-   Check(GameObject.Find("Reward coin")==null,"A zero reward does not draw an extra coin");
+   Check(GameObject.Find("Reward coin")==null&&FindPopup("Success").Detail==null,"A replay shows neither an extra coin nor a reward note");
    Capture("replay");
-   Board(0);game.Hud.ShowResult(false);yield return new WaitForSecondsRealtime(.3f);
+   Board(0);
+   typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total-1);
+   game.Hud.ShowResult(false);yield return new WaitForSecondsRealtime(.3f);
    var failure=FindPopup("Failure");
-   Check(failure.Title.text=="OUT OF MOVES","Failure headline reflects the remaining pins");
+   Check(failure.Title.text=="No Moves Left!","The last-pin failure uses the same no-moves headline");
+   foreach(string name in new[]{"Level chip","Popup level","Balance chip","Popup coin","Popup balance"})
+    Check(!failure.Stage.Find(name).gameObject.activeSelf,"Failure hides "+name);
    Check(failure.Stage.Find("Popup entrance").GetComponent<CanvasGroup>().alpha>.8f,
     "Retry content is readable halfway through its entrance");
-   Check(FullyInside(Bounds((RectTransform)failure.Primary.transform),Bounds(failure.Content))&&
-    FullyInside(Bounds((RectTransform)failure.Secondary.transform),Bounds(failure.Content)),"Retry and rewarded recovery touch areas fit inside the failure card");
+   Check(failure.CloseButton==null&&failure.Secondary==null&&failure.Detail==null&&!failure.Body.gameObject.activeSelf,"Failure has no close action, video offer, status or pin summary");
+   Check(FullyInside(Bounds((RectTransform)failure.Primary.transform),Bounds(failure.Content)),"Retry touch area fits inside the compact failure card");
    Capture("failure");
    Board(39);
    typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);
@@ -109,13 +138,13 @@ namespace PinPop {
    Check(result.Chest.text.Contains("Extra Moves booster"),"Final chest names the awarded booster");
    Check(FullyInside(Bounds(result.Primary.targetGraphic.rectTransform),Bounds(result.Content)),"Final map action fits inside the result frame");
    Capture("campaign-complete");
-   Click("CONTINUE");yield return new WaitForSecondsRealtime(1);
+   Click("CONTINUE");yield return new WaitForSecondsRealtime(HtmlReferenceHUD.VictoryRewardDuration+1);
    var map=FindFirstObjectByType<CarnivalMapView>();
    Check(map!=null&&map.FocusedLevel==39&&game.InMenu,"Final continues to the last map node");
    Capture("final-map");
   }
   CarnivalPopup FindPopup(string kind)=>Array.Find(FindObjectsByType<CarnivalPopup>(FindObjectsSortMode.None),p=>p.Kind.ToString()==kind);
-  void Inspect(string kind){Canvas.ForceUpdateCanvases();var popup=FindPopup(kind);Check(popup!=null,"Native "+kind+" is active");if(popup==null)return;InspectSafeFrame(popup,kind);Check(GameObject.Find("KEEP_PLAYING")==null&&GameObject.Find("FEATURE_PLAY")==null,"No dismiss-only text button: "+kind);var point=new PointerEventData(events){position=new Vector2(CrispUI.Width*.5f,CrispUI.SafeArea.yMax-20),button=PointerEventData.InputButton.Left};var outsideHits=new List<RaycastResult>();events.RaycastAll(point,outsideHits);var outsideTarget=outsideHits.Count==0?null:ExecuteEvents.GetEventHandler<IPointerClickHandler>(outsideHits[0].gameObject);if(outsideTarget!=null)ExecuteEvents.Execute(outsideTarget,point,ExecuteEvents.pointerClickHandler);ExecuteEvents.Execute(popup.CloseButton.gameObject,new BaseEventData(events),ExecuteEvents.cancelHandler);Check(popup.gameObject.activeInHierarchy,"Outside/cancel do not dismiss "+kind);float minTouchSize=43.9f*Mathf.Max(1,game.GetComponent<HtmlReferenceHUD>().AppRect.width/390f);foreach(var button in popup.GetComponentsInChildren<Button>()){if(!button.IsActive())continue;var b=Bounds(button.GetComponent<RectTransform>());var safe=CrispUI.SafeArea;Check(b.xMin>=safe.xMin-1&&b.xMax<=safe.xMax+1&&b.yMin>=safe.yMin-1&&b.yMax<=safe.yMax+1,kind+" action fits safe area: "+button.name);Check(b.width>=minTouchSize&&b.height>=minTouchSize,kind+" touch target: "+button.name);}foreach(var image in popup.GetComponentsInChildren<Image>())if(image.name=="Bowling emblem"||image.name=="Broken heart"||image.name=="Restart arrow")Check(image.sprite!=null,"Decorative sprite exists: "+image.name);foreach(var text in popup.GetComponentsInChildren<Text>()){if(!string.IsNullOrEmpty(text.text)&&!text.name.Contains("state")){Check(text.preferredHeight<=text.rectTransform.rect.height+2,"Text fits: "+kind+" / "+text.name);var mesh=text.canvasRenderer.GetMesh();Check(mesh!=null&&mesh.vertexCount>0,"Text renders glyphs: "+kind+" / "+text.name);}}}
+  void Inspect(string kind){Canvas.ForceUpdateCanvases();var popup=FindPopup(kind);Check(popup!=null,"Native "+kind+" is active");if(popup==null)return;InspectSafeFrame(popup,kind);Check(GameObject.Find("KEEP_PLAYING")==null&&GameObject.Find("FEATURE_PLAY")==null,"No dismiss-only text button: "+kind);var point=new PointerEventData(events){position=new Vector2(CrispUI.Width*.5f,CrispUI.SafeArea.yMax-20),button=PointerEventData.InputButton.Left};var outsideHits=new List<RaycastResult>();events.RaycastAll(point,outsideHits);var outsideTarget=outsideHits.Count==0?null:ExecuteEvents.GetEventHandler<IPointerClickHandler>(outsideHits[0].gameObject);if(outsideTarget!=null)ExecuteEvents.Execute(outsideTarget,point,ExecuteEvents.pointerClickHandler);ExecuteEvents.Execute((popup.CloseButton??popup.Primary).gameObject,new BaseEventData(events),ExecuteEvents.cancelHandler);Check(popup.gameObject.activeInHierarchy,"Outside/cancel do not dismiss "+kind);float minTouchSize=43.9f*Mathf.Max(1,game.GetComponent<HtmlReferenceHUD>().AppRect.width/390f);foreach(var button in popup.GetComponentsInChildren<Button>()){if(!button.IsActive())continue;var b=Bounds(button.GetComponent<RectTransform>());var safe=CrispUI.SafeArea;Check(b.xMin>=safe.xMin-1&&b.xMax<=safe.xMax+1&&b.yMin>=safe.yMin-1&&b.yMax<=safe.yMax+1,kind+" action fits safe area: "+button.name);Check(b.width>=minTouchSize&&b.height>=minTouchSize,kind+" touch target: "+button.name);}foreach(var image in popup.GetComponentsInChildren<Image>())if(image.name=="Bowling emblem"||image.name=="Broken heart"||image.name=="Restart arrow")Check(image.sprite!=null,"Decorative sprite exists: "+image.name);foreach(var text in popup.GetComponentsInChildren<Text>()){if(!string.IsNullOrEmpty(text.text)&&!text.name.Contains("state")){Check(text.preferredHeight<=text.rectTransform.rect.height+2,"Text fits: "+kind+" / "+text.name);var mesh=text.canvasRenderer.GetMesh();Check(mesh!=null&&mesh.vertexCount>0,"Text renders glyphs: "+kind+" / "+text.name);}}}
   Rect Bounds(RectTransform r){var c=new Vector3[4];r.GetWorldCorners(c);Vector2 a=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,c[0]),b=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,c[2]);return Rect.MinMaxRect(a.x,a.y,b.x,b.y);}
   bool Tap(GameObject expected){Canvas.ForceUpdateCanvases();var p=new PointerEventData(events){position=Bounds(expected.GetComponent<RectTransform>()).center,button=PointerEventData.InputButton.Left};var hits=new List<RaycastResult>();events.RaycastAll(p,hits);var target=hits.Count==0?null:ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);Check(target==expected,"Raycast reaches "+expected.name);if(target==expected)ExecuteEvents.Execute(target,p,ExecuteEvents.pointerClickHandler);return target==expected;}
   bool TapAt(Vector2 position,GameObject expected){Canvas.ForceUpdateCanvases();var p=new PointerEventData(events){position=position,button=PointerEventData.InputButton.Left};var hits=new List<RaycastResult>();events.RaycastAll(p,hits);var target=hits.Count==0?null:ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);Check(target==expected,"Pointer reaches "+expected.name);if(target==expected)ExecuteEvents.Execute(target,p,ExecuteEvents.pointerClickHandler);return target==expected;}

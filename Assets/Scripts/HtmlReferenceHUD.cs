@@ -23,8 +23,8 @@ namespace PinPop {
   readonly Dictionary<string,ButtonData> buttonSpecs=new Dictionary<string,ButtonData>();
   readonly Dictionary<string,Sprite> sprites=new Dictionary<string,Sprite>();
   public Image[] NextBalls {get;private set;} public int[] NextColors {get;private set;}
-  Text instructions,toast,banner;BowlingTransition curtain;int transitionLevel;bool curtainShown;float curtainStarted;string overlay="";bool home=true,resultWin;float toastUntil;readonly float[] queueRevealAt=new float[3];
-  Rect lastSafeArea;int width,height;float sx,sy,ox,oy;readonly Dictionary<string,Image> walletImages=new Dictionary<string,Image>();readonly Dictionary<string,int> coinDisplayed=new Dictionary<string,int>();readonly Dictionary<string,int> coinTargets=new Dictionary<string,int>();readonly Dictionary<string,Coroutine> coinAnimations=new Dictionary<string,Coroutine>();readonly Dictionary<string,Text[]> stars=new Dictionary<string,Text[]>();HtmlResultFX fireworks,flyingCoins;
+  Text instructions,toast,banner;BowlingTransition curtain;int transitionLevel;bool curtainShown;float curtainStarted;string overlay="";bool home=true,resultWin;float toastUntil;
+  Rect lastSafeArea;int width,height;float sx,sy,ox,oy;readonly Dictionary<string,Image> walletImages=new Dictionary<string,Image>();readonly Dictionary<string,int> coinDisplayed=new Dictionary<string,int>();readonly Dictionary<string,int> coinTargets=new Dictionary<string,int>();readonly Dictionary<string,Coroutine> coinAnimations=new Dictionary<string,Coroutine>();readonly Dictionary<string,Text[]> stars=new Dictionary<string,Text[]>();HtmlResultFX fireworks;
   static readonly Dictionary<string,string> Names=new Dictionary<string,string>{{"play","PLAY"},{"homeShop","HOME_SHOP"},{"homeTab","HOME_TAB"},{"homeSettings","HOME_SETTINGS"},{"settings","SETTINGS"},{"buySwap","BUY_SWAP"},{"gameShop","GAME_SHOP"},{"swap","SWAP"},{"closeSettings","CLOSE_SETTINGS"},{"sound","SOUND"},{"resume","RESUME"},{"restart","RESTART"},{"goHome","GO_HOME"},{"closeShop","CLOSE_SHOP"},{"shopBuy","SHOP_BUY"},{"continue","CONTINUE"},{"resultHome","RESULT_HOME"}};
   public bool HelpVisible=>overlay=="help";public bool ResultVisible=>overlay=="win"||overlay=="fail"||overlay=="featureProgress";public bool HomeVisible=>home;public bool SwapShopVisible=>overlay=="swapBuy";public bool ShopVisible=>overlay=="shop";public bool SettingsVisible=>overlay.StartsWith("settings")||overlay=="restart";
   bool building,languageDirty;
@@ -54,20 +54,29 @@ namespace PinPop {
   }
   readonly List<Button> adPrivacyButtons=new List<Button>();
   void BuildAdPrivacyUI(){adPrivacyButtons.Clear();foreach(string id in new[]{"settingsHome","settingsGame"}){var button=EconomyButton("AD_PRIVACY_"+id,views[id],InApp(160,id=="settingsHome"?680:735,280,44),"REKLAM TERCİHLERİ",()=>game.RewardedVideo.ShowPrivacyOptions());button.targetGraphic.color=Art.Hex("466C82");adPrivacyButtons.Add(button);}}
-  Text recoveryBody,recoveryStatus;Button watchVideo,retryVideo,homeVideo;string recoveryMessage="";
-  RectData RecoveryRect(float x,float y,float w,float h){var rect=InApp(x,y,w,h);float scale=Mathf.Min(AppRect.height/1000,(height-24)/660f);rect.y=profile.app.y+(height/2+(y-500)*scale)/sy;rect.h=h*scale/sy;return rect;}
   CarnivalPopup failurePopup;
+  string recoveryMessage="";
   void BuildRecoveryUI(){
-   failurePopup=CarnivalPopup.Create(views["fail"],game,CarnivalPopup.ScreenKind.Failure,owner.NavigateHome,()=>owner.PlayLevel(game.Level));
-   failurePopup.CloseButton.name="RESULT_HOME";recoveryBody=failurePopup.Body;recoveryStatus=failurePopup.Detail;watchVideo=failurePopup.Secondary;watchVideo.onClick.AddListener(()=>game.RewardedVideo.Watch());retryVideo=failurePopup.Primary;homeVideo=failurePopup.CloseButton;
-   fields["fail/resultBody"]=recoveryBody;fields["fail/resultReward"]=recoveryStatus;
+   failurePopup=CarnivalPopup.Create(views["fail"],game,CarnivalPopup.ScreenKind.Failure,null,()=>owner.PlayLevel(game.Level));
+   if(failurePopup.Secondary!=null)failurePopup.Secondary.onClick.AddListener(()=>game.RewardedVideo.Watch());
   }
   public void RecoveryMessage(string text){recoveryMessage=text;RefreshRecoveryUI();}
-  void RefreshRecoveryUI(){if(watchVideo==null)return;bool used=game.VideoRescueUsed||game.TrayOverflow;bool busy=game.RewardedVideo!=null&&game.RewardedVideo.Busy;
-   watchVideo.gameObject.SetActive(!used);watchVideo.interactable=game.CanWatchForMoves&&!busy;retryVideo.interactable=homeVideo.interactable=!busy;
-   failurePopup.Title.text=game.TrayOverflow?"TOPLAMA ALANI DOLDU":game.Total-game.Cleared==1?"ÇOK YAKLAŞTIN!":"HAMLELER BİTTİ";
-   recoveryBody.text=game.TrayOverflow?"All 10 slots are occupied.\nUse Pocket or complete a trio before the last slot fills.":GameLocalization.Format("{0} duba kaldı.\n{1}",game.Total-game.Cleared,"Yeni bir atış, yepyeni bir şans.");
-   recoveryStatus.text=busy?"Video hazırlanıyor…":!string.IsNullOrEmpty(recoveryMessage)?recoveryMessage:used?"Coin ve swap hakların korunuyor.":"Her denemede 1 kez · Coin harcanmaz";
+  void RefreshRecoveryUI(){
+   if(failurePopup==null)return;
+   bool busy=game.RewardedVideo!=null&&game.RewardedVideo.Busy;
+   failurePopup.Primary.interactable=!busy;
+   failurePopup.Title.text=game.TrayOverflow?"TOPLAMA ALANI DOLDU":CarnivalPopup.NoMovesTitle;
+   failurePopup.Body.gameObject.SetActive(game.TrayOverflow);
+   if(game.TrayOverflow)failurePopup.Body.text="All 10 slots are occupied.\nUse Pocket or complete a trio before the last slot fills.";
+   if(!CarnivalPopup.RewardedRetryVisible){
+    var retry=(RectTransform)failurePopup.Primary.transform;
+    retry.anchoredPosition=new Vector2(retry.anchoredPosition.x,game.TrayOverflow?-282:-254);
+   }
+   if(failurePopup.Secondary!=null){
+    failurePopup.Secondary.gameObject.SetActive(!game.VideoRescueUsed&&!game.TrayOverflow);
+    failurePopup.Secondary.interactable=game.CanWatchForMoves&&!busy;
+    failurePopup.Detail.text=busy?"Video hazırlanıyor…":recoveryMessage;
+   }
   }
   Text swapInventory,swapMessage;Button swapPlus,swapConfirm,swapUse;readonly Button[] ballBuy=new Button[4];readonly Text[] ballPrices=new Text[4];
   RectData EconomyRect(float x,float y,float w,float h,bool compact=false){var rect=InApp(x,y,w,h);float full=compact?500:810;y+=compact?45:40;float scale=Mathf.Min(Mathf.Max(.75f,height/1000f),(height-24)/full);rect.y=profile.app.y+(height/2+(y-500)*scale)/sy;rect.h=h*scale/sy;return rect;}
@@ -137,7 +146,7 @@ namespace PinPop {
      NextColors[i]=game.Queue[index];
      NextBalls[i].sprite=BallLooks.Icon(game.SelectedBall,NextColors[i],Mathf.CeilToInt(NextBalls[i].rectTransform.rect.width));
     }
-    NextBalls[i].gameObject.SetActive(queued&&Time.unscaledTime>=queueRevealAt[i]);
+    NextBalls[i].gameObject.SetActive(queued&&queueFractures[i]==null);
    }
    RefreshEconomyUI();RefreshRecoveryUI();SetPower(game.PullPower);RefreshCrispUI();
   }
@@ -153,11 +162,17 @@ namespace PinPop {
    HelpHeader(nativeHome,showHeader,"Home bowling stand/Current level rim","Home bowling stand/Current level surface","Home bowling stand/Home current level","Home coin plate","Home coin","homeCoins");
    if(!string.IsNullOrEmpty(overlay)&&views.ContainsKey(overlay))views[overlay].SetAsLastSibling();
   }
-  public void Result(bool won){recoveryMessage="";resultWin=won;overlay=won?"win":"fail";UpdateVisible();Set(overlay+"/continue",won&&AdventureRules.FinalLevel(game.Level)?"HARİTAYA DÖN":won?"SONRAKİ BÖLÜM":"TEKRAR DENE");Set(overlay+"/resultBody",won?GameLocalization.Format("{0} duba toplandı.\n{1} hamle cebinde kaldı!",game.Total,game.Moves):GameLocalization.Format("{0} duba kaldı.\n{1}",game.Total-game.Cleared,"Doğru renk için sıranı değiştir."));Set(overlay+"/resultReward",won?GameLocalization.Format("+{0} COIN · Bakiye: {1}",game.LastReward,PinPopEconomy.Compact(game.Coins))+"\n<size="+Mathf.Max(11,Mathf.RoundToInt(12*AppRect.width/600))+">"+(game.LastReward==0?GameLocalization.Text("Bu bölümün ödülü zaten alındı."):game.VideoRescueUsed?GameLocalization.Text("Video desteğiyle tamamlandı"):game.LastBaseReward>0?GameLocalization.Format("Bölüm {0} + hamle bonusu {1}",game.LastBaseReward,game.LastMoveReward):GameLocalization.Format("Yeni rekor bonusu +{0}",game.LastMoveReward))+"</size>":"Coin ve swap hakların korunuyor.");RefreshRecoveryUI();int earned=won?(game.BonusMoves>=2?3:game.BonusMoves==1?2:1):0;if(stars.TryGetValue(overlay,out var list))for(int i=0;i<3;i++){list[i].text=i<earned?"★":"☆";StartCoroutine(StarReveal(list[i].transform,i));}FadeOverlay(views[overlay]);if(won){NativeResult();fireworks.Restart();flyingCoins.Restart();}}
+  public void Result(bool won){recoveryMessage="";resultWin=won;if(won)victoryWalletAmount=game.Finished&&game.Won?game.CoinsBeforeVictory:game.Coins;overlay=won?"win":"fail";UpdateVisible();Set(overlay+"/continue",won&&AdventureRules.FinalLevel(game.Level)?"HARİTAYA DÖN":won?"SONRAKİ BÖLÜM":"TEKRAR DENE");RefreshRecoveryUI();int earned=won?(game.BonusMoves>=2?3:game.BonusMoves==1?2:1):0;if(stars.TryGetValue(overlay,out var list))for(int i=0;i<3;i++){list[i].text=i<earned?"★":"☆";StartCoroutine(StarReveal(list[i].transform,i));}FadeOverlay(views[overlay]);if(won){NativeResult();fireworks.Restart();}}
   public void HideResult(){if(overlay=="win"||overlay=="fail"||overlay=="featureProgress")overlay="";UpdateVisible();}public void Toast(string text,float seconds){toast.text=text;toastUntil=Time.unscaledTime+seconds;}public void Banner(string text){if(game.ReducedMotion)return;banner.text=text;StartCoroutine(ClearBanner());}IEnumerator ClearBanner(){yield return new WaitForSecondsRealtime(.7f);banner.text="";}
   public System.Collections.IEnumerator FinishCurtain(){if(curtain!=null)yield return curtain.Finish();curtainShown=false;if(curtain!=null)curtain.gameObject.SetActive(false);}
   public void Curtain(bool show,int level=-1){if(show&&!curtainShown)curtainStarted=Time.unscaledTime;curtainShown=show;if(level>=0)transitionLevel=level;if(show)curtain.Show(transitionLevel,game.ReducedMotion,curtainStarted);else curtain.gameObject.SetActive(false);}public void PopQueue(){if(game.ReducedMotion)return;foreach(var b in NextBalls)if(b.gameObject.activeSelf)StartCoroutine(Pop(b.transform));}IEnumerator Pop(Transform t){for(float x=0;x<.18f;x+=Time.unscaledDeltaTime){if(t==null)yield break;if(game.ReducedMotion)break;t.localScale=Vector3.one*(1+Mathf.Sin(x/.18f*Mathf.PI)*.12f);yield return null;}if(t!=null)t.localScale=Vector3.one;}
-  HtmlResultFX CreateResultFX(Transform parent,bool coins,Rect card){var fx=CreateInactiveGraphic<HtmlResultFX>(coins?"Flying reward coins":"Victory fireworks",parent);Place(fx.rectTransform,profile.app);var wallet=FindField("game","coins").rect;fx.Build(game,coins,new Vector2((wallet.x+wallet.w/2-profile.app.x)*600/profile.app.w,(wallet.y+wallet.h/2-profile.app.y)*1000/profile.app.h),card);fx.gameObject.SetActive(true);return fx;}
+  HtmlResultFX CreateResultFX(Transform parent,Rect card){
+   var fx=CreateInactiveGraphic<HtmlResultFX>("Victory fireworks",parent);
+   Place(fx.rectTransform,profile.app);
+   fx.Build(game,card);
+   fx.gameObject.SetActive(true);
+   return fx;
+  }
   Image WalletImage(string id,Transform parent){var image=ImageAt(id,parent,Asset(id).rect,null);image.raycastTarget=false;return image;}
   void LayoutWallet(string id,int value){if(crispReady)return;if(!walletImages.TryGetValue(id,out var image)||!fields.TryGetValue(id,out var label))return;string view=id.StartsWith("game/")?"game":"home",field=id.Substring(id.IndexOf('/')+1);var data=FindField(view,field);var settings=label.GetGenerationSettings(Vector2.zero);float numericWidth=label.cachedTextGeneratorForLayout.GetPreferredWidth(PinPopEconomy.Compact(value),settings)/label.pixelsPerUnit;float extra=Mathf.Max(0,numericWidth/sx-data.rect.w);string assetId=id=="game/coins"?"wallet":id=="home/homeCoins"?"home-wallet":"home-swaps";var asset=Asset(assetId);bool right=id=="home/homeSwaps";var rect=new RectData{x=asset.rect.x-(right?extra:0),y=asset.rect.y,w=asset.rect.w+extra,h=asset.rect.h};Place(image.rectTransform,Expand(rect,asset.pad));Place(label.rectTransform,new RectData{x=data.rect.x-(right?extra:0),y=data.rect.y,w=Mathf.Max(data.rect.w,label.preferredWidth/sx),h=data.rect.h});}
   void BuildShopMeta(){var asset=Asset("shop-meta");var coin=FindField("shop","shopCoins");var swap=FindField("shop","shopSwaps");fields["shop/shopCoins"]=Label("Shop coin total",views["shop"],asset.rect,Mathf.RoundToInt(coin.size*sx),Parse(coin.color),false);fields["shop/shopSwaps"]=Label("Shop swap total",views["shop"],asset.rect,Mathf.RoundToInt(swap.size*sx),Parse(swap.color),false);}

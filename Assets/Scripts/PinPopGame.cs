@@ -42,6 +42,7 @@ namespace PinPop
         public int Coins { get; private set; }
         public int SwapCredits { get; private set; }
         public int LastReward { get; private set; }
+        public int CoinsBeforeVictory { get; private set; }
         public int LastBaseReward {get;private set;} public int LastMoveReward {get;private set;}
         PinPopEconomy economy;
         public int MapStars(int level){if(economy==null||level>=HighestLevel)return 0;var row=economy.Data.earnings.Find(x=>x.level==level);return row==null?1:row.bestMoves>=2?3:row.bestMoves==1?2:1;}
@@ -265,11 +266,16 @@ namespace PinPop
         public static Vector3 ShotVelocity(Vector3 target, float power, Vector3 origin)
         {
             Vector3 direction = target - origin; direction.y = 0;
-            return direction.normalized * Mathf.Lerp(4, 24, Mathf.Clamp01(power));
+            power = Mathf.Clamp01(power);
+            // Match the established launch speeds above 8% and taper the weakest rolls to zero.
+            return direction.normalized * Mathf.Min(70 * power, Mathf.Lerp(4, 24, power));
         }
         public RollPrediction PredictRoll(Vector3 target, float power, Vector3 origin)
         {
-            Vector3 direction=ShotVelocity(target,power,origin).normalized;
+            Vector3 velocity=ShotVelocity(target,power,origin);
+            float speed=velocity.magnitude;
+            if(speed<=0)return new RollPrediction{Point=origin,OnTable=true};
+            Vector3 direction=velocity/speed;
             float distance=Mathf.Abs(direction.z)>.001f?((direction.z>0?TableBack-BowlingBall.Radius:TableFront+BowlingBall.Radius)-origin.z)/direction.z:1000;
             if(Mathf.Abs(direction.x)>.001f)distance=Mathf.Min(distance,((direction.x>0?TableHalfWidth-BowlingBall.Radius:-TableHalfWidth+BowlingBall.Radius)-origin.x)/direction.x);
             PinTarget firstPin=null;
@@ -284,12 +290,12 @@ namespace PinPop
                 }
             }
             var point=origin+direction*Mathf.Max(0,distance);point.y=.035f;
-            return new RollPrediction{Point=point,Time=distance/Mathf.Lerp(4,24,Mathf.Clamp01(power)),OnTable=true,FirstPin=firstPin};
+            return new RollPrediction{Point=point,Time=distance/speed,OnTable=true,FirstPin=firstPin};
         }
         public bool Shoot(Vector3 target, float power = 1) => ShootFrom(target, power, LaunchPosition);
         public bool ShootFrom(Vector3 target, float power, Vector3 origin)
         {
-            if (InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || !Finite(target.x)||!Finite(target.z)||!Finite(origin.x)||!Finite(origin.y)||!Finite(origin.z)||float.IsNaN(power) || float.IsInfinity(power) || power < .08f) return false;
+            if (InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || !Finite(target.x)||!Finite(target.z)||!Finite(origin.x)||!Finite(origin.y)||!Finite(origin.z)||float.IsNaN(power) || float.IsInfinity(power) || power <= 0) return false;
             target.x = Mathf.Clamp(target.x, -100, 100); target.z = Mathf.Clamp(target.z, -100, 100); power = Mathf.Clamp01(power);
             origin=LaunchPosition;
             if(new Vector2(target.x-origin.x,target.z-origin.z).sqrMagnitude<.01f)return false;
@@ -336,6 +342,7 @@ namespace PinPop
             Finished = true; Won = won; Busy = false; dragging = false;Time.timeScale=0;
             if (won)
             {
+                CoinsBeforeVictory=Coins;
                 LastReward = economy.Complete(Level,BonusMoves,out int basePaid,out int bonusPaid);LastBaseReward=basePaid;LastMoveReward=bonusPaid;SaveEconomy();
                 if(Adventure!=null)Adventure.Complete();
                 PlayerPrefs.SetInt("Level", Mathf.Max(PlayerPrefs.GetInt("Level",0),Level + 1)); PlayerPrefs.Save();
@@ -448,7 +455,7 @@ namespace PinPop
         void RefreshAimPreview()
         {
             bool ready = !InMenu && !Transitioning && !Paused && !Busy && !Finished && Moves > 0;
-            bool preview = ready && ((dragging&&!positioning&&PullPower>.02f) || keyboardAim);
+            bool preview = ready && ((dragging&&!positioning&&PullPower>0) || keyboardAim);
             foreach(var dot in aimDots)dot.gameObject.SetActive(preview);reticle.SetActive(preview);
             if(!preview){SetAimHighlight(null);PowerRing.SetProgress(0,ReducedMotion);return;}
             Vector3 origin=dragging?pullOrigin:LaunchPosition;float power=dragging?PullPower:keyboardPower;
@@ -504,12 +511,18 @@ namespace PinPop
         }
         public void UpdatePull(Vector2 screen){
             if(!dragging)return;float dx=(screen.x-pullAnchor.x)*600/Camera.pixelWidth,dy=(pullAnchor.y-screen.y)*1000/Camera.pixelHeight;
-            if(!gestureChosen&&Mathf.Sqrt(dx*dx+dy*dy)>12){gestureChosen=true;positioning=Mathf.Abs(dx)>Mathf.Abs(dy)*1.3f;}
+            float length=Mathf.Sqrt(dx*dx+dy*dy);
+            bool sideways=Mathf.Abs(dx)>Mathf.Abs(dy)*1.3f;
+            if(!gestureChosen&&length>12){gestureChosen=true;positioning=sideways;}
             if(positioning){
                 float left=Camera.WorldToScreenPoint(new Vector3(-LaunchLimit,Launch.y,Launch.z)).x,right=Camera.WorldToScreenPoint(new Vector3(LaunchLimit,Launch.y,Launch.z)).x;
                 SetLaunchX(gestureStartX+(screen.x-pullAnchor.x)/(right-left)*(LaunchLimit*2));pullOrigin=LaunchPosition;PullPower=0;Hud.SetPower(0);RefreshAimPreview();return;
             }
-            float length=Mathf.Sqrt(dx*dx+dy*dy);if(length>140){dx*=140/length;dy*=140/length;}PullPower=Mathf.Clamp01((Mathf.Sqrt(dx*dx+dy*dy)-12)/128);pullOrigin=LaunchPosition;Vector2 direction=new Vector2(-dx,dy).normalized;Aim=LaunchPosition+new Vector3(direction.x*10,0,direction.y*10);if(readyBall!=null)readyBall.position=LaunchPosition;Hud.SetPower(PullPower);RefreshAimPreview();
+            PullPower=!gestureChosen&&sideways?0:Mathf.Clamp01(length/140);
+            pullOrigin=LaunchPosition;
+            if(PullPower>0)Aim=pullOrigin+new Vector3(-dx,0,dy)*(10/length);
+            if(readyBall!=null)readyBall.position=LaunchPosition;
+            Hud.SetPower(PullPower);RefreshAimPreview();
         }
         public void BeginPullForVerification(Vector2 pos) { PointerDown(pos, -1); }
         public void CancelPull()
@@ -521,7 +534,7 @@ namespace PinPop
         {
             if (!dragging) return;
             bool moved=positioning;float power = PullPower; Vector3 origin = pullOrigin; CancelPull();if(moved)return;
-            if (power >= .08f) ShootFrom(Aim, power, origin); else Hud.Toast("TOPU GERİYE ÇEKEREK GÜÇ VER", 1.5f);
+            if(power>0)ShootFrom(Aim,power,origin);
         }
     }
 }

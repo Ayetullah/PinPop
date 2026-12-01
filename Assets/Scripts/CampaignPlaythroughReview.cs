@@ -65,7 +65,7 @@ namespace PinPop {
      while(!game.Finished&&game.Moves>0||game.CanWatchForMoves&&Application.isFocused&&game.Total-game.Cleared<=6){
       if(game.CanWatchForMoves){
        yield return new WaitForSecondsRealtime(.65f);
-       PressCampaignButton("WATCH_VIDEO");
+       game.RewardedVideo.Watch();
        yield return FinishRewardVideo();
        if(game.Finished)break;
        continue;

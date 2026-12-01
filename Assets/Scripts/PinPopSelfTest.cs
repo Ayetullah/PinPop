@@ -390,6 +390,23 @@ namespace PinPop
             Check(Mathf.Abs(game.PreviewRoll.Point.x-2)<.01f,"Aim preview starts from moved launch position");game.PointerUp();var ball=FindFirstObjectByType<BowlingBall>();
             Check(game.Moves==moves-1&&ball!=null&&Mathf.Abs(ball.transform.position.x-2)<.01f&&Mathf.Abs(ball.transform.position.z-PinPopGame.Launch.z)<.01f,"Released shot uses selected front-edge position and one move");
             Check(!game.SetLaunchX(-2),"Position cannot change while a shot resolves");
+            game.LoadLevel(0);game.SetMenu(false);game.Hud.ShowGame();yield return new WaitForSecondsRealtime(.2f);
+            var weakAnchor=(Vector2)game.Camera.WorldToScreenPoint(game.LaunchPosition);
+            int weakMoves=game.Moves;
+            game.BeginPullForVerification(weakAnchor);game.UpdatePull(weakAnchor);game.PointerUp();
+            Check(!game.Busy&&game.Moves==weakMoves,"A tap spends no move");
+            game.BeginPullForVerification(weakAnchor);game.UpdatePull(weakAnchor+Vector2.right);game.PointerUp();
+            Check(!game.Busy&&game.Moves==weakMoves,"A slight sideways gesture spends no move");
+            game.BeginPullForVerification(weakAnchor);game.UpdatePull(weakAnchor+Vector2.down);game.CancelPull();game.PointerUp();
+            Check(!game.Busy&&game.Moves==weakMoves,"A cancelled short pull spends no move");
+            game.BeginPullForVerification(weakAnchor);game.UpdatePull(weakAnchor+Vector2.down);
+            float weakPower=game.PullPower;
+            game.PointerUp();
+            ball=FindFirstObjectByType<BowlingBall>();
+            Check(ball!=null&&weakPower>0&&weakPower<.08f&&Mathf.Approximately(game.LastShotPower,weakPower)&&game.Moves==weakMoves-1,"A one-pixel pull launches exactly one weak shot");
+            yield return new WaitForFixedUpdate();yield return new WaitForFixedUpdate();
+            Check(ball!=null&&ball.GetComponent<Rigidbody>().position.z>PinPopGame.Launch.z,"The weak shot advances under real physics");
+
             game.LoadLevel(2);game.SetMenu(false);game.Hud.ShowGame();yield return new WaitForSecondsRealtime(.2f);
             PinTarget target=null;foreach(var pin in game.Pins)if(target==null||pin.transform.position.x<target.transform.position.x)target=pin;
             game.ChangeReadyColor(target.ColorId);game.SetLaunchX(-3.4f);game.Shoot(target.Body.position,1);ball=FindFirstObjectByType<BowlingBall>();float started=Time.time;while(ball!=null&&ball.ContactCount==0&&Time.time-started<3)yield return null;
@@ -595,19 +612,40 @@ namespace PinPop
         IEnumerator QueueColorChecks(){
             game.LoadLevel(0);game.SetMenu(false);game.Hud.ShowGame();yield return null;
             int retiredColor=game.Queue[0],moves=game.Moves,credits=game.SwapCredits;
+            int survivor=game.Pins.Find(pin=>pin.ColorId!=retiredColor).ColorId;
+            game.Queue[1]=survivor;game.Queue[2]=retiredColor;game.Queue[3]=survivor;
+            game.Hud.Refresh();Canvas.ForceUpdateCanvases();
+            var previewRoot=GameObject.Find("Control dock").transform;
+            var left=(RectTransform)previewRoot.Find("Next ball socket 0/Next bowling ball preview 0");
+            var middle=(RectTransform)previewRoot.Find("Next ball socket 1/Next bowling ball preview 1");
+            var right=(RectTransform)previewRoot.Find("Next ball socket 2/Next bowling ball preview 2");
+            var center=middle.TransformPoint(middle.rect.center);
+            var oldIcon=middle.GetComponent<UnityEngine.UI.Image>().sprite;
             var pins=game.Pins.FindAll(p=>p.ColorId==retiredColor);
-            Check(pins.Count>1&&game.Hud.GetPreviewColor(2)==retiredColor,"A color due to disappear is visible in the next-ball queue");
             var setter=typeof(PinTarget).GetProperty("Cleared").GetSetMethod(true);
             foreach(var pin in pins)setter.Invoke(pin,new object[]{true});
+            game.MatchTray.Collect(retiredColor,Vector2.one*.5f);
+            game.MatchTray.Collect(retiredColor,Vector2.one*.5f);
             game.OnPinCleared(pins[0]);
             Check(!game.Queue.Contains(retiredColor)&&game.Queue.Count==moves+1&&game.Moves==moves&&game.SwapCredits==credits,"Finished color leaves every queue position without spending a move or swap");
             Check(game.Queue.TrueForAll(color=>game.Pins.Exists(pin=>pin!=null&&!pin.Cleared&&pin.ColorId==color)),"Replacement balls match colors with remaining pins");
             Check(game.Busy&&GameObject.Find("Retired ready ball")?.GetComponent<BallDespawnFX>()!=null,"A now-invalid ready ball uses the existing world fracture");
-            Check(FindObjectsByType<QueueBallShatterFX>(FindObjectsSortMode.None).Length>0,"Visible retired ball starts the twenty-piece queue fracture");
+            var effects=FindObjectsByType<QueueBallShatterFX>(FindObjectsSortMode.None);
+            var effect=effects.Length==1?effects[0]:null;
+            Check(game.MatchTray.Pending&&effect!=null&&effect.name=="Queue ball fracture 1"&&effect.mainTexture==oldIcon.texture,"The pending tray cannot delay or retarget the middle slot fracture");
+            Check(effect!=null&&Vector3.Distance(effect.rectTransform.position,center)<.01f&&!middle.gameObject.activeSelf,"Fracture is centered on the retiring icon and hides the replacement");
+            if(effect!=null){
+                var mask=effect.GetComponentInParent<UnityEngine.UI.RectMask2D>();
+                var slot=(RectTransform)mask.transform;
+                Vector2 leftEdge=slot.InverseTransformPoint(left.TransformPoint(left.rect.max));
+                Vector2 rightEdge=slot.InverseTransformPoint(right.TransformPoint(right.rect.min));
+                Check(slot.rect.xMin>leftEdge.x&&slot.rect.xMax<rightEdge.x&&left.gameObject.activeSelf&&right.gameObject.activeSelf,"The slot mask keeps shards off its two neighboring balls");
+            }
+            yield return new WaitForSecondsRealtime(.12f);
+            Check(effect!=null&&!middle.gameObject.activeSelf,"No replacement appears during the fracture");
+            Capture("queue-fracture-middle.png");
             yield return new WaitForSecondsRealtime(.4f);
-            Check(!game.Busy&&GameObject.Find("Next bowling ball")!=null&&game.Hud.GetPreviewColor(2)!=retiredColor&&FindObjectsByType<QueueBallShatterFX>(FindObjectsSortMode.None).Length>0,"Valid ready and preview balls appear while fragments finish flying");
-            yield return new WaitForSecondsRealtime(BallDespawnFX.Duration);
-            Check(FindObjectsByType<QueueBallShatterFX>(FindObjectsSortMode.None).Length==0,"Queue fragments clean up after the existing ball fracture duration");
+            Check(!game.Busy&&effect==null&&middle.gameObject.activeSelf&&game.Hud.GetPreviewColor(1)!=retiredColor,"The valid replacement appears only after the fracture is gone");
             game.AddBoosterMoves();Check(game.Queue.Count==game.Moves+1&&game.Queue.TrueForAll(color=>color!=retiredColor),"Extra moves add only colors still on the table");
         }
         IEnumerator PowerMatchPolishChecks(){

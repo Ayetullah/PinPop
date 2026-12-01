@@ -18,3 +18,104 @@
 .bowling-preview .theme-caption{font-size:11px;letter-spacing:.2px;color:#cfb8db;opacity:.8;max-width:250px;line-height:1.5}
 .bowling-preview .brand{letter-spacing:2px;opacity:.4}
 .bowling-preview .brand b{letter-spacing:2px}
+
+/* Result previews mirror the compact Unity cards. */
+.bowling-preview:has(.result-preview) .viewport {
+  max-width: none;
+  background: #302443 url('backdrop-bowling.png') center / cover no-repeat;
+}
+.bowling-preview .result-preview { background: none; }
+.result-preview .hud { left: 13px; right: auto; top: 23px; }
+.result-preview .coin-chip {
+  width: 89px;
+  height: 34px;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: #26756306;
+  box-shadow: none;
+  color: #fff9e8;
+  font-size: 21px;
+}
+.result-preview .coin-chip .icon { width: 34px; height: 34px; }
+.bowling-preview .result-preview .modal { top: 250px; }
+.bowling-preview .result-preview.fail .modal { top: 248px; }
+.bowling-preview .result-preview .panel {
+  height: 370px;
+  padding: 8px;
+  border: 3px solid #fff0c0;
+  background: linear-gradient(125deg,#f4d598,#d3ac72);
+  box-shadow: 0 6px #291a31, inset 0 0 0 3px #f3e6bd;
+}
+.bowling-preview .result-preview.fail .panel { height: 350px; }
+.bowling-preview .result-preview .panel-inner {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  background: radial-gradient(ellipse at 50% 32%,#fff7df,#f1e2bf);
+}
+.result-preview .sunburst { display: none; }
+.result-preview .tag { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); }
+.bowling-preview .result-preview .headline {
+  position: absolute;
+  inset: 54px 0 auto;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #79583e;
+  font-size: 27px;
+  letter-spacing: -.5px;
+  text-shadow: 0 1px #fffdf1;
+}
+.bowling-preview .result-preview.fail .headline { top: 160px; font-size: 26px; }
+.result-preview .stars { position: absolute; top: 125px; width: 100%; margin: 0; }
+.result-preview .reward { position: absolute; top: 172px; width: 100%; margin: 0; }
+.result-preview .reward svg { width: 31px; height: 31px; }
+.result-progress { position: absolute; inset: 219px 34px auto; color: #725238; font-size: 12px; font-weight: 700; }
+.result-progress progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #54364d;
+}
+.result-progress progress::-webkit-progress-bar { background: #54364d; }
+.result-progress progress::-webkit-progress-value { border-radius: 9px; background: #edaa60; }
+.result-progress progress::-moz-progress-bar { border-radius: 9px; background: #edaa60; }
+.result-preview .hero-art { position: absolute; inset: 23px 0 auto; margin: 0; }
+.result-preview .cta-zone, .result-preview.fail .cta-zone {
+  position: absolute;
+  top: 289px;
+  inset-inline: 0;
+  margin: 0;
+  padding: 0;
+}
+.result-preview.fail .cta-zone { top: 254px; }
+.result-preview .primary, .result-preview .primary.coral {
+  height: 55px;
+  min-height: 55px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+  background: #ffc176;
+  color: #482637;
+  text-shadow: none;
+}
+.result-preview .primary.coral { background: #eda44e; }
+.result-preview .ribbon { top: -180px; transform: none; }
+.page:has(.result-preview) .preview-tools {
+  top: max(8px, env(safe-area-inset-top));
+  left: 8px;
+  right: 8px;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.page:has(.result-preview) .preview-tools [aria-current="page"] { background: #4d2c60; border-color: #c7a2ec; }
+.page:has(.result-preview) .preview-tools a, .page:has(.result-preview) .preview-tools button { padding: 6px 8px; }
