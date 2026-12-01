@@ -84,6 +84,7 @@ namespace PinPop {
    art.anchorMin=art.anchorMax=art.pivot=Vector2.one*.5f;art.anchoredPosition=Vector2.zero;
    art.gameObject.layer=27;
    strike=new SplashStrike(art,ballBecomesLetter:false);
+   strike.FillBackdrop(go.transform,art.GetSiblingIndex());
    var loader=CrispUI.Rect("Splash loading UI",art,0,0,SplashStrike.Width,SplashStrike.Height);
    loadingFade=loader.gameObject.AddComponent<CanvasGroup>();
    status=CrispUI.Text("Splash status",loader,75,666,240,20,"",12,Art.Hex("F8DDA7"),false);
@@ -143,13 +144,12 @@ namespace PinPop {
     return local;
    }
    Vector2 lower=LocalPoint(rect.min),upper=LocalPoint(rect.max);
-   Vector2 size=upper-lower;
-   Vector2 scale=new Vector2(size.x/strike.FirstLetter.rect.width,size.y/strike.FirstLetter.rect.height);
+   float scale=(upper.x-lower.x)/strike.FirstLetter.rect.width;
    Vector2 origin=new Vector2(art.rect.xMin,art.rect.yMax);
    var title=(RectTransform)strike.Title.transform;
-   var animatedScale=Vector2.Lerp(Vector2.one,scale,progress);
-   title.localScale=new Vector3(animatedScale.x,animatedScale.y,1);
-   title.anchoredPosition=Vector2.Lerp(Vector2.zero,(lower+upper)/2-origin-Vector2.Scale(SplashStrike.OpeningP,scale),progress);
+   float animatedScale=Mathf.Lerp(1,scale,progress);
+   title.localScale=new Vector3(animatedScale,animatedScale,1);
+   title.anchoredPosition=Vector2.Lerp(Vector2.zero,(lower+upper)/2-origin-SplashStrike.OpeningP*scale,progress);
   }
   void OnPostRender(){
    if(editorPreview||!(Application.isEditor||UnityEngine.Rendering.SplashScreen.isFinished))return;
@@ -180,7 +180,8 @@ namespace PinPop {
   public void FitTo(int width,int height){
    if(art==null)return;
    fittedWidth=width;fittedHeight=height;
-   art.localScale=new Vector3(width/SplashStrike.Width,height/SplashStrike.Height,1);
+   float scale=Mathf.Min(width/SplashStrike.Width,height/SplashStrike.Height);
+   art.localScale=new Vector3(scale,scale,1);
   }
   void OnLog(string message,string stack,LogType type){
    if(type!=LogType.Exception||Ready||Failed)return;

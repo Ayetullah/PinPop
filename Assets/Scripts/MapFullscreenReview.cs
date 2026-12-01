@@ -4,16 +4,36 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace PinPop {
  public sealed partial class CarnivalUIReview {
+  void CheckSafeElement(string name,Vector2Int size){
+   var element=GameObject.Find(name);
+   Check(element!=null&&FullyInside(Bounds((RectTransform)element.transform),CrispUI.SafeArea),name+" fits the safe area: "+size);
+  }
   IEnumerator MapFullscreenChecks(){
    var adventure=game.GetComponent<AdventureHUD>();
-   foreach(string language in new[]{"tr","en"})foreach(var size in new[]{new Vector2Int(320,568),new Vector2Int(390,844),new Vector2Int(1170,2532)}){
+   foreach(string language in new[]{"tr","en"})foreach(var size in new[]{new Vector2Int(320,568),new Vector2Int(390,844),new Vector2Int(1170,2532),new Vector2Int(430,1000),new Vector2Int(768,1024),new Vector2Int(1024,768)}){
     GameLocalization.SetPreference(language);Size(size);if(size.x==390)CrispUI.ReviewSafeArea=new Rect(0,34,390,763);
-    yield return new WaitForSecondsRealtime(.3f);Board(3);yield return null;
+    if(size.x==1024)CrispUI.ReviewSafeArea=new Rect(40,20,960,730);
+    yield return new WaitForSecondsRealtime(.3f);
+    if(language=="en"){
+     game.SetMenu(true);game.Hud.ShowHome();yield return null;Canvas.ForceUpdateCanvases();
+     var stand=(RectTransform)GameObject.Find("Home bowling stand").transform;
+     Check(Mathf.Approximately(stand.localScale.x,stand.localScale.y)&&Mathf.Abs(stand.rect.height/stand.rect.width-844f/390)<.001f,"Home booth keeps its proportions: "+size);
+     foreach(string name in new[]{"HOME_SETTINGS","PLAY","HOME_SHOP","HOME_TAB"})CheckSafeElement(name,size);
+     Capture("home-layout-"+size.x);
+    }
+    Board(3);yield return null;Canvas.ForceUpdateCanvases();
+    if(language=="en"){
+     foreach(string name in new[]{"SETTINGS","Coin","TOGGLE_HELPERS","Control dock","Queue position 2","SWAP"})CheckSafeElement(name,size);
+     Capture("game-layout-"+size.x);
+    }
     int moves=game.Moves,coins=game.Coins,attempt=game.AttemptId;
     adventure.ShowMap();yield return new WaitForSecondsRealtime(.4f);Canvas.ForceUpdateCanvases();
     var map=FindFirstObjectByType<CarnivalMapView>();var viewport=Bounds(map.MapScroll.viewport);
     var fullMap=Bounds(GameObject.Find("Adventure card").GetComponent<RectTransform>());
     Check(Vector2.Distance(fullMap.min,Vector2.zero)<1&&Vector2.Distance(fullMap.max,new Vector2(size.x,size.y))<1,"Map covers every screen edge: "+language+" / "+size);
+    var backdrop=GameObject.Find("Adventure card").transform.GetChild(0).GetComponent<Image>();
+    var backdropBounds=Bounds(backdrop.rectTransform);
+    Check(FullyInside(fullMap,backdropBounds)&&Mathf.Abs(backdropBounds.width/backdropBounds.height-backdrop.sprite.rect.width/backdrop.sprite.rect.height)<.001f,"Map background covers without distortion: "+size);
     var tabs=Bounds(GameObject.Find("MAP_REGION_0").GetComponent<Button>().targetGraphic.rectTransform);
     Check(viewport.yMax<tabs.yMin&&map.MapScroll.viewport.GetComponent<RectMask2D>()!=null,"The scrolling route is clipped below the region header");
     var allowed=GameObject.Find("MAP_LABEL_"+AdventureRules.ClampLevel(game.HighestLevel)).GetComponent<Button>();

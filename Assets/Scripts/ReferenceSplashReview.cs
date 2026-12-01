@@ -109,9 +109,13 @@ namespace PinPop {
    Check(playStayedVisible,"Play remains fully visible through the splash-to-menu reveal");
    Check(GameObject.Find("pinpop-replay")==null,"HTML demo replay control is excluded from the game");
    var previewObject=new GameObject("Reference fit preview");previewObject.SetActive(false);var preview=previewObject.AddComponent<PinPopSplash>();preview.BuildEditorPreview();previewObject.SetActive(true);
-   foreach(var size in new[]{new Vector2Int(320,568),new Vector2Int(390,844),new Vector2Int(1170,2532)}){
+   foreach(var size in new[]{new Vector2Int(320,568),new Vector2Int(390,844),new Vector2Int(1170,2532),new Vector2Int(430,1000),new Vector2Int(768,1024),new Vector2Int(1024,768)}){
     target.Release();Destroy(target);target=new RenderTexture(size.x,size.y,24);target.Create();preview.SplashCamera.targetTexture=target;preview.FitTo(size.x,size.y);Canvas.ForceUpdateCanvases();
     Capture("layout-"+size.x,preview.SplashCamera);Canvas.ForceUpdateCanvases();var rect=preview.transform.Find("Startup canvas/Startup artwork").GetComponent<RectTransform>();var corners=new Vector3[4];rect.GetWorldCorners(corners);Vector2 a=RectTransformUtility.WorldToScreenPoint(preview.SplashCamera,corners[0]),b=RectTransformUtility.WorldToScreenPoint(preview.SplashCamera,corners[2]);
+    Check(Mathf.Abs((b.x-a.x)/(b.y-a.y)-SplashStrike.Width/SplashStrike.Height)<.001f,"Reference artwork keeps its aspect: "+size);
+    var canvas=(RectTransform)rect.parent;
+    var background=(RectTransform)canvas.Find("Splash gradient and bunting");
+    Check(background!=null&&Vector2.Distance(canvas.rect.size,background.rect.size)<1,"Splash backdrop covers the entire viewport: "+size);
     Check(a.x>=-1&&a.y>=-1&&b.x<=size.x+1&&b.y<=size.y+1,"Reference composition fits without cropping: "+size);
    }
    Destroy(preview.gameObject);

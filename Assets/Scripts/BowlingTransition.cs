@@ -22,12 +22,7 @@ namespace PinPop {
    art.anchorMin=art.anchorMax=art.pivot=Vector2.one*.5f;
    art.anchoredPosition=Vector2.zero;
    strike=new SplashStrike(art,ballBecomesLetter:true);
-   var backdrop=strike.Backdrop;
-   backdrop.SetParent(transform,false);
-   backdrop.SetAsFirstSibling();
-   backdrop.anchorMin=Vector2.zero;
-   backdrop.anchorMax=Vector2.one;
-   backdrop.offsetMin=backdrop.offsetMax=Vector2.zero;
+   strike.FillBackdrop(transform,0);
    loading=CrispUI.Rect("Transition loading artwork",art,0,0,SplashStrike.Width,SplashStrike.Height).gameObject.AddComponent<CanvasGroup>();
    var prompt=CrispUI.Text("Transition prompt",loading.transform,75,666,240,20,"READY TO ROLL",12,Art.Hex("F8DDA7"),false);
    prompt.font=font;

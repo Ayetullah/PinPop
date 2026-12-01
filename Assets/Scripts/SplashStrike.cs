@@ -26,6 +26,14 @@ namespace PinPop {
   readonly CrispIcon[] stars=new CrispIcon[3];
   readonly CrispIcon flash;
 
+  public void FillBackdrop(Transform parent,int siblingIndex){
+   Backdrop.SetParent(parent,false);
+   Backdrop.SetSiblingIndex(siblingIndex);
+   Backdrop.anchorMin=Vector2.zero;
+   Backdrop.anchorMax=Vector2.one;
+   Backdrop.offsetMin=Backdrop.offsetMax=Vector2.zero;
+  }
+
   public SplashStrike(RectTransform frame,bool ballBecomesLetter){
    this.ballBecomesLetter=ballBecomesLetter;
    int layer=frame.gameObject.layer;

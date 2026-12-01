@@ -26,6 +26,7 @@ namespace PinPop {
    settingsPrivacyVisible=game.RewardedVideo!=null&&game.RewardedVideo.PrivacyRequired;shownSwapStock=-1;for(int i=0;i<4;i++)shownStock[i]=-1;unit=AppRect.width/390f;logicalHeight=AppRect.height/unit;safeTop=Mathf.Max(12,(CrispUI.Height-CrispUI.SafeArea.yMax)/unit);safeBottom=Mathf.Max(12,CrispUI.SafeArea.yMin/unit);controlTop=logicalHeight-safeBottom-76;
    foreach(string id in new[]{"home","game","win","settingsHome","settingsGame"})HideOld(id);
    nativeHome=NativeRoot("Crisp home",views["home"]);nativeGame=NativeRoot("Crisp game",views["game"]);
+   nativeHome.gameObject.AddComponent<RectMask2D>();
    StartupTiming.Begin("BuildNativeHome");BuildNativeHome();StartupTiming.End();if(spread)yield return null;StartupTiming.Begin("BuildNativeGame");BuildNativeGame();StartupTiming.End();if(spread)yield return null;StartupTiming.Begin("BuildNativeWin");BuildNativeWin();StartupTiming.End();if(spread)yield return null;StartupTiming.Begin("BuildNativeSettings(settingsHome)");BuildNativeSettings("settingsHome");StartupTiming.End();if(spread)yield return null;StartupTiming.Begin("BuildNativeSettings(settingsGame)");BuildNativeSettings("settingsGame");StartupTiming.End();
    // Shared overlays keep live text and use the same smooth panel edges.
    foreach(var image in root.GetComponentsInChildren<Image>(true))if(image.gameObject.name=="HTML raster")image.gameObject.SetActive(false);
@@ -42,7 +43,8 @@ namespace PinPop {
   }
   void BuildHeaderSettings(string view,string id,Transform parent){
    bool home=view=="home";
-   var button=ReplaceButton(view,id,parent,336,safeTop+9,38,38,"","FFFFFF",CrispIcon.Kind.Gear);
+   float safeRight=Mathf.Max(0,AppRect.xMax-CrispUI.SafeArea.xMax)/unit;
+   var button=ReplaceButton(view,id,parent,336-safeRight,safeTop+9,38,38,"","FFFFFF",CrispIcon.Kind.Gear);
    button.targetGraphic.color=Color.clear;
    var icon=button.GetComponentInChildren<CrispIcon>();icon.color=Art.Hex("FFF1D5");icon.rectTransform.anchoredPosition=home?new Vector2(5,-5)*unit:Vector2.zero;icon.rectTransform.sizeDelta=Vector2.one*(home?28:38)*unit;
    parent.Find((view=="home"?"HOME_SETTINGS":"SETTINGS")+" shadow").gameObject.SetActive(false);
@@ -66,19 +68,27 @@ namespace PinPop {
    return group;
   }
   FestivalMenuGraphic MenuLayer(Transform parent,string name,FestivalMenuGraphic.Layer part){
-   var image=NRect(name,parent,0,0,390,logicalHeight).gameObject.AddComponent<FestivalMenuGraphic>();image.Part=part;image.raycastTarget=false;return image;
+   var image=NRect(name,parent,0,0,390,((RectTransform)parent).rect.height/unit).gameObject.AddComponent<FestivalMenuGraphic>();image.Part=part;image.raycastTarget=false;return image;
   }
   internal RectTransform HomeTitle {get;private set;}
   void BuildNativeHome(){
    MenuLayer(nativeHome,"Dusk landscape",FestivalMenuGraphic.Layer.Landscape);
-   var stand=MenuGroup("Home bowling stand",195,logicalHeight*.56f,.86f);
+   const float designHeight=SplashStrike.Height;
+   const float standTop=designHeight*.35f,standHeight=designHeight*.43f;
+   float compactTitle=Mathf.Clamp01((designHeight-logicalHeight)/276f);
+   float logoY=Mathf.Max(safeTop+55,logicalHeight*.12f-20*compactTitle);
+   float playY=logicalHeight-safeBottom-130,nav=logicalHeight-safeBottom-47;
+   float boothStart=logoY+121,boothEnd=playY-14;
+   float boothScale=Mathf.Min(.86f,Mathf.Max(1,boothEnd-boothStart)/(standHeight+6));
+   float boothCenter=(boothStart+boothEnd)*.5f;
+   var stand=NRect("Home bowling stand",nativeHome,0,0,390,designHeight);
+   stand.pivot=new Vector2(.5f,1-(standTop+(standHeight+6)*.5f)/designHeight);
+   stand.anchoredPosition=new Vector2(195,-boothCenter)*unit;
+   stand.localScale=Vector3.one*boothScale;
    MenuLayer(stand,"Bowling booth",FestivalMenuGraphic.Layer.Booth);
-   float standTop=logicalHeight*.35f,standHeight=logicalHeight*.43f;
    float pinBottom=standTop+standHeight*.63f;
    var heroPins=new[]{MenuHeroPin(stand,"Purple hero pin","menu-pin-purple",94,pinBottom,65,88),MenuHeroPin(stand,"Cyan hero pin","menu-pin-cyan",160,pinBottom,70,95),MenuHeroPin(stand,"Pink hero pin","menu-pin-pink",241,pinBottom,65,88)};
    MenuLayer(stand,"Lighted booth roof",FestivalMenuGraphic.Layer.Roof);
-   float compactTitle=Mathf.Clamp01((844-logicalHeight)/276f);
-   float logoY=logicalHeight*.12f-20*compactTitle;
    float logoCenter=logoY+45;
    var logo=HomeTitle=MenuGroup("Home title group",195,logoCenter,.84f);
    float titleShift=logoCenter+SplashStrike.OpeningP.y;
@@ -91,7 +101,6 @@ namespace PinPop {
    for(int i=0;i<3;i++)
     NIcon("Logo star "+i,logo,155+i*32,263+titleShift,15,CrispIcon.Kind.Sparkle,"FFD78B");
    BuildHeaderWallet("home",nativeHome);BuildHeaderSettings("home","homeSettings",nativeHome);
-   float playY=logicalHeight-safeBottom-130,nav=logicalHeight-safeBottom-47;
    NPanel("Current level rim",stand,127,standTop+standHeight*.83f,136,30,"C58C5B",10);
    NPanel("Current level surface",stand,130,standTop+standHeight*.835f,130,25,"FCE4AD",9);
    shownHomeLevel=-1;homeLevelLabel=NText("Home current level",stand,132,standTop+standHeight*.835f,126,25,"",13,"654366");

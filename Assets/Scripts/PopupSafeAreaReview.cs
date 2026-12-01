@@ -9,7 +9,9 @@ namespace PinPop {
   void InspectSafeFrame(CarnivalPopup popup,string context){
    var emblem=popup.Stage.Find("Popup entrance/Bowling emblem");var backdrop=popup.transform.Find("Bowling backdrop");
    Check(emblem!=null&&emblem.GetComponent<Image>().sprite.name=="bowling-emblem"&&!emblem.GetComponent<Image>().raycastTarget,context+": shared bowling emblem is present and cannot block touches");
-   Check(backdrop!=null&&backdrop.GetComponent<Image>().sprite.name=="backdrop-bowling"&&((RectTransform)backdrop).anchorMin==Vector2.zero&&((RectTransform)backdrop).anchorMax==Vector2.one,context+": shared bowling background is present");
+   var background=backdrop.GetComponent<Image>();
+   var bgRect=background.rectTransform.rect;
+   Check(!background.gameObject.activeSelf||background.sprite.name=="backdrop-bowling"&&Mathf.Abs(bgRect.width/bgRect.height-background.sprite.rect.width/background.sprite.rect.height)<.001f&&FullyInside(Bounds((RectTransform)popup.transform),Bounds(background.rectTransform)),context+": shared bowling background fills without distortion");
    Check(popup.Content.GetComponent<Image>().sprite.texture.name=="panel-settings",context+": shared cream-gold panel");
    Check(popup.Title==null||popup.Title.color.grayscale<.6f,context+": heading uses dark ink on cream");
    Check(popup.Stage.Find("Ferris wheel silhouette")==null&&popup.Stage.Find("Popup entrance/Festival canopy")==null,context+": no previous wheel or tent artwork");
@@ -34,8 +36,8 @@ namespace PinPop {
    yield return null;var popup=FindPopup(kind);Check(popup!=null,"Safe-area fixture exists: "+name);if(popup==null)yield break;popup.Settle();yield return null;Inspect(kind);Capture(name);
   }
   IEnumerator PopupSafeAreaChecks(){
-   var sizes=new[]{new Vector2Int(320,568),new Vector2Int(390,844),new Vector2Int(1170,2532),new Vector2Int(393,852),new Vector2Int(390,844)};
-   var safeAreas=new[]{new Rect(0,0,320,568),new Rect(0,34,390,763),new Rect(0,102,1170,2289),new Rect(0,34,393,759),new Rect(16,34,358,763)};
+   var sizes=new[]{new Vector2Int(320,568),new Vector2Int(390,844),new Vector2Int(1170,2532),new Vector2Int(393,852),new Vector2Int(390,844),new Vector2Int(768,1024),new Vector2Int(1024,768)};
+   var safeAreas=new[]{new Rect(0,0,320,568),new Rect(0,34,390,763),new Rect(0,102,1170,2289),new Rect(0,34,393,759),new Rect(16,34,358,763),new Rect(0,20,768,980),new Rect(40,20,960,730)};
    var adventure=game.GetComponent<AdventureHUD>();var view=game.GetComponent<HtmlReferenceHUD>();
    foreach(string language in new[]{"tr","en"})for(int sample=0;sample<sizes.Length;sample++){
     GameLocalization.SetPreference(language);Size(sizes[sample]);CrispUI.ReviewSafeArea=safeAreas[sample];yield return new WaitForSecondsRealtime(.2f);

@@ -39,8 +39,10 @@ namespace PinPop {
    var backdrop=Image("Bowling backdrop",transform,0,0,1,1,"backdrop-bowling");
    backdrop.color=Art.Hex("BA91B4");
    backdrop.gameObject.SetActive(kind!=ScreenKind.Settings);
-   var full=backdrop.rectTransform;
-   full.anchorMin=Vector2.zero;full.anchorMax=Vector2.one;full.offsetMin=full.offsetMax=Vector2.zero;
+   backdrop.rectTransform.pivot=Vector2.one*.5f;
+   var backgroundFit=backdrop.gameObject.AddComponent<AspectRatioFitter>();
+   backgroundFit.aspectRatio=backdrop.sprite.rect.width/backdrop.sprite.rect.height;
+   backgroundFit.aspectMode=AspectRatioFitter.AspectMode.EnvelopeParent;
    viewport=R("Carnival viewport",transform,0,0,1,1);viewport.gameObject.AddComponent<RectMask2D>();Stage=R("Carnival stage",viewport,0,0,390,780);
    Panel("Level chip",Stage,24,30,78,30,"291C3B",15);level=Text("Popup level",Stage,26,30,74,30,"",11,"D7C1E0");
    coins=CrispUI.CoinHeader(Stage,1,new Vector2(264,30),"Balance chip","Popup coin","Popup balance");
