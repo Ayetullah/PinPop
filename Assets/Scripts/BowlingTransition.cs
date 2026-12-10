@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace PinPop {
  [RequireComponent(typeof(RectTransform),typeof(CanvasRenderer))]
  public sealed class BowlingTransition:MaskableGraphic {
-  public const float Speed=.75f,Duration=SplashStrike.Duration,ExitDuration=.32f;
+  public const float Speed=.75f,Duration=1.12f,ExitDuration=.24f;
   public const float CoverDuration=Duration*.13f;
   CanvasGroup fade;
   CanvasGroup loading;
@@ -44,7 +44,7 @@ namespace PinPop {
 
   public IEnumerator Finish(){
    exiting=true;
-   const float clearArtwork=.16f;
+   const float clearArtwork=.10f;
    fade.alpha=1;
    for(float age=0;age<ExitDuration;age+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
     float graphics=1-Mathf.SmoothStep(0,1,age/clearArtwork);
@@ -62,7 +62,7 @@ namespace PinPop {
    float p=Progress;
    if(!exiting)fade.alpha=reduced?1:Mathf.SmoothStep(0,1,p*Duration/CoverDuration);
    progressFill.sizeDelta=new Vector2(195*p,7);
-   strike.Sample(reduced?Duration:Mathf.Max(0,Time.unscaledTime-started),!reduced);
+   strike.Sample((reduced?1:p)*SplashStrike.Duration,!reduced);
   }
 
   protected override void OnPopulateMesh(VertexHelper v){

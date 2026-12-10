@@ -145,7 +145,10 @@ namespace PinPop {
    typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);
    game.SendMessage("End",true);
    yield return new WaitForSecondsRealtime(.42f);
-   Click("CONTINUE");yield return ReviewNavigationWipe("campaign-to-map");yield return FinishNavigation();
+   Click("CONTINUE");
+   float rewardDeadline=Time.unscaledTime+HtmlReferenceHUD.VictoryRewardDuration+.5f;
+   while(!game.Hud.NavigationBusy&&Time.unscaledTime<rewardDeadline)yield return null;
+   yield return ReviewNavigationWipe("campaign-to-map");yield return FinishNavigation();
    Check(FindFirstObjectByType<CarnivalMapView>()?.FocusedLevel==39,"Campaign result opens the final map stop");
    game.GetComponent<AdventureHUD>().Close();
    CrispUI.ReviewReducedMotion=true;

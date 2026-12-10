@@ -101,6 +101,7 @@ namespace PinPop {
    string finalAmount=PinPopEconomy.Compact(game.Coins);
    Check(walletAmount.text==initialAmount&&GameObject.Find("Flying victory coin")==null&&game.Coins>balanceBeforeWin,"Opening victory defers the wallet presentation while saving the earned reward");
    Capture("victory");
+   float advanceStarted=Time.realtimeSinceStartup;
    Click("CONTINUE");
    result.Primary.onClick.Invoke();
    yield return new WaitForSecondsRealtime(.20f);
@@ -111,7 +112,9 @@ namespace PinPop {
    Check(walletAmount.text!=initialAmount&&walletAmount.text!=finalAmount&&!game.Transitioning,"Wallet counts up as coins arrive before the level transition");
    while(!game.Transitioning&&Time.unscaledTime<counterDeadline+.6f)yield return null;
    Check(game.Transitioning&&walletAmount.text==finalAmount&&GameObject.Find("Flying victory coin")==null,"The completed flight shows the exact new balance before advancing");
-   yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);
+   while(game.Transitioning&&Time.realtimeSinceStartup-advanceStarted<3)yield return null;
+   float advanceSeconds=Time.realtimeSinceStartup-advanceStarted;
+   Check(advanceSeconds<2.6f&&game.Level==1&&!game.Transitioning,"Reward flight and shorter curtain reach gameplay in "+advanceSeconds.ToString("F2")+" seconds");
    Check(FindPopup("Progress")==null&&game.Level==1&&!game.Transitioning,"Next Level does not open a teaser");
    Board(0);game.Hud.ShowResult(true);
    yield return null;

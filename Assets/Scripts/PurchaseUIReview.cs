@@ -57,7 +57,12 @@ namespace PinPop {
     }
     for(int item=0;item<9;item++)game.MatchTray.Items.Add(new PinPopMatchTray.Item{Id=200+item,Color=item%PinPopPalette.Count,Arrived=true,Presented=true,Age=1});
     adventure.ShowBooster(2);yield return null;FindPopup("Custom").Settle();yield return null;Inspect("Custom");InspectPurchase(GameObject.Find("BOOSTER_BUY").GetComponent<Button>(),false,"Full pocket grid / "+suffix);Capture("pocket-full-grid-"+suffix);var last=GameObject.Find("POCKET_CHOICE_208").GetComponent<Button>();Check(Bounds(last.GetComponent<RectTransform>()).yMin>Bounds(FindPopup("Custom").Content).yMin,"Last row of a nine-item pocket choice fits inside the shared panel / "+suffix);Click("POCKET_CHOICE_208");Click("BOOSTER_USE");Check(!adventure.ModalVisible&&!game.Paused&&game.Adventure.PocketColor==0,"Last-row pocket selection stays reachable and closes after use / "+suffix);game.MatchTray.Clear();
-    game.Hud.ShowShop();yield return null;FindPopup("Custom").Settle();yield return null;Inspect("Custom");for(int i=1;i<4;i++)InspectPurchase(GameObject.Find("BALL_BUY_"+i).GetComponent<Button>(),true,"Catalog "+i+" / "+suffix);Capture("catalog-"+suffix);
+    game.Hud.ShowShop();yield return null;FindPopup("Custom").Settle();yield return null;Inspect("Custom");for(int i=1;i<4;i++){
+     var purchase=GameObject.Find("BALL_BUY_"+i).GetComponent<Button>();
+     InspectPurchase(purchase,true,"Catalog "+i+" / "+suffix);
+     Check(FullyInside(Bounds((RectTransform)purchase.transform),Bounds((RectTransform)purchase.transform.parent)),"Catalog purchase stays inside its compact card / "+suffix);
+     Check(purchase.transform.parent.Find("Ball price "+i)==null,"Catalog only shows the price on the purchase button / "+suffix);
+    }Capture("catalog-"+suffix);
     InspectPurchaseCoins("Catalog / "+suffix);
     int before=game.Coins;Click("BALL_BUY_1");yield return null;Check(game.OwnsBall(1)&&game.SelectedBall==1&&game.Coins==before-PinPopEconomy.BallPrices[1]&&game.Hud.ShopVisible&&game.Paused,"Catalog purchase equips style and keeps catalog open / "+suffix);InspectPurchaseCoins("Catalog after purchase / "+suffix);
     Check(!GameObject.Find("BALL_BUY_1").GetComponent<CarnivalPurchaseButton>().IsPurchase&&!GameObject.Find("BALL_BUY_1").GetComponent<Button>().interactable,"Owned selected style switches to neutral selected state / "+suffix);Click("BALL_BUY_0");Check(game.SelectedBall==0&&game.Coins==before-PinPopEconomy.BallPrices[1],"Selecting owned style does not charge again / "+suffix);Click("CLOSE_SHOP");

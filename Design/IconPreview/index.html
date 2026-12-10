@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#261739">
+  <title>PinPop · İkon seçenekleri</title>
+  <style>
+    @font-face { font-family: PinPop; src: url("../CarnivalUI/assets/bold.ttf"); font-weight: 700; font-display: swap; }
+    @font-face { font-family: PinPop; src: url("../CarnivalUI/assets/regular.ttf"); font-weight: 400; font-display: swap; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: #2c1e38;
+      background: radial-gradient(ellipse at 8% 0, #eee0f1, transparent 40%), #fbf6ef;
+      font-family: PinPop, system-ui, sans-serif;
+    }
+    main { width: min(calc(100% - 40px), 1120px); margin: 0 auto; padding: clamp(36px, 7vw, 94px) 0 48px; }
+    h1 { margin: 0; font-size: clamp(32px, 5vw, 58px); line-height: 1.05; letter-spacing: -.05em; }
+    p { line-height: 1.5; }
+    header p { max-width: 44ch; color: #64576b; margin: 14px 0 25px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 21px; }
+    .controls fieldset { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; align-items: center; border: 0; }
+    .controls legend { float: left; padding: 0 4px 0 0; align-self: center; font-size: 13px; font-weight: 700; }
+    .controls button {
+      min-height: 36px; padding: 5px 11px; border: 1px solid #ded0df; border-radius: 9px;
+      background: #fffaf6; color: #402c4e; font: inherit; font-size: 13px; cursor: pointer;
+    }
+    .controls button[aria-pressed="true"] { border-color: #422757; background: #422757; color: #fff8fc; }
+    :focus-visible { outline: 3px solid #aa65cf; outline-offset: 3px; }
+    .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    .option { min-width: 0; background: #fffaf6; border: 1px solid #eadde5; border-radius: 20px; padding: 12px; box-shadow: 0 12px 28px #3d1f4c0b; }
+    .art-link { display: block; border-radius: 14px; overflow: hidden; }
+    .art { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+    .copy { padding: 13px 6px 12px; }
+    .copy h2 { font-size: 22px; letter-spacing: -.035em; margin: 0; }
+    .copy p { font-size: 14px; margin: 6px 0 0; color: #64576b; }
+    .wallpaper {
+      min-height: 222px; padding: 14px; border-radius: 13px; display: grid; place-content: center;
+      background: radial-gradient(ellipse at 100% 100%, #583767, transparent 68%), #21162f;
+      color: #fff6ff; text-align: center;
+    }
+    .options[data-wallpaper="light"] .wallpaper {
+      background: radial-gradient(ellipse at 100% 100%, #edd6ef, transparent 68%), #f2eaf7; color: #34223c;
+    }
+    .sample {
+      width: var(--preview-size, 60px); max-width: 100%; display: block;
+      aspect-ratio: 1; object-fit: cover; border-radius: 22.5%; margin: 0 auto;
+      box-shadow: 0 4px 10px #140b2390;
+    }
+    .label { margin-top: 5px; font-size: 12px; }
+    @media (max-width: 760px) { .options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 510px) {
+      main { width: min(calc(100% - 32px), 390px); }
+      .options { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>PinPop ikon seçenekleri</h1>
+      <p>Üç farklı yönü karşılaştır. Ana ekran önizlemesini ışıklı ve koyu duvar kâğıdında deneyebilirsin.</p>
+    </header>
+    <div class="controls">
+      <fieldset data-control="size">
+        <legend>Önizleme boyutu</legend>
+        <button type="button" data-value="60" aria-pressed="true">60 px</button>
+        <button type="button" data-value="120" aria-pressed="false">120 px</button>
+        <button type="button" data-value="180" aria-pressed="false">180 px</button>
+      </fieldset>
+      <fieldset data-control="wallpaper">
+        <legend>Duvar kâğıdı</legend>
+        <button type="button" data-value="dark" aria-pressed="true">Koyu</button>
+        <button type="button" data-value="light" aria-pressed="false">Açık</button>
+      </fieldset>
+    </div>
+    <div class="options" data-wallpaper="dark">
+      <article class="option">
+        <a class="art-link" href="gold.png"><img class="art" src="gold.png" alt="Altın top, pembe çizgili duba ve koyu mor fon"></a>
+        <div class="copy"><h2>Altın Gece</h2><p>Altın top ve tek duba, koyu mor fonda.</p></div>
+        <div class="wallpaper"><img class="sample" src="gold.png" alt=""><span class="label">PinPop</span></div>
+      </article>
+      <article class="option">
+        <a class="art-link" href="strike.png"><img class="art" src="strike.png" alt="Lacivert fonda pembe topun dubaya çarptığı an"></a>
+        <div class="copy"><h2>Vuruş Anı</h2><p>Pembe topun dubayı devirdiği an.</p></div>
+        <div class="wallpaper"><img class="sample" src="strike.png" alt=""><span class="label">PinPop</span></div>
+      </article>
+      <article class="option">
+        <a class="art-link" href="mascot.png"><img class="art" src="mascot.png" alt="Şeftali fonda tavşan desenli duba ve altın top"></a>
+        <div class="copy"><h2>Tavşan Duba</h2><p>PinPop’un tavşan dubası, şeftali fonda.</p></div>
+        <div class="wallpaper"><img class="sample" src="mascot.png" alt=""><span class="label">PinPop</span></div>
+      </article>
+    </div>
+  </main>
+  <script>
+    const options = document.querySelector('.options');
+    for (const group of document.querySelectorAll('[data-control]')) {
+      group.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        for (const choice of group.querySelectorAll('button')) {
+          choice.setAttribute('aria-pressed', String(choice === button));
+        }
+        if (group.dataset.control === 'size') {
+          options.style.setProperty('--preview-size', button.dataset.value + 'px');
+        } else {
+          options.dataset.wallpaper = button.dataset.value;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

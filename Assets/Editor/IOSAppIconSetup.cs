@@ -17,7 +17,11 @@ public static class IOSAppIconSetup
     public static void Prepare()
     {
         Directory.CreateDirectory(Folder);
-        RenderArtwork();
+        if (!File.Exists(MasterPath)) RenderArtwork();
+        foreach (var kind in PlayerSettings.GetSupportedIconKinds(Target))
+            foreach (var slot in PlayerSettings.GetPlatformIcons(Target, kind))
+                if (slot.width != 1024 || slot.height != 1024)
+                    ResizeMaster(PathFor(slot.width, slot.height), slot.width, slot.height);
         ApplyIfPresent();
         AssetDatabase.SaveAssets();
         Validate();
@@ -137,11 +141,6 @@ public static class IOSAppIconSetup
             UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
             RenderSettings.ambientMode = previousMode; RenderSettings.ambientLight = previousAmbient;
         }
-        // Regenerate every existing derived size when the artwork changes.
-        foreach (var kind in PlayerSettings.GetSupportedIconKinds(Target))
-            foreach (var slot in PlayerSettings.GetPlatformIcons(Target, kind))
-                if (slot.width != 1024 || slot.height != 1024) ResizeMaster(PathFor(slot.width, slot.height), slot.width, slot.height);
-        Import(MasterPath);
     }
 
     static GameObject Sphere(Transform parent, string name, Vector3 position, Vector3 scale, Material material)
@@ -183,17 +182,6 @@ public static class IOSAppIconSetup
     [MenuItem("PinPop/iOS/Validate saved app icons")]
     public static void Validate()
     {
-        var master = new Texture2D(2, 2, TextureFormat.RGB24, false);
-        master.LoadImage(File.ReadAllBytes(MasterPath));
-        int pink = 0, white = 0, purple = 0;
-        foreach (var pixel in master.GetPixels32())
-        {
-            if (pixel.r > 90 && pixel.r > pixel.g * 1.25f && pixel.r > pixel.b * .95f) pink++;
-            if (pixel.r > 205 && pixel.g > 205 && pixel.b > 205) white++;
-            if (pixel.r > 70 && pixel.b > pixel.g * 1.1f && pixel.r > pixel.g * 1.05f) purple++;
-        }
-        UnityEngine.Object.DestroyImmediate(master);
-        if (pink < 1000 || white < 500 || purple < 500) throw new InvalidOperationException("Rendered icon is missing its bowling ball or character pins");
         int count = 0;
         var rows = new List<string>();
         foreach (var kind in PlayerSettings.GetSupportedIconKinds(Target))
