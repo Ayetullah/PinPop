@@ -124,7 +124,7 @@ namespace PinPop
             RewardedVideo=gameObject.AddComponent<PinPopRewardedVideo>();RewardedVideo.Build(this);
             Adventure=gameObject.AddComponent<PinPopAdventure>();Adventure.Build(this);gameObject.AddComponent<AdventureHUD>().Build(this);StartupTiming.End();
             PinPopSplash.Instance?.SetProgress(.86f,"Masa hazırlanıyor…");yield return LoadLevelAsync(Mathf.Max(0,Mathf.Max(PlayerPrefs.GetInt("Level",0),economy.Data.highestLevel)));
-            StartupTiming.Begin("home reveal");SetMenu(true); Hud.ShowHome();Initialized=true;StartupTiming.End();
+            StartupTiming.Begin("home reveal");SetMenu(true); Hud.ShowHome();Camera.enabled=true;Initialized=true;StartupTiming.End();
             yield return null;StartupTiming.Begin("first home canvas");Canvas.ForceUpdateCanvases();StartupTiming.End();yield return new WaitForEndOfFrame();
             PinPopSplash.Instance?.MarkReady(GetComponent<HtmlReferenceHUD>().HomeTitle,Hud.UICamera);
             Debug.Log("PINPOP: Startup complete; home ready, level="+Level);
@@ -143,6 +143,8 @@ namespace PinPop
             var priority=Application.backgroundLoadingPriority;Application.backgroundLoadingPriority=ThreadPriority.Low;
             try {
                 var requests=new List<ResourceRequest>{Resources.LoadAsync<GameObject>("Prepared/World"),Resources.LoadAsync<Mesh>("Prepared/pin-mesh")};
+                foreach(string asset in new[]{"wood","shadow","ring","disc"})
+                    requests.Add(Resources.LoadAsync<Sprite>("Prepared/Help/"+asset));
                 for(int color=0;color<PinPopPalette.Count;color++){requests.Add(Resources.LoadAsync<Sprite>("PinIcons/pin-"+color));requests.Add(Resources.LoadAsync<Texture2D>("PinSkins/pin-"+color));}
                 for(int style=0;style<4;style++)for(int color=0;color<PinPopPalette.Count;color++){requests.Add(Resources.LoadAsync<Sprite>("Prepared/Balls/icon-"+style+"-"+color));if(style>0)requests.Add(Resources.LoadAsync<Texture2D>("Prepared/Balls/coat-"+style+"-"+color));}
                 while(true){int done=0;float progress=0;foreach(var request in requests){if(request.isDone)done++;progress+=request.progress;}PinPopSplash.Instance?.SetProgress(.12f+.40f*progress/requests.Count,"Renkler hazırlanıyor…");if(done==requests.Count)break;yield return null;}
@@ -153,7 +155,7 @@ namespace PinPop
             gameObject.AddComponent<HtmlPhysicsContacts>();
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;RenderSettings.ambientSkyColor=Art.Hex("E5CBD5")*.9f;RenderSettings.ambientEquatorColor=Color.Lerp(Art.Hex("E5CBD5"),Art.Hex("536352"),.5f)*.9f;RenderSettings.ambientGroundColor=Art.Hex("536352")*.9f;
             RenderSettings.fog=true;RenderSettings.fogColor=Art.Hex("918499");RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=38;RenderSettings.fogEndDistance=100;
-            Camera=new GameObject("Game camera").AddComponent<Camera>();Camera.tag="MainCamera";Camera.nearClipPlane=.1f;Camera.farClipPlane=150;Camera.backgroundColor=Art.Hex("5A4864");Camera.clearFlags=CameraClearFlags.SolidColor;Camera.gameObject.AddComponent<AudioListener>();htmlLook=Camera.gameObject.AddComponent<HtmlLook>();
+            Camera=new GameObject("Game camera").AddComponent<Camera>();Camera.enabled=!PinPopSplash.Visible;Camera.tag="MainCamera";Camera.nearClipPlane=.1f;Camera.farClipPlane=150;Camera.backgroundColor=Art.Hex("5A4864");Camera.clearFlags=CameraClearFlags.SolidColor;Camera.gameObject.AddComponent<AudioListener>();htmlLook=Camera.gameObject.AddComponent<HtmlLook>();
             var light=new GameObject("HTML sun").AddComponent<Light>();light.type=LightType.Directional;light.intensity=1f;light.color=Art.Hex("FFDDB6");light.transform.rotation=Quaternion.LookRotation(new Vector3(9,-19,12));light.shadows=LightShadows.Soft;light.shadowStrength=1;light.shadowBias=.025f;light.shadowNormalBias=.025f;light.shadowCustomResolution=4096;
             QualitySettings.pixelLightCount=2;QualitySettings.shadowResolution=ShadowResolution.VeryHigh;QualitySettings.shadows=ShadowQuality.All;QualitySettings.shadowDistance=45;QualitySettings.shadowCascades=4;QualitySettings.shadowCascade4Split=new Vector3(.20f,.45f,.70f);QualitySettings.antiAliasing=4;
             htmlWorld=new GameObject("HTML reference world").AddComponent<HtmlReferenceWorld>();htmlWorld.Model=this;htmlWorld.Build();tableRoot=htmlWorld.Table;

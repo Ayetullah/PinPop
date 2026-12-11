@@ -132,7 +132,10 @@ namespace PinPop {
     var help=GameObject.Find("How to play").GetComponentInChildren<CarnivalPopup>();
     Check(game.Hud.HelpVisible&&help!=null&&!help.Stage.Find("Level chip").gameObject.activeSelf&&!help.Stage.Find("Balance chip").gameObject.activeSelf,"How to Play opens from home settings and hides its level and balance");
     Check(GameObject.Find("How to play").GetComponent<Image>().color==FestivalArt.NightShade(.72f),"How to Play uses the festival purple shade");
-    Capture("help-"+size.x);Click("HELP_CLOSE");yield return ReviewNavigationWipe("help-exit-"+size.x);yield return FinishNavigation();
+    Capture("help-"+size.x);Click("HELP_CLOSE");
+    Check(!game.Hud.NavigationBusy&&game.Hud.HelpVisible&&game.Paused,"How to Play starts a local fade while input remains paused");
+    yield return new WaitForSecondsRealtime(.25f);
+    Check(!game.Hud.HelpVisible&&game.Hud.SettingsVisible&&game.Paused,"How to Play fades back to paused settings without a page transition");
     Click("CLOSE_SETTINGS");yield return FinishNavigation();
    }
    Size(new Vector2Int(390,844));

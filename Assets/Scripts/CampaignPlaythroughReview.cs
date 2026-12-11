@@ -80,6 +80,8 @@ namespace PinPop {
        PressCampaignButton(adventure.ModalVisible?"ADVENTURE_CLOSE":"HELP_CLOSE");
        yield return null;
        while(game.Hud.NavigationBusy)yield return null;
+       float helpCloseDeadline=Time.realtimeSinceStartup+1;
+       while(game.Hud.HelpVisible&&Time.realtimeSinceStartup<helpCloseDeadline)yield return null;
        continue;
       }
       if(game.Moves<=2)UseCampaignHelper(3);

@@ -52,6 +52,8 @@ namespace PinPop {
     var pointer=new UnityEngine.EventSystems.PointerEventData(events){position=(low+high)*.5f,button=UnityEngine.EventSystems.PointerEventData.InputButton.Left};var hits=new List<UnityEngine.EventSystems.RaycastResult>();Canvas.ForceUpdateCanvases();events.RaycastAll(pointer,hits);var target=hits.Count>0?UnityEngine.EventSystems.ExecuteEvents.GetEventHandler<UnityEngine.EventSystems.IPointerClickHandler>(hits[0].gameObject):null;
     int moves=game.Moves,balance=game.Coins;var queue=game.Queue.ToArray();
     if(target==null||target!=button)report.errors.Add("Tutorial close cross did not receive the pointer in scene "+step);else UnityEngine.EventSystems.ExecuteEvents.Execute(target,pointer,UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+    float dismissBy=Time.realtimeSinceStartup+1;
+    while(game.Hud.HelpVisible&&Time.realtimeSinceStartup<dismissBy)yield return null;
     bool unchanged=game.Moves==moves&&game.Coins==balance&&game.Queue.Count==queue.Length;for(int i=0;i<queue.Length&&unchanged;i++)unchanged=queue[i]==game.Queue[i];
     if(game.Hud.HelpVisible||game.Paused||!unchanged)report.errors.Add("Closing tutorial did not resume unchanged gameplay in scene "+step);game.Hud.CloseOverlays();
    }

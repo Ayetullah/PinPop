@@ -12,7 +12,7 @@ namespace PinPop {
   RectTransform art,progressFill;
   SplashStrike strike;
   float started;
-  bool reduced,exiting;
+  bool reduced,exiting,quiet;
   public float Progress=>Mathf.Clamp01((Time.unscaledTime-started)/Duration);
 
   public void Build(Font font){
@@ -37,18 +37,22 @@ namespace PinPop {
    art.localScale=new Vector3(scale,scale,1);
   }
 
-  public void Show(int level,bool reduceMotion,float shownAt){
-   started=shownAt;reduced=reduceMotion;exiting=false;loading.alpha=strike.Artwork.alpha=1;
+  public void Show(int level,bool reduceMotion,float shownAt,bool quietEntry=false){
+   started=shownAt;reduced=reduceMotion;quiet=quietEntry;exiting=false;
+   art.gameObject.SetActive(!quiet);
+   loading.alpha=strike.Artwork.alpha=1;
    gameObject.SetActive(true);transform.SetAsLastSibling();Apply();
   }
 
   public IEnumerator Finish(){
    exiting=true;
-   const float clearArtwork=.10f;
+   float clearArtwork=quiet?0:.10f;
    fade.alpha=1;
    for(float age=0;age<ExitDuration;age+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
-    float graphics=1-Mathf.SmoothStep(0,1,age/clearArtwork);
-    loading.alpha=strike.Artwork.alpha=graphics;
+    if(!quiet){
+     float graphics=1-Mathf.SmoothStep(0,1,age/clearArtwork);
+     loading.alpha=strike.Artwork.alpha=graphics;
+    }
     fade.alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(clearArtwork,ExitDuration,age));
     yield return null;
    }
@@ -58,9 +62,10 @@ namespace PinPop {
   void Update(){Apply();}
   void Apply(){
    if(fade==null)return;
-   Fit();
    float p=Progress;
    if(!exiting)fade.alpha=reduced?1:Mathf.SmoothStep(0,1,p*Duration/CoverDuration);
+   if(quiet)return;
+   Fit();
    progressFill.sizeDelta=new Vector2(195*p,7);
    strike.Sample((reduced?1:p)*SplashStrike.Duration,!reduced);
   }

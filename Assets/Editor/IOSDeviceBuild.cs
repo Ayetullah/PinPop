@@ -51,7 +51,7 @@ public static class IOSDeviceBuild
             scenes = new[] { ScenePath }, locationPathName = output,
             target = BuildTarget.iOS, options = options
         });
-        if (report.summary.result != BuildResult.Succeeded) throw new InvalidOperationException("iOS export failed: " + report.summary.result);
+        ValidateBuildReport(report);
         ValidateExport(output);
         Debug.Log("PINPOP: iOS development Xcode project exported to " + output);
     }
@@ -73,13 +73,26 @@ public static class IOSDeviceBuild
         var options = BuildOptions.None;
         if (File.Exists(PBXProject.GetPBXProjectPath(output))) options |= BuildOptions.AcceptExternalModificationsToPlayer;
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = output, target = BuildTarget.iOS, options = options });
-        if (report.summary.result != BuildResult.Succeeded) throw new InvalidOperationException("Release candidate export failed");
+        ValidateBuildReport(report);
         ValidateExport(output);
         string boot = File.ReadAllText(Path.Combine(output,"Data/boot.config"));
         if (boot.Contains("player-connection-debug=1") || boot.Contains("wait-for-managed-debugger=1")) throw new InvalidOperationException("Development connection leaked into release candidate");
         Directory.CreateDirectory("Documentation");
         File.WriteAllText("Documentation/ios-release-candidate.json", "{\"developmentBuild\":false,\"scriptDebugging\":false,\"testAds\":true,\"liveAdsExcludedByUser\":true,\"nativeBuildPerformed\":false}");
         Debug.Log("PINPOP: Release candidate exported (test ads intentionally retained): " + output);
+    }
+
+    static void ValidateBuildReport(BuildReport report)
+    {
+        if (report.summary.result != BuildResult.Succeeded)
+            throw new BuildFailedException("iOS export failed: " + report.summary.result);
+
+        foreach (var step in report.steps)
+        foreach (var message in step.messages)
+        {
+            if (message.content.IndexOf("is missing or no valid script is attached", StringComparison.OrdinalIgnoreCase) >= 0)
+                throw new BuildFailedException("iOS export contains a missing scene or prefab script. " + message.content);
+        }
     }
 
     public static void ValidateSettings()

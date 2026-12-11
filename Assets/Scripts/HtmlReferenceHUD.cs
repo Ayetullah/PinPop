@@ -23,11 +23,12 @@ namespace PinPop {
   readonly Dictionary<string,ButtonData> buttonSpecs=new Dictionary<string,ButtonData>();
   readonly Dictionary<string,Sprite> sprites=new Dictionary<string,Sprite>();
   public Image[] NextBalls {get;private set;} public int[] NextColors {get;private set;}
-  Text instructions,toast,banner;BowlingTransition curtain;int transitionLevel;bool curtainShown;float curtainStarted;string overlay="";bool home=true,resultWin;float toastUntil;
+  Text instructions,toast,banner;BowlingTransition curtain;int transitionLevel;bool curtainShown,quietCurtain;float curtainStarted;string overlay="";bool home=true,resultWin;float toastUntil;
   Rect lastSafeArea;int width,height;float sx,sy,ox,oy;readonly Dictionary<string,Image> walletImages=new Dictionary<string,Image>();readonly Dictionary<string,int> coinDisplayed=new Dictionary<string,int>();readonly Dictionary<string,int> coinTargets=new Dictionary<string,int>();readonly Dictionary<string,Coroutine> coinAnimations=new Dictionary<string,Coroutine>();readonly Dictionary<string,Text[]> stars=new Dictionary<string,Text[]>();HtmlResultFX fireworks;
   static readonly Dictionary<string,string> Names=new Dictionary<string,string>{{"play","PLAY"},{"homeShop","HOME_SHOP"},{"homeTab","HOME_TAB"},{"homeSettings","HOME_SETTINGS"},{"settings","SETTINGS"},{"buySwap","BUY_SWAP"},{"gameShop","GAME_SHOP"},{"swap","SWAP"},{"closeSettings","CLOSE_SETTINGS"},{"sound","SOUND"},{"resume","RESUME"},{"restart","RESTART"},{"goHome","GO_HOME"},{"closeShop","CLOSE_SHOP"},{"shopBuy","SHOP_BUY"},{"continue","CONTINUE"},{"resultHome","RESULT_HOME"}};
   public bool HelpVisible=>overlay=="help";public bool ResultVisible=>overlay=="win"||overlay=="fail"||overlay=="featureProgress";public bool HomeVisible=>home;public bool SwapShopVisible=>overlay=="swapBuy";public bool ShopVisible=>overlay=="shop";public bool SettingsVisible=>overlay.StartsWith("settings")||overlay=="restart";
   bool building,languageDirty;
+  Coroutine helpFadeIn,helpFadeOut;
   public void Build(PinPopHUD controller,PinPopGame model){Initialize(controller,model);Rebuild();}
   public IEnumerator BuildAsync(PinPopHUD controller,PinPopGame model){Initialize(controller,model);yield return RebuildRoutine(true);}
   void Initialize(PinPopHUD controller,PinPopGame model){StartupTiming.Begin("HUD initialize");owner=controller;game=model;GameLocalization.Changed+=LanguageChanged;bundle=JsonUtility.FromJson<Bundle>(Resources.Load<TextAsset>("HtmlReference/ui").text);font=CrispUI.Regular;
@@ -50,7 +51,7 @@ namespace PinPop {
    StartupTiming.Begin("help construction");BuildHelp();StartupTiming.End();if(spread)yield return null;
    toast=Label("Toast",root,new RectData{x=profile.app.x+profile.app.w*.1f,y=profile.app.y+profile.app.h*.735f,w=profile.app.w*.8f,h=25},Mathf.RoundToInt(11*sx),Art.Hex("F7F2E4"),true);toast.alignment=TextAnchor.MiddleCenter;
    banner=Label("Banner",root,new RectData{x=profile.app.x,y=profile.app.y+profile.app.h*.28f,w=profile.app.w,h=70},Mathf.RoundToInt(36*sx),Art.Hex("FFF6DD"),true);banner.alignment=TextAnchor.MiddleCenter;
-   StartupTiming.Begin("shop construction");BuildEconomyUI();StartupTiming.End();if(spread)yield return null;var trayFrame=Frame("Smash Match collection",views["game"]);trayFrame.gameObject.AddComponent<HtmlMatchTrayUI>().Build(game,this,font,PanelSprite());if(spread)yield return null;StartupTiming.Begin("recovery construction");BuildRecoveryUI();StartupTiming.End();BuildAdPrivacyUI();BuildCarnivalFlow();if(spread)yield return null;curtain=CreateInactiveGraphic<BowlingTransition>("Loading curtain",root);curtain.rectTransform.anchorMin=Vector2.zero;curtain.rectTransform.anchorMax=Vector2.one;curtain.rectTransform.offsetMin=curtain.rectTransform.offsetMax=Vector2.zero;curtain.Build(font);var native=BuildCrispInterfaceRoutine(spread);while(native.MoveNext())yield return native.Current;views["game"].Find("Smash Match collection").gameObject.SetActive(true);if(curtainShown)curtain.Show(transitionLevel,game.ReducedMotion,curtainStarted);UpdateVisible();Refresh();if(helpStep>=0)views["help"].GetComponent<AnimatedHowTo>().RestoreProgress(helpStep,helpElapsed);if(overlay=="win"||overlay=="fail")Result(resultWin);building=false;
+   StartupTiming.Begin("shop construction");BuildEconomyUI();StartupTiming.End();if(spread)yield return null;var trayFrame=Frame("Smash Match collection",views["game"]);trayFrame.gameObject.AddComponent<HtmlMatchTrayUI>().Build(game,this,font,PanelSprite());if(spread)yield return null;StartupTiming.Begin("recovery construction");BuildRecoveryUI();StartupTiming.End();BuildAdPrivacyUI();BuildCarnivalFlow();if(spread)yield return null;curtain=CreateInactiveGraphic<BowlingTransition>("Loading curtain",root);curtain.rectTransform.anchorMin=Vector2.zero;curtain.rectTransform.anchorMax=Vector2.one;curtain.rectTransform.offsetMin=curtain.rectTransform.offsetMax=Vector2.zero;curtain.Build(font);var native=BuildCrispInterfaceRoutine(spread);while(native.MoveNext())yield return native.Current;views["game"].Find("Smash Match collection").gameObject.SetActive(true);if(curtainShown)curtain.Show(transitionLevel,game.ReducedMotion,curtainStarted,quietCurtain);UpdateVisible();Refresh();if(helpStep>=0)views["help"].GetComponent<AnimatedHowTo>().RestoreProgress(helpStep,helpElapsed);if(overlay=="win"||overlay=="fail")Result(resultWin);building=false;
   }
   readonly List<Button> adPrivacyButtons=new List<Button>();
   void BuildAdPrivacyUI(){adPrivacyButtons.Clear();foreach(string id in new[]{"settingsHome","settingsGame"}){var button=EconomyButton("AD_PRIVACY_"+id,views[id],InApp(160,id=="settingsHome"?680:735,280,44),"REKLAM TERCİHLERİ",()=>game.RewardedVideo.ShowPrivacyOptions());button.targetGraphic.color=Art.Hex("466C82");adPrivacyButtons.Add(button);}}
@@ -122,7 +123,28 @@ namespace PinPop {
   void HelpButton(string name,Transform parent,RectData rect,string value,UnityEngine.Events.UnityAction action){var image=Panel(name,parent,rect,Art.Hex("466C82"));image.sprite=PanelSprite(true);image.type=Image.Type.Simple;image.raycastTarget=true;var button=image.gameObject.AddComponent<Button>();button.targetGraphic=image;button.onClick.AddListener(action);var t=HelpText(name+" label",image.transform,new RectData{x=0,y=0,w=rect.w,h=rect.h},value,20,Art.Hex("FFF4DB"),true);t.rectTransform.anchorMin=Vector2.zero;t.rectTransform.anchorMax=Vector2.one;t.rectTransform.offsetMin=t.rectTransform.offsetMax=Vector2.zero;t.alignment=TextAnchor.MiddleCenter;t.fontSize=22;}
   void BuildHelp(){
    var frame=Frame("How to play",root);views["help"]=frame;var blocker=frame.gameObject.AddComponent<Image>();blocker.color=FestivalArt.NightShade(.72f);
-   frame.gameObject.AddComponent<AnimatedHowTo>().Build(game,this,font,PanelSprite(),()=>owner.Navigate(owner.CloseOverlays));
+   frame.gameObject.AddComponent<CanvasGroup>();
+   frame.gameObject.AddComponent<AnimatedHowTo>().Build(game,this,font,PanelSprite(),DismissHelp);
+  }
+
+  void DismissHelp(){
+   if(!HelpVisible||helpFadeOut!=null)return;
+   if(helpFadeIn!=null){StopCoroutine(helpFadeIn);helpFadeIn=null;}
+   if(game.ReducedMotion){owner.CloseOverlays();return;}
+   helpFadeOut=StartCoroutine(FadeHelpOut(views["help"].GetComponent<CanvasGroup>()));
+  }
+
+  IEnumerator FadeHelpOut(CanvasGroup group){
+   const float duration=.18f;
+   float from=group.alpha;
+   group.interactable=false;
+   for(float elapsed=0;elapsed<duration&&HelpVisible&&group!=null&&!game.ReducedMotion;elapsed+=Time.unscaledDeltaTime){
+    group.alpha=Mathf.Lerp(from,0,Mathf.SmoothStep(0,1,elapsed/duration));
+    yield return null;
+   }
+   helpFadeOut=null;
+   if(HelpVisible)owner.CloseOverlays();
+   if(group!=null){group.alpha=1;group.interactable=true;}
   }
 
   void OutsideBackground(){
@@ -165,7 +187,7 @@ namespace PinPop {
   public void Result(bool won){recoveryMessage="";resultWin=won;if(won)victoryWalletAmount=game.Finished&&game.Won?game.CoinsBeforeVictory:game.Coins;overlay=won?"win":"fail";UpdateVisible();Set(overlay+"/continue",won&&AdventureRules.FinalLevel(game.Level)?"HARİTAYA DÖN":won?"SONRAKİ BÖLÜM":"TEKRAR DENE");RefreshRecoveryUI();int earned=won?(game.BonusMoves>=2?3:game.BonusMoves==1?2:1):0;if(stars.TryGetValue(overlay,out var list))for(int i=0;i<3;i++){list[i].text=i<earned?"★":"☆";StartCoroutine(StarReveal(list[i].transform,i));}FadeOverlay(views[overlay]);if(won){NativeResult();fireworks.Restart();}}
   public void HideResult(){if(overlay=="win"||overlay=="fail"||overlay=="featureProgress")overlay="";UpdateVisible();}public void Toast(string text,float seconds){toast.text=text;toastUntil=Time.unscaledTime+seconds;}public void Banner(string text){if(game.ReducedMotion)return;banner.text=text;StartCoroutine(ClearBanner());}IEnumerator ClearBanner(){yield return new WaitForSecondsRealtime(.7f);banner.text="";}
   public System.Collections.IEnumerator FinishCurtain(){if(curtain!=null)yield return curtain.Finish();curtainShown=false;if(curtain!=null)curtain.gameObject.SetActive(false);}
-  public void Curtain(bool show,int level=-1){if(show&&!curtainShown)curtainStarted=Time.unscaledTime;curtainShown=show;if(level>=0)transitionLevel=level;if(show)curtain.Show(transitionLevel,game.ReducedMotion,curtainStarted);else curtain.gameObject.SetActive(false);}public void PopQueue(){if(game.ReducedMotion)return;foreach(var b in NextBalls)if(b.gameObject.activeSelf)StartCoroutine(Pop(b.transform));}IEnumerator Pop(Transform t){for(float x=0;x<.18f;x+=Time.unscaledDeltaTime){if(t==null)yield break;if(game.ReducedMotion)break;t.localScale=Vector3.one*(1+Mathf.Sin(x/.18f*Mathf.PI)*.12f);yield return null;}if(t!=null)t.localScale=Vector3.one;}
+  public void Curtain(bool show,int level=-1,bool quietEntry=false){if(show&&!curtainShown){curtainStarted=Time.unscaledTime;quietCurtain=quietEntry;}curtainShown=show;if(level>=0)transitionLevel=level;if(show)curtain.Show(transitionLevel,game.ReducedMotion,curtainStarted,quietCurtain);else curtain.gameObject.SetActive(false);}public void PopQueue(){if(game.ReducedMotion)return;foreach(var b in NextBalls)if(b.gameObject.activeSelf)StartCoroutine(Pop(b.transform));}IEnumerator Pop(Transform t){for(float x=0;x<.18f;x+=Time.unscaledDeltaTime){if(t==null)yield break;if(game.ReducedMotion)break;t.localScale=Vector3.one*(1+Mathf.Sin(x/.18f*Mathf.PI)*.12f);yield return null;}if(t!=null)t.localScale=Vector3.one;}
   HtmlResultFX CreateResultFX(Transform parent,Rect card){
    var fx=CreateInactiveGraphic<HtmlResultFX>("Victory fireworks",parent);
    Place(fx.rectTransform,profile.app);
@@ -180,7 +202,11 @@ namespace PinPop {
   void DisplayCoin(string id,Text label,int value){coinDisplayed[id]=value;label.text=id=="shop/shopCoins"?GameLocalization.Format("Coin: <b>{0}</b>",PinPopEconomy.Compact(value)):PinPopEconomy.Compact(value);if(id=="shop/shopCoins")ReflowShop();else LayoutWallet(id,value);}
   void SetCoin(string id,int target){if(!fields.TryGetValue(id,out var label))return;if(!coinDisplayed.ContainsKey(id)){coinTargets[id]=target;DisplayCoin(id,label,target);return;}if(coinTargets.TryGetValue(id,out int previous)&&previous==target)return;coinTargets[id]=target;if(coinAnimations.TryGetValue(id,out var old)&&old!=null)StopCoroutine(old);if(game.ReducedMotion){DisplayCoin(id,label,target);return;}coinDisplayed.TryGetValue(id,out int from);coinAnimations[id]=StartCoroutine(Counter(id,label,from,target));}
   IEnumerator Counter(string id,Text label,int from,int target){for(float t=0;t<.45f;t+=Time.unscaledDeltaTime){if(label==null)yield break;if(game.ReducedMotion)break;DisplayCoin(id,label,Mathf.RoundToInt(Mathf.Lerp(from,target,1-Mathf.Pow(1-t/.45f,3))));yield return null;}if(label!=null)DisplayCoin(id,label,target);}
-  void FadeOverlay(RectTransform view){var group=view.GetComponent<CanvasGroup>()??view.gameObject.AddComponent<CanvasGroup>();StartCoroutine(Fade(group));}
+  void FadeOverlay(RectTransform view){
+   var group=view.GetComponent<CanvasGroup>()??view.gameObject.AddComponent<CanvasGroup>();
+   var animation=StartCoroutine(Fade(group));
+   if(view==views["help"])helpFadeIn=animation;
+  }
   IEnumerator Fade(CanvasGroup group){if(!game.ReducedMotion)for(float t=0;t<.18f;t+=Time.unscaledDeltaTime){if(group==null)yield break;if(game.ReducedMotion)break;group.alpha=t/.18f;yield return null;}if(group!=null)group.alpha=1;}
   IEnumerator StarReveal(Transform star,int index){if(game.ReducedMotion){star.localScale=Vector3.one;yield break;}star.localScale=Vector3.zero;yield return new WaitForSecondsRealtime(.15f+index*.15f);for(float t=0;t<.5f;t+=Time.unscaledDeltaTime){if(star==null)yield break;if(game.ReducedMotion)break;float p=t/.5f;star.localScale=Vector3.one*(1+2.18f*Mathf.Pow(p-1,3)+1.18f*Mathf.Pow(p-1,2));yield return null;}if(star!=null)star.localScale=Vector3.one;}
   public void RescueEffect(){if(!game.ReducedMotion&&fields.TryGetValue("game/moves",out var moves))StartCoroutine(Pop(moves.transform));Banner("+3 HAMLE!");}

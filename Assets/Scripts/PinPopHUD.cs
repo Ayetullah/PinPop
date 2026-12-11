@@ -30,15 +30,28 @@ if(game.Level!=0||game.InMenu||game.Transitioning||game.Finished||PlayerPrefs.Ge
   public void PlayLevel(int level){if(!game.Transitioning&&(game.RewardedVideo==null||!game.RewardedVideo.Busy))StartCoroutine(Load(AdventureRules.ClampLevel(level)));}
   IEnumerator Load(int level)
   {
-   game.CancelPull();game.StopAllCoroutines();Time.timeScale=0;game.Transitioning=true;view.Curtain(true,level);
+   bool fromMenu=game.InMenu;
+   bool firstPlay=fromMenu&&level==0&&game.HighestLevel==0&&PlayerPrefs.GetInt(TutorialSeenKey,0)==0;
+   bool reuseBoard=fromMenu&&game.Level==level&&!game.Finished&&!game.Busy&&game.Cleared==0
+    &&game.Moves==PinPopEconomy.MoveBudget(level);
+   float hold=firstPlay?BowlingTransition.CoverDuration:BowlingTransition.Duration;
+   game.CancelPull();game.StopAllCoroutines();Time.timeScale=0;game.Transitioning=true;
+   view.Curtain(true,level,firstPlay);
    // Present the curtain before building the next board. Reduced motion changes animation, not readability.
    yield return new WaitForEndOfFrame();
    float presentedAt=Time.realtimeSinceStartup;
    yield return new WaitForSecondsRealtime(BowlingTransition.CoverDuration);
    yield return new WaitForEndOfFrame();
-   yield return game.LoadLevelAsync(level);game.SetMenu(false);view.Home(false);
-   while(Time.realtimeSinceStartup-presentedAt<BowlingTransition.Duration)yield return null;
-   game.AnimateEntrance();yield return view.FinishCurtain();game.Transitioning=false;
+   if(!reuseBoard)yield return game.LoadLevelAsync(level);
+   game.SetMenu(false);
+   view.Home(false);
+   if(!fromMenu)game.AnimateEntrance();
+   while(Time.realtimeSinceStartup-presentedAt<hold)yield return null;
+   // Render the settled camera and board behind the opaque cover before revealing them.
+   yield return new WaitForEndOfFrame();
+   yield return view.FinishCurtain();
+   if(firstPlay)yield return new WaitForSecondsRealtime(.25f);
+   game.Transitioning=false;
    if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
    game.PlayEntryChime();view.Refresh();
    if(!TryShowFirstPlayHelp())game.GetComponent<AdventureHUD>().ShowEntryLesson();

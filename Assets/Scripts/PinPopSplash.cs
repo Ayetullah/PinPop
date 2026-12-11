@@ -21,11 +21,13 @@ namespace PinPop {
   public bool Failed {get;private set;}
   public string CurrentStage {get;private set;}="Opening";
   public float DisplaySeconds=>firstPaint<0?0:Time.realtimeSinceStartup-firstPaint;
-  public float AnimationSeconds=>DisplaySeconds;
-  public bool AnimationFinished=>DisplaySeconds>=AnimationDuration;
+  public float AnimationSeconds=>animationSeconds;
+  public bool AnimationFinished=>AnimationSeconds>=AnimationDuration;
   public float ShownProgress {get;private set;}
 
-  float firstPaint=-1,readyPaint=-1,fadeStarted=-1;
+  float firstPaint=-1,readyPaint=-1;
+  float animationSeconds,lastSample=-1,loadProgress,revealElapsed;
+  bool revealing;
   int fittedWidth,fittedHeight;
   bool editorPreview;
   RectTransform art,loadFill;
@@ -56,7 +58,8 @@ namespace PinPop {
    if(!preview){Instance=this;DontDestroyOnLoad(gameObject);}
    SplashCamera=gameObject.AddComponent<Camera>();
    SplashCamera.depth=100;
-   SplashCamera.clearFlags=CameraClearFlags.Depth;
+   SplashCamera.clearFlags=CameraClearFlags.SolidColor;
+   SplashCamera.backgroundColor=Art.Hex(LaunchBackgroundHex);
    SplashCamera.cullingMask=1<<27;
    SplashCamera.orthographic=true;
    SplashCamera.orthographicSize=5;
@@ -107,13 +110,24 @@ namespace PinPop {
   }
 
   void Sample(float seconds){
-   strike.Sample(seconds);
-   ShownProgress=Mathf.Clamp01(seconds/AnimationDuration);
+   float pose=Mathf.Min(seconds,AnimationDuration);
+   if(pose!=lastSample){
+    strike.Sample(pose);
+    lastSample=pose;
+   }
+   float progress=editorPreview||Failed?Mathf.Clamp01(seconds/AnimationDuration):
+    Ready?1:.7f*Mathf.Clamp01(seconds/AnimationDuration)+.3f*loadProgress;
+   if(progress==ShownProgress&&seconds>0)return;
+   ShownProgress=progress;
    loadFill.sizeDelta=new Vector2(195*ShownProgress,7);
    loadFill.gameObject.SetActive(ShownProgress>.001f);
   }
 
-  public void SetProgress(float value,string message){if(!Failed&&!Ready)CurrentStage=message;}
+  public void SetProgress(float value,string message){
+   if(Failed||Ready)return;
+   loadProgress=Mathf.Max(loadProgress,Mathf.Clamp01(value));
+   CurrentStage=message;
+  }
   public void MarkReady(RectTransform title,Camera camera){
    if(Failed)return;
    if(title!=null&&camera!=null){
@@ -124,7 +138,8 @@ namespace PinPop {
   }
 
   void BeginHomeReveal(){
-   fadeStarted=Time.realtimeSinceStartup;
+   revealing=true;
+   SplashCamera.clearFlags=CameraClearFlags.Depth;
    cover.color=Color.clear;
    if(homeFirstLetter==null)return;
    var title=homeFirstLetter.parent;
@@ -160,10 +175,14 @@ namespace PinPop {
    if(art==null||editorPreview)return;
    if(fittedWidth!=CrispUI.Width||fittedHeight!=CrispUI.Height)Fit();
    if(EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&!Failed)EventSystem.current.SetSelectedGameObject(null);
+   // A slow frame cannot skip the impact beat or the pin's landing.
+   if(firstPaint>=0&&!Failed&&!AnimationFinished)
+    animationSeconds=Mathf.Min(AnimationDuration,animationSeconds+Mathf.Min(Time.unscaledDeltaTime,.05f));
    Sample(Failed?AnimationDuration:AnimationSeconds);
    if(!Ready||Failed||readyPaint<0||ReadyDisplaySeconds<MinimumDuration||!AnimationFinished)return;
-   if(fadeStarted<0)BeginHomeReveal();
-   float elapsed=Time.realtimeSinceStartup-fadeStarted;
+   if(!revealing)BeginHomeReveal();
+   else revealElapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f);
+   float elapsed=revealElapsed;
    loadingFade.alpha=1-Mathf.SmoothStep(0,1,elapsed/LoadingFadeDuration);
    strike.SceneArtwork.alpha=1-Mathf.SmoothStep(0,1,elapsed/BowlingSceneFadeDuration);
    MoveWordmark(Mathf.SmoothStep(0,1,elapsed/WordmarkTravelDuration));
@@ -192,8 +211,12 @@ namespace PinPop {
   }
   void Retry(){
    Failed=Ready=false;
-   firstPaint=readyPaint=fadeStarted=-1;
+   firstPaint=readyPaint=-1;
+   animationSeconds=loadProgress=revealElapsed=0;
+   revealing=false;
+   lastSample=-1;
    fade.alpha=loadingFade.alpha=1;
+   SplashCamera.clearFlags=CameraClearFlags.SolidColor;
    cover.color=Art.Hex(LaunchBackgroundHex);
    Sample(0);
    retry.gameObject.SetActive(false);
