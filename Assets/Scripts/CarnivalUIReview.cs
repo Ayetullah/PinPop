@@ -61,7 +61,8 @@ namespace PinPop {
    Check(GameObject.Find("Linked trio progress").GetComponent<Text>().text=="LINKED TRIO · 100%","Feature progress is inline on the victory card");
    Check(game.Won&&game.Coins==prior+reward,"Victory credits its reward once");
    Capture("success-real");Click("CONTINUE");
-   yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);
+   yield return new WaitForSecondsRealtime(HtmlReferenceHUD.VictoryRewardDuration);
+   while(game.Transitioning)yield return null;
    Check(game.Level==6&&!game.Transitioning&&game.Coins==prior+reward&&FindPopup("Progress")==null,"Next Level goes directly to level 7 without a teaser or duplicate reward");
    game.GetComponent<AdventureHUD>().ShowNextLesson();yield return new WaitForSecondsRealtime(.2f);Check(FindPopup("Unlock")!=null,"Level 7 presents the new linked-triple unlock");Capture("unlock-real");game.GetComponent<AdventureHUD>().Close();
    game.Hud.ShowSettings();yield return null;Click("RESTART");yield return null;int beforeAttempt=game.AttemptId;Click("CONFIRM_RESTART");yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);Check(game.AttemptId==beforeAttempt+1&&game.Level==6&&!game.Paused,"Confirmed restart starts exactly one new attempt");

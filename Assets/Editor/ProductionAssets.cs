@@ -7,18 +7,19 @@ using UnityEngine;
 using PinPop;
 
 public sealed class ProductionAssets : IPreprocessBuildWithReport {
+ const string WorldSource="Assets/Editor/WorldSource/scene.json";
  const string Root="Assets/Resources/Prepared";
  public int callbackOrder=>-100;
  public void OnPreprocessBuild(BuildReport report){Prepare();}
  [MenuItem("PinPop/Prepare production assets")]
  public static void Prepare(){
   Directory.CreateDirectory(Root);AssetDatabase.Refresh();
-  string hash=AssetDatabase.GetAssetDependencyHash("Assets/Resources/HtmlReference/scene.json") + ":cart-lathe-v4-compact-meshes";
+  string hash=AssetDatabase.GetAssetDependencyHash(WorldSource) + ":cart-lathe-v5-compact-meshes";
   string stamp=Root+"/world-version.txt";
   if(!File.Exists(Root+"/World.prefab")||!File.Exists(stamp)||File.ReadAllText(stamp)!=hash){
    var obj=new GameObject("Prepared carnival world");
    try {
-    var source=obj.AddComponent<HtmlReferenceWorld>();source.BuildSource();
+    var source=obj.AddComponent<HtmlReferenceWorld>();source.BuildSource(AssetDatabase.LoadAssetAtPath<TextAsset>(WorldSource));
     int id=0;var filters=obj.GetComponentsInChildren<MeshFilter>(true);foreach(var mesh in filters.Select(x=>x.sharedMesh).Distinct().ToArray()){var saved=(Mesh)Save(mesh,"mesh-"+id++);foreach(var filter in filters)if(filter.sharedMesh==mesh)filter.sharedMesh=saved;}
     id=0;var renderers=obj.GetComponentsInChildren<Renderer>(true);var geometry=obj.GetComponent<PreparedWorld>();foreach(var mat in renderers.SelectMany(x=>x.sharedMaterials).Distinct().ToArray()){var saved=(Material)Save(mat,"surface-"+id++);if(geometry.Plaque==mat)geometry.Plaque=saved;foreach(var renderer in renderers){var assigned=renderer.sharedMaterials;for(int j=0;j<assigned.Length;j++)if(assigned[j]==mat)assigned[j]=saved;renderer.sharedMaterials=assigned;}}
     Object.DestroyImmediate(source);PrefabUtility.SaveAsPrefabAsset(obj,Root+"/World.prefab");File.WriteAllText(stamp,hash);

@@ -5,12 +5,13 @@ using UnityEngine.EventSystems;
 
 namespace PinPop
 {
-    public sealed class PinPopGame : MonoBehaviour, IPinEvents, IBowlingContactEvents, IMatchTrayState, IPopupPresentation, IAudioSettings, IRewardContinuation, IAdventureBoard, IAdventureWallet, IBowlingControls, ILevelTravelSession, IHudSession, IAudioPlaybackState
+    public sealed class PinPopGame : MonoBehaviour, IPinEvents, IBowlingContactEvents, IMatchTrayState, IPopupPresentation, IAudioSettings, IRewardContinuation, IAdventureBoard, IAdventureWallet, IBowlingControls, IHudNavigationSession, IHudSession, IAudioPlaybackState
     {
         public PinPopAdventure Adventure {get;private set;}
         public bool Initialized {get;private set;}
         public int HighestLevel=>wallet.HighestLevel;
-        public readonly List<PinTarget> Pins = new List<PinTarget>();
+        readonly BowlingPinRack pinRack = new BowlingPinRack();
+        public List<PinTarget> Pins => pinRack.Pins;
         readonly BoardBallQueue boardQueue = new BoardBallQueue();
         public List<int> Queue => boardQueue.Colors;
         public int Level { get; private set; }
@@ -53,21 +54,22 @@ namespace PinPop
         bool IBowlingContactEvents.ShotRainbow => Adventure?.ShotRainbow ?? false;
         Rect IPopupPresentation.PopupViewport => Hud == null ? default : Hud.PopupViewport;
 
-        IReadOnlyList<int> IHudSession.Queue => Queue;
-        int IHudSession.LastChest => Adventure?.LastChest ?? 0;
-        int IHudSession.LastChestCoins => Adventure?.LastChestCoins ?? 0;
-        bool IHudSession.LinkedTrioIntroduced => Adventure!=null&&(Adventure.Data.lessons&(1<<7))!=0;
-        bool IHudSession.HelpersReady => Adventure!=null;
-        bool IHudSession.RewardedPrivacyRequired => RewardedVideo?.PrivacyRequired ?? false;
-        bool IHudSession.RewardedVideoBusy => RewardedVideoBusy;
+        IReadOnlyList<int> IHudBoard.Queue => Queue;
+        int IHudAdventure.LastChest => Adventure?.LastChest ?? 0;
+        int IHudAdventure.LastChestCoins => Adventure?.LastChestCoins ?? 0;
+        bool IHudAdventure.LinkedTrioIntroduced => Adventure!=null&&(Adventure.Data.lessons&(1<<7))!=0;
+        bool IHudAdventure.HelpersReady => Adventure!=null;
+        bool IHudRewardedVideo.RewardedPrivacyRequired => RewardedVideo?.PrivacyRequired ?? false;
+        bool IHudRewardedVideo.RewardedVideoBusy => RewardedVideoBusy;
+        bool IHudNavigationSession.RewardedVideoBusy => RewardedVideoBusy;
         bool IAudioPlaybackState.RewardedVideoBusy => RewardedVideoBusy;
         bool RewardedVideoBusy => RewardedVideo?.Busy ?? false;
-        int IHudSession.BoosterStock(int id) => Adventure?.Data.stock[id] ?? 0;
-        void IHudSession.ShowMap() => GetComponent<AdventureHUD>().ShowMap();
-        void IHudSession.ShowBooster(int id) => GetComponent<AdventureHUD>().ShowBooster(id);
-        void IHudSession.ShowRewardedPrivacy() => RewardedVideo?.ShowPrivacyOptions();
-        void IHudSession.WatchRewardedVideo() => RewardedVideo?.Watch();
-        void IHudSession.SetModalBlur(float value) => arena.Framing.ModalBlur=value;
+        int IHudAdventure.BoosterStock(int id) => Adventure?.Data.stock[id] ?? 0;
+        void IHudAdventure.ShowMap() => GetComponent<AdventureHUD>().ShowMap();
+        void IHudAdventure.ShowBooster(int id) => GetComponent<AdventureHUD>().ShowBooster(id);
+        void IHudRewardedVideo.ShowRewardedPrivacy() => RewardedVideo?.ShowPrivacyOptions();
+        void IHudRewardedVideo.WatchRewardedVideo() => RewardedVideo?.Watch();
+        void IHudBoard.SetModalBlur(float value) => arena.Framing.ModalBlur=value;
 
         void IBowlingContactEvents.IgnoreStandingPins(Collider ball)
         {
@@ -102,14 +104,14 @@ namespace PinPop
         public const float LaunchLimit=3.65f;
         float launchX;
         public Vector3 LaunchPosition=>new Vector3(launchX,Launch.y,Launch.z);
-        public bool IsPositioning=>dragging&&positioning;
+        public bool IsPositioning=>pull.Active&&pull.Positioning;
         public bool SetLaunchX(float x){
             if(InMenu||Transitioning||Paused||Busy||Finished||Moves<=0||!Finite(x))return false;
             float next=Mathf.Clamp(x,-LaunchLimit,LaunchLimit),delta=next-launchX;launchX=next;Aim+=Vector3.right*delta;
             if(readyBall!=null)readyBall.position=LaunchPosition;return true;
         }
         public Vector3 Aim { get; private set; } = new Vector3(0, .43f, 2);
-        Transform levelRoot, readyBall;
+        Transform readyBall;
         BowlingArena arena;
         int shotCleared;
         BowlingTrajectory trajectory;
@@ -123,16 +125,12 @@ namespace PinPop
         [Range(1,179)] public float HomeFieldOfView=40;
         float impactCooldown,matchWinDelay;
         HtmlGameAudio sound;
-        bool dragging,positioning,gestureChosen;
-        float gestureStartX;
-        int pointerId = -1;
-        public float PullPower { get; private set; }
+        readonly BowlingPull pull = new BowlingPull();
+        public float PullPower => pull.Power;
         public float LastShotPower { get; private set; }
-        public bool IsPulling => dragging;
+        public bool IsPulling => pull.Active;
         public bool KeyboardAiming=>keyboardAim&&!Busy&&!Finished&&!InMenu;
-        public float DisplayPower=>dragging?PullPower:KeyboardAiming?keyboardPower:0;
-        Vector2 pullAnchor;
-        Vector3 pullOrigin;
+        public float DisplayPower=>pull.Active?PullPower:KeyboardAiming?keyboardPower:0;
         float keyboardPower = .7f;
         bool keyboardAim;
         System.Collections.IEnumerator Start()
@@ -149,7 +147,7 @@ namespace PinPop
             yield return WarmStartupAssets();
             PinPopSplash.Instance?.SetProgress(.56f,"Lunapark kuruluyor…");StartupTiming.Begin("world construction");BuildWorld();StartupTiming.End();
             PinPopSplash.Instance?.SetProgress(.62f,"Masa hazırlanıyor…");yield return null;
-            PinPopSplash.Instance?.SetProgress(.64f,"Arayüz hazırlanıyor…");MatchTray=gameObject.AddComponent<PinPopMatchTray>();MatchTray.Build(this);MatchTray.Matched+=(item,combo)=>StartCoroutine(PlayTrayMatch(combo));MatchTray.Landed+=slot=>sound.Tone(523.25f*Mathf.Pow(2,new int[]{0,2,4,7,9,12,14,16,19,21,24,26,28}[Mathf.Clamp(slot,0,12)]/12f),.12f); Hud = gameObject.AddComponent<PinPopHUD>(); yield return Hud.BuildAsync(this,preferences);
+            PinPopSplash.Instance?.SetProgress(.64f,"Arayüz hazırlanıyor…");MatchTray=gameObject.AddComponent<PinPopMatchTray>();MatchTray.Build(this);MatchTray.Matched+=(item,combo)=>StartCoroutine(PlayTrayMatch(combo));MatchTray.Landed+=slot=>sound.Tone(523.25f*Mathf.Pow(2,new int[]{0,2,4,7,9,12,14,16,19,21,24,26,28}[Mathf.Clamp(slot,0,12)]/12f),.12f); Hud = gameObject.AddComponent<PinPopHUD>(); yield return Hud.BuildAsync(this,this,preferences,()=>GetComponent<AdventureHUD>().ShowEntryLesson());
             PinPopSplash.Instance?.SetProgress(.78f,"Festival hazırlanıyor…");yield return null;
             StartupTiming.Begin("economy and adventure");ReloadSettings();
             ReloadEconomy();
@@ -157,7 +155,9 @@ namespace PinPop
             Adventure=gameObject.AddComponent<PinPopAdventure>();Adventure.Build(this,this,new PlayerAdventureStore(),Hud.Toast);gameObject.AddComponent<AdventureHUD>().Build(this);StartupTiming.End();
             PinPopSplash.Instance?.SetProgress(.86f,"Masa hazırlanıyor…");yield return LoadLevelAsync(Mathf.Max(0,Mathf.Max(preferences.LegacyLevel,HighestLevel)));
             StartupTiming.Begin("home reveal");SetMenu(true); Hud.ShowHome();Camera.enabled=true;Initialized=true;StartupTiming.End();
-            yield return null;StartupTiming.Begin("first home canvas");Canvas.ForceUpdateCanvases();StartupTiming.End();yield return new WaitForEndOfFrame();
+            // Wait for the first naturally rendered menu frame under the splash.
+            yield return null;
+            yield return new WaitForEndOfFrame();
             PinPopSplash.Instance?.MarkReady(GetComponent<HtmlReferenceHUD>().HomeTitle,Hud.UICamera);
             Debug.Log("PINPOP: Startup complete; home ready, level="+Level);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -198,6 +198,8 @@ namespace PinPop
             aimGuide=new BowlingAimGuide(transform,Camera);
             sound=gameObject.AddComponent<HtmlGameAudio>();sound.Build(this);
         }
+        void ILevelTravelSession.SetTransitioning(bool transitioning) => Transitioning = transitioning;
+
         void ILevelTravelSession.SuspendForTravel()
         {
             CancelPull();
@@ -216,29 +218,18 @@ namespace PinPop
             foreach (var ball in FindObjectsByType<BowlingBall>(FindObjectsSortMode.None)) Destroy(ball.gameObject);
             foreach (var fx in FindObjectsByType<BallDespawnFX>(FindObjectsSortMode.None)) Destroy(fx.gameObject);
             foreach(var ring in FindObjectsByType<HtmlImpactRing>(FindObjectsSortMode.None))Destroy(ring.gameObject);foreach(var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))Destroy(ps.gameObject);
-            if (levelRoot != null) { levelRoot.gameObject.SetActive(false); Destroy(levelRoot.gameObject); }
             if (readyBall != null) Destroy(readyBall.gameObject);
-            launchX=0;positioning=gestureChosen=false;Level = AdventureRules.ClampLevel(level); Cleared = LastReward = LastBaseReward = LastMoveReward = 0; PullPower = LastShotPower = 0; keyboardAim = false; Finished = Won = Busy = dragging = false; pointerId = -1;
-            levelRoot = new GameObject("Level " + (Level + 1)).transform; levelRoot.SetParent(transform);levelRoot.gameObject.SetActive(false);
-            Pins.Clear(); boardQueue.Reset();
-            float sliceStarted=Time.realtimeSinceStartup;
-            foreach(var pin in PinPopLayouts.Build(Level)){
-                AddPin(pin.Position,pin.Color);
-                if(spreadWork&&Time.realtimeSinceStartup-sliceStarted>.004f){yield return null;sliceStarted=Time.realtimeSinceStartup;}
-            }
+            launchX=0;pull.Reset();Level = AdventureRules.ClampLevel(level); Cleared = LastReward = LastBaseReward = LastMoveReward = 0; LastShotPower = 0; keyboardAim = false; Finished = Won = Busy = false;
+            boardQueue.Reset();
+            var rackBuild=pinRack.Build(transform,Level,this,spreadWork);
+            while(rackBuild.MoveNext())yield return rackBuild.Current;
             if(Adventure!=null)Adventure.ResetLevel();
             Total = Pins.Count; Moves = PinPopEconomy.MoveBudget(Level);
             FillQueueFromRemainingPins();
-            Aim = new Vector3(-2.45f, .55f, .2f); pullOrigin = LaunchPosition; SpawnReadyBall(); Hud.Refresh(); Hud.HideResult();
-            levelRoot.gameObject.SetActive(!InMenu); if (readyBall != null) readyBall.gameObject.SetActive(!InMenu);
+            Aim = new Vector3(-2.45f, .55f, .2f); SpawnReadyBall(); Hud.Refresh(); Hud.HideResult();
+            pinRack.SetVisible(!InMenu); if (readyBall != null) readyBall.gameObject.SetActive(!InMenu);
             arena.SetLevel(Level);
             Hud.Toast(Level == 0 ? "AYNI RENK. TAM İSABET." : "MASAYI TEMİZLE!", 2f);
-        }
-        void AddPin(Vector3 pos, int color)
-        {
-            var g = new GameObject("Pin " + Art.Names[color]); g.transform.SetParent(levelRoot); g.transform.position = pos;
-            var pin = g.AddComponent<PinTarget>(); pin.Setup(this, color); Pins.Add(pin);
-            
         }
         void SpawnReadyBall()
         {
@@ -249,17 +240,17 @@ namespace PinPop
         }
         public bool Swap()
         {
-            if (dragging || InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || Queue.Count < 2 || SwapCredits <= 0) return false;
+            if (pull.Active || InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || Queue.Count < 2 || SwapCredits <= 0) return false;
             if(!wallet.UseSwap())return false;int first = Queue[0]; Queue.RemoveAt(0); Queue.Add(first); Hud.Refresh();
             SpawnReadyBall(); Hud.Refresh(); Hud.AnimateQueue(); sound.Tone(510,.12f); return true;
         }
         public bool BuySwap()
         {
-            if(dragging||Transitioning||Busy||Finished||!Hud.SwapShopVisible||!wallet.BuySwap())return false;
+            if(pull.Active||Transitioning||Busy||Finished||!Hud.SwapShopVisible||!wallet.BuySwap())return false;
             Hud.Refresh();sound.Tone(660,.15f);Hud.Refresh();Hud.Toast("+1 SWAP ALINDI · −10 COIN",2.3f);return true;
         }
-        public bool BuyBall(int id){if(dragging||Transitioning||Busy||Finished||!Hud.ShopVisible||!wallet.BuyBall(id))return false;Hud.Refresh();SpawnReadyBall();sound.Tone(660,.15f);Hud.Toast(GameLocalization.Format("{0} alındı ve seçildi",PinPopEconomy.BallNames[id]),2.3f);return true;}
-        public bool EquipBall(int id){if(dragging||Transitioning||Busy||Finished||!Hud.ShopVisible||!wallet.EquipBall(id))return false;Hud.Refresh();SpawnReadyBall();sound.Tone(510,.1f);return true;}
+        public bool BuyBall(int id){if(pull.Active||Transitioning||Busy||Finished||!Hud.ShopVisible||!wallet.BuyBall(id))return false;Hud.Refresh();SpawnReadyBall();sound.Tone(660,.15f);Hud.Toast(GameLocalization.Format("{0} alındı ve seçildi",PinPopEconomy.BallNames[id]),2.3f);return true;}
+        public bool EquipBall(int id){if(pull.Active||Transitioning||Busy||Finished||!Hud.ShopVisible||!wallet.EquipBall(id))return false;Hud.Refresh();SpawnReadyBall();sound.Tone(510,.1f);return true;}
         public void ReloadEconomy()=>wallet.Reload();
 
         public bool SpendCoins(int amount)
@@ -315,7 +306,7 @@ namespace PinPop
             origin=LaunchPosition;
             if(new Vector2(target.x-origin.x,target.z-origin.z).sqrMagnitude<.01f)return false;
             Vector3 velocity = ShotVelocity(target, power, origin);
-            shotCleared = 0; Busy = true; dragging = false; keyboardAim = false; PullPower = 0; LastShotPower = power; Moves--; int color = Queue[0]; Queue.RemoveAt(0);
+            shotCleared = 0; Busy = true; pull.Reset(); keyboardAim = false; LastShotPower = power; Moves--; int color = Queue[0]; Queue.RemoveAt(0);
             if (readyBall != null) Destroy(readyBall.gameObject);
             var g = new GameObject("Launched " + Art.Names[color]); g.transform.position = origin; if(Adventure!=null)Adventure.BeginShot();
             var ball=g.AddComponent<BowlingBall>();ball.Setup(this,color,velocity,power);
@@ -354,7 +345,7 @@ namespace PinPop
         {
             if (Finished || (won&&(Total<=0||Cleared<Total||!MatchTray.Empty))) return;
             RetireTableBalls();
-            Finished = true; Won = won; Busy = false; dragging = false;Time.timeScale=0;
+            Finished = true; Won = won; Busy = false; pull.Reset();Time.timeScale=0;
             if (won)
             {
                 CoinsBeforeVictory=Coins;
@@ -368,7 +359,7 @@ namespace PinPop
         public bool ClaimVideoMoves(int attempt)
         {
             if(attempt!=AttemptId||!CanWatchForMoves)return false;
-            VideoRescueUsed=true;Finished=Won=Busy=false;Moves=3;PullPower=0;keyboardAim=dragging=false;pointerId=-1;
+            VideoRescueUsed=true;Finished=Won=Busy=false;Moves=3;pull.Reset();keyboardAim=false;
             foreach(var ball in FindObjectsByType<BowlingBall>(FindObjectsSortMode.None))if(!ball.PreserveOnNextShot)ball.Despawn();
             FillQueueFromRemainingPins();
             Hud.HideResult();if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);Time.timeScale=1;SpawnReadyBall();Hud.Refresh();Hud.AnimateQueue();Hud.RescueEffect();sound.Chime();Hud.Toast("+3 HAMLE · KALDIĞIN YERDEN DEVAM!",2.5f);return true;
@@ -391,7 +382,7 @@ namespace PinPop
         {
             CancelPull(); InMenu = home; Time.timeScale = 1;
             arena.Framing.SetHome(home);
-            if (levelRoot != null) levelRoot.gameObject.SetActive(!home);
+            pinRack.SetVisible(!home);
             if (readyBall != null) readyBall.gameObject.SetActive(!home);
             arena.SetHome(home);
         }
@@ -459,7 +450,7 @@ namespace PinPop
         }
 
         bool IBowlingControls.ReadyForInput => ReadyForInput;
-        int IBowlingControls.PointerId => pointerId;
+        int IBowlingControls.PointerId => pull.PointerId;
         bool ReadyForInput => !InMenu&&!Transitioning&&!Paused&&!Busy&&!Finished&&Moves>0;
         void IBowlingControls.Restart() => Hud.PlayLevel(Level);
         void IBowlingControls.Swap() => Swap();
@@ -471,7 +462,7 @@ namespace PinPop
         void IBowlingControls.Escape()
         {
             if(Hud.CloseHelperMenu())return;
-            if(dragging||keyboardAim)CancelPull();
+            if(pull.Active||keyboardAim)CancelPull();
             else Hud.ShowSettings();
         }
 
@@ -491,17 +482,17 @@ namespace PinPop
         }
         void RefreshAimPreview()
         {
-            if(!ReadyForInput||(!(dragging&&!positioning&&PullPower>0)&&!keyboardAim)){
+            if(!ReadyForInput||(!(pull.Active&&!pull.Positioning&&PullPower>0)&&!keyboardAim)){
                 aimGuide.Hide(ReducedMotion);
                 return;
             }
-            Vector3 origin=dragging?pullOrigin:LaunchPosition;
-            float power=dragging?PullPower:keyboardPower;
+            Vector3 origin=pull.Active?pull.Origin:LaunchPosition;
+            float power=pull.Active?PullPower:keyboardPower;
             PreviewRoll=PredictRoll(Aim,power,origin);
             aimGuide.Show(origin,power,Queue[0],PreviewRoll.Point,PreviewRoll.FirstPin,ReducedMotion);
         }
         void PointerDown(Vector2 pos,int id){
-            if(dragging||InMenu||Transitioning||Paused||Busy||Finished||Moves<=0||Cleared>=Total)return;
+            if(pull.Active||InMenu||Transitioning||Paused||Busy||Finished||Moves<=0||Cleared>=Total)return;
             if(EventSystem.current!=null){
                 var evt=new PointerEventData(EventSystem.current){position=pos,pointerId=id};
                 var hits=new List<RaycastResult>();
@@ -510,33 +501,40 @@ namespace PinPop
                 if(hits.Exists(h=>h.gameObject.GetComponentInParent<UnityEngine.UI.Button>()!=null))return;
             }
             Vector2 ball=Camera.WorldToScreenPoint(LaunchPosition);if(Vector2.Distance(pos,ball)>Mathf.Max(32,48*Camera.pixelWidth/600f))return;
-            if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);dragging=true;keyboardAim=false;pointerId=id;positioning=gestureChosen=false;gestureStartX=launchX;pullAnchor=pos;pullOrigin=LaunchPosition;PullPower=0;Hud.SetPower(0);Hud.Refresh();
+            if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);
+            keyboardAim=false;
+            pull.Begin(pos,id,LaunchPosition);
+            Hud.SetPower(0);
+            Hud.Refresh();
         }
         public void UpdatePull(Vector2 screen){
-            if(!dragging)return;float dx=(screen.x-pullAnchor.x)*600/Camera.pixelWidth,dy=(pullAnchor.y-screen.y)*1000/Camera.pixelHeight;
-            float length=Mathf.Sqrt(dx*dx+dy*dy);
-            bool sideways=Mathf.Abs(dx)>Mathf.Abs(dy)*1.3f;
-            if(!gestureChosen&&length>12){gestureChosen=true;positioning=sideways;}
-            if(positioning){
-                float left=Camera.WorldToScreenPoint(new Vector3(-LaunchLimit,Launch.y,Launch.z)).x,right=Camera.WorldToScreenPoint(new Vector3(LaunchLimit,Launch.y,Launch.z)).x;
-                SetLaunchX(gestureStartX+(screen.x-pullAnchor.x)/(right-left)*(LaunchLimit*2));pullOrigin=LaunchPosition;PullPower=0;Hud.SetPower(0);RefreshAimPreview();return;
+            if(!pull.Active)return;
+            pull.Update(screen,Camera.pixelWidth,Camera.pixelHeight);
+            if(pull.Positioning){
+                float left=Camera.WorldToScreenPoint(new Vector3(-LaunchLimit,Launch.y,Launch.z)).x;
+                float right=Camera.WorldToScreenPoint(new Vector3(LaunchLimit,Launch.y,Launch.z)).x;
+                SetLaunchX(pull.StartX+pull.HorizontalTravel/(right-left)*(LaunchLimit*2));
+            }else{
+                if(PullPower>0)Aim=LaunchPosition+pull.AimOffset;
+                if(readyBall!=null)readyBall.position=LaunchPosition;
             }
-            PullPower=!gestureChosen&&sideways?0:Mathf.Clamp01(length/140);
-            pullOrigin=LaunchPosition;
-            if(PullPower>0)Aim=pullOrigin+new Vector3(-dx,0,dy)*(10/length);
-            if(readyBall!=null)readyBall.position=LaunchPosition;
-            Hud.SetPower(PullPower);RefreshAimPreview();
+            pull.Origin=LaunchPosition;
+            Hud.SetPower(PullPower);
+            RefreshAimPreview();
         }
         public void BeginPullForVerification(Vector2 pos) { PointerDown(pos, -1); }
         public void CancelPull()
         {
-            dragging = positioning = gestureChosen = false; keyboardAim=false; pointerId = -1; PullPower = 0; pullOrigin = LaunchPosition;
+            pull.Reset();
+            keyboardAim=false;
             if (readyBall != null) readyBall.position = LaunchPosition; if (Hud != null) { Hud.SetPower(0); Hud.Refresh(); } if (aimGuide != null) RefreshAimPreview();
         }
         public void PointerUp()
         {
-            if (!dragging) return;
-            bool moved=positioning;float power = PullPower; Vector3 origin = pullOrigin; CancelPull();if(moved)return;
+            if (!pull.Active) return;
+            float power=PullPower;
+            Vector3 origin=pull.Origin;
+            CancelPull();
             if(power>0)ShootFrom(Aim,power,origin);
         }
     }

@@ -1,1 +1,1 @@
-f01db813e1505d5633d4852baf0cb7e1:cart-lathe-v4-compact-meshes
+f01db813e1505d5633d4852baf0cb7e1:cart-lathe-v5-compact-meshes

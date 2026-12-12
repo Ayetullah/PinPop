@@ -17,6 +17,7 @@ namespace PinPop
 
             Camera = new GameObject("Game camera").AddComponent<Camera>();
             Camera.enabled = cameraEnabled;
+            Camera.cullingMask &= ~FestivalCartTransition.LayerMask;
             Camera.tag = "MainCamera";
             Camera.nearClipPlane = .1f;
             Camera.farClipPlane = 150;

@@ -11,13 +11,13 @@ namespace PinPop {
   [Serializable] class Surface{public string name;public float[] color;public float roughness,metalness;public int texture;public bool transparent,unlit,doubleSided,vertexColors,plaque;}
   [Serializable] class Node{public string name;public int parent,geometry;public int[] materials;public float[] position,rotation,scale;public bool castShadow,receiveShadow;}
   public Func<bool> ReducedMotion;public Transform Table {get;private set;} public Transform Cart {get;private set;}
-  Transform wheel;readonly System.Collections.Generic.List<Transform> cabins=new System.Collections.Generic.List<Transform>(); float clock;Texture2D plaqueTexture,plaqueOriginal;Color32[] plaquePixels; Material plaque; int level=-1;string plaqueLanguage;
+  Transform wheel;readonly System.Collections.Generic.List<Transform> cabins=new System.Collections.Generic.List<Transform>(); float clock;Material plaque;WorldLevelPlaque levelPlaque;
   readonly System.Collections.Generic.Dictionary<Material,Material> duskTerrain=new System.Collections.Generic.Dictionary<Material,Material>();
   public void Build(){
    var asset=Resources.Load<GameObject>("Prepared/World");
    if(asset==null)throw new InvalidOperationException("Prepared world is missing. Run PinPop/Prepare production assets before building.");
    var world=Instantiate(asset,transform,false).GetComponent<PreparedWorld>();
-   Table=world.Table;Cart=world.Cart;wheel=world.Wheel;cabins.AddRange(world.Cabins);plaque=new Material(world.Plaque);plaqueOriginal=(Texture2D)world.Plaque.mainTexture;
+   Table=world.Table;Cart=world.Cart;wheel=world.Wheel;cabins.AddRange(world.Cabins);plaque=new Material(world.Plaque);levelPlaque=new WorldLevelPlaque(plaque,(Texture2D)world.Plaque.mainTexture);
    foreach(var renderer in world.GetComponentsInChildren<MeshRenderer>(true)){
     var assigned=renderer.sharedMaterials;
     bool changed=false;
@@ -40,11 +40,11 @@ namespace PinPop {
   void OnDestroy(){
    foreach(var material in duskTerrain.Values)Destroy(material);
    if(plaque!=null)Destroy(plaque);
-   if(plaqueTexture!=null)Destroy(plaqueTexture);
+   levelPlaque?.Dispose();
   }
 #if UNITY_EDITOR
-  public PreparedWorld BuildSource(){
-   var data=JsonUtility.FromJson<Data>(Resources.Load<TextAsset>("HtmlReference/scene").text);
+  public PreparedWorld BuildSource(TextAsset source){
+   var data=JsonUtility.FromJson<Data>(source.text);
    var mats=new Material[data.materials.Length];
    for(int i=0;i<mats.Length;i++){var s=data.materials[i];var m=new Material(Shader.Find(s.unlit?"PinPop/HTML Unlit":s.transparent?"PinPop/HTML Transparent":"PinPop/HTML Surface"));m.name=s.name;
     m.SetVector("_Color",new Vector4(s.color[0],s.color[1],s.color[2],s.color[3]));m.SetFloat("_Glossiness",1-s.roughness);m.SetFloat("_Metallic",s.metalness);m.SetFloat("_Cull",s.doubleSided?0:2);if(m.HasProperty("_VertexColors"))m.SetFloat("_VertexColors",s.vertexColors?1:0);
@@ -70,40 +70,7 @@ namespace PinPop {
   }
 #endif
   public void SetHome(bool home){Table.gameObject.SetActive(!home);Cart.gameObject.SetActive(home);}
-  public void SetLevel(int value){
-   string language=GameLocalization.LanguageCode;
-   if(plaque==null||(level==value&&plaqueLanguage==language))return;
-   if(plaquePixels==null||plaqueLanguage!=language){
-    plaquePixels=(plaqueOriginal??(Texture2D)plaque.mainTexture).GetPixels32();
-    if(!GameLocalization.Turkish){
-     var heading=Resources.Load<Texture2D>("Localization/plaque-en");
-     if(heading==null)throw new InvalidOperationException("Prepared English plaque is missing");
-     var strip=heading.GetPixels32();
-     Array.Copy(strip,0,plaquePixels,160*512,strip.Length);
-    }
-   }
-   Array.Clear(plaquePixels,0,160*512);
-   if(plaqueTexture==null){
-    plaqueTexture=new Texture2D(512,256,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
-    plaque.mainTexture=plaqueTexture;
-   }
-   string text=(value+1).ToString();
-   int left=Mathf.RoundToInt(256-text.Length*75.08f/2);
-   foreach(char c in text){
-    var glyph=Resources.Load<Texture2D>("HtmlReference/plaque-digit-"+c);
-    var data=glyph.GetPixels32();
-    for(int y=0;y<135;y++)
-    for(int x=Mathf.Max(0,-left);x<Mathf.Min(110,512-left);x++){
-     var pixel=data[y*110+x];
-     if(pixel.a>0)plaquePixels[(y+25)*512+left+x]=pixel;
-    }
-    left+=75;
-   }
-   plaqueTexture.SetPixels32(plaquePixels);
-   plaqueTexture.Apply();
-   level=value;
-   plaqueLanguage=language;
-  }
+  public void SetLevel(int value)=>levelPlaque?.SetLevel(value,GameLocalization.Turkish);
   void Update(){if(ReducedMotion?.Invoke()==true){if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,.12f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.identity;return;}clock+=Time.unscaledDeltaTime;if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,clock*.035f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.Euler(0,-Mathf.Sin(clock*.22f)*.018f*Mathf.Rad2Deg,0);}
  }
 }

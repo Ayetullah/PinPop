@@ -64,13 +64,17 @@ namespace PinPop
             {
                 int motion=PlayerPrefs.GetInt("ReducedMotion",0);CrispUI.ReviewReducedMotion=false;
                 Screen.SetResolution(600,1000,false);yield return new WaitForSecondsRealtime(.4f);
-                game.SetMenu(true);game.Hud.ShowHome();int coins=game.Coins,swaps=game.SwapCredits;
-                float normalStarted=Time.realtimeSinceStartup;game.Hud.PlayLevel(1);game.Hud.PlayLevel(8);yield return new WaitForSecondsRealtime(.12f);
+                PlayerPrefs.DeleteKey(PinPopHUD.TutorialSeenKey);
+                game.LoadLevel(0);game.SetMenu(true);game.Hud.ShowHome();
+                yield return new WaitForSecondsRealtime(.35f);
+                int coins=game.Coins,swaps=game.SwapCredits;
+                float normalStarted=Time.realtimeSinceStartup;
+                Click("PLAY");game.Hud.PlayLevel(8);yield return new WaitForSecondsRealtime(.12f);
                 var art=FindFirstObjectByType<BowlingTransition>();
                 CheckGraphicRaycasts(art);
                 Check(game.Transitioning && art!=null && art.gameObject.activeInHierarchy,"Bowling artwork is visible during guarded transition");
                 Check(!game.Shoot(Vector3.forward)&&!game.Swap(),"Transition blocks shooting and swapping");
-                Check(GameObject.Find("Transition prompt")?.GetComponent<UnityEngine.UI.Text>().text=="READY TO ROLL"&&GameObject.Find("Splash logo pin")!=null,"Level transition shows the shared artwork and prompt without a level title");
+                Check(art.GetComponentInChildren<FestivalCartTransition>()!=null&&GameObject.Find("Transition prompt")==null,"First PLAY shows the cart without the old transition title");
                 // Exercise the same-frame rebuild path: deferred Destroy must not leave stale raycast graphics.
                 for(int rebuild=0;rebuild<3;rebuild++){
                     FindFirstObjectByType<HtmlReferenceHUD>().SendMessage("Rebuild");
@@ -79,16 +83,48 @@ namespace PinPop
                 yield return null;art=FindFirstObjectByType<BowlingTransition>();CheckGraphicRaycasts(art);
                 Capture("transition-unity-start.png");float firstProgress=art.Progress;
                 yield return new WaitForSecondsRealtime(.44f);Check(game.Transitioning&&art.GetComponent<CanvasGroup>().alpha>.95f,"Normal loading screen stays fully visible long enough to read");Check(art.Progress>firstProgress,"Bowling artwork animation advances on unscaled time");Capture("transition-unity-impact.png");
-                while(game.Transitioning&&Time.realtimeSinceStartup-normalStarted<4)yield return null;Check(Time.realtimeSinceStartup-normalStarted>=1.4f,"Normal transition respects minimum readable duration");Check(!game.Transitioning&&game.Level==1&&!art.gameObject.activeSelf,"Transition enters exactly one requested level and closes");
+                while(game.Transitioning&&Time.realtimeSinceStartup-normalStarted<4)yield return null;Check(Time.realtimeSinceStartup-normalStarted>=FestivalCartTransition.Duration,"First PLAY shows the full cart sequence");Check(!game.Transitioning&&game.Level==0&&!art.gameObject.activeSelf&&game.Hud.HelpVisible,"First PLAY enters chapter one and shows the tutorial after the transition");
                 Check(game.Coins==coins&&game.SwapCredits==swaps,"Transition preserves coins and swap credits");
-                Screen.SetResolution(390,844,false);yield return new WaitForSecondsRealtime(.3f);game.Hud.PlayLevel(2);yield return new WaitForSecondsRealtime(.3f);
+                game.Hud.CloseOverlays();
+                game.Hud.ReturnHome();yield return new WaitForSecondsRealtime(.35f);
+                Click("HOME_TAB");yield return new WaitForSecondsRealtime(.3f);
+                Click("MAP_LEVEL_0");yield return new WaitForSecondsRealtime(.35f);
+                art=FindFirstObjectByType<BowlingTransition>();
+                Check(game.Transitioning&&art!=null&&art.GetComponentInChildren<FestivalCartTransition>()!=null
+                    && !game.GetComponent<AdventureHUD>().ModalVisible,"Choosing the current chapter from the map starts the cart and closes the map");
+                while(game.Transitioning)yield return null;
+                Check(game.Level==0&&!game.InMenu&&!game.Hud.HelpVisible,"Map selection reaches the chosen chapter without repeating the tutorial");
+                Screen.SetResolution(390,844,false);yield return new WaitForSecondsRealtime(.3f);
+                float cartStarted=Time.realtimeSinceStartup;game.Hud.PlayLevel(2);yield return new WaitForSecondsRealtime(.3f);
                 art=FindFirstObjectByType<BowlingTransition>();var bounds=art.rectTransform.rect;
-                Check(bounds.width<=Screen.width&&bounds.height<=Screen.height,"Transition artwork fits phone viewport");Capture("transition-unity-phone.png",390,844);
-                float beforeResize=art.Progress;Screen.SetResolution(320,740,false);yield return new WaitForSecondsRealtime(.2f);Check(FindFirstObjectByType<BowlingTransition>().Progress>=beforeResize,"Resizing preserves loading animation progress");CheckGraphicRaycasts(FindFirstObjectByType<BowlingTransition>(),false);
+                Check(bounds.width<=Screen.width&&bounds.height<=Screen.height,"Transition artwork fits phone viewport");
+                var cartStage=GameObject.Find("Festival cart set").transform;
+                var cart=cartStage.Find("Festival cart");
+                var ball=cartStage.Find("Delivery ball");
+                Check(art.GetComponentInChildren<FestivalCartTransition>()!=null&&cart.Find("Cargo tray")!=null
+                    && GameObject.Find("Delivered pin")==null,
+                    "Level-to-level travel starts with cargo and an empty tabletop");
+                while(art.Progress<.28f)yield return null;
+                Vector3 parkedPosition=cart.localPosition;
+                Check(GameObject.Find("Festival cart dust")!=null,"The parked cart has a dust effect");
+                Capture("transition-cart-stops.png",390,844);
+                while(art.Progress<.49f)yield return null;
+                Check(ball.localPosition.y<.30f&&ball.localPosition.z<0&&cart.localPosition==parkedPosition,
+                    "The ball drops from the parked cart and rolls in contact with the deck");
+                Capture("transition-cart-rolls.png",390,844);
+                float beforeResize=art.Progress;Screen.SetResolution(320,740,false);yield return new WaitForSecondsRealtime(.2f);
+                Check(FindFirstObjectByType<BowlingTransition>().Progress>=beforeResize,"Resizing preserves loading animation progress");CheckGraphicRaycasts(FindFirstObjectByType<BowlingTransition>(),false);
                 Screen.SetResolution(390,844,false);yield return new WaitForSecondsRealtime(.1f);CheckGraphicRaycasts(FindFirstObjectByType<BowlingTransition>(),false);
-                while(game.Transitioning)yield return null;Check(game.Level==2&&!game.Transitioning,"Consecutive level transition completes on phone");
+                while(art.Progress<.97f)yield return null;
+                int delivered=0;
+                foreach(Transform item in cartStage)if(item.name=="Delivered pin"&&item.gameObject.activeSelf&&Mathf.Abs(item.localPosition.y)<.01f)delivered++;
+                Check(delivered==9&&cart.localPosition==parkedPosition,"All three color groups settle and the cart stays parked");
+                Capture("transition-cart-parked.png",390,844);
+                while(game.Transitioning)yield return null;
+                Check(Time.realtimeSinceStartup-cartStarted>=FestivalCartTransition.Duration,"Cart transition plays for the full preview duration");
+                Check(game.Level==2&&!game.Transitioning&&!cartStage.gameObject.activeSelf,"Consecutive level transition completes and hides the cart");
                 CrispUI.ReviewReducedMotion=true;float reducedStarted=Time.realtimeSinceStartup;game.Hud.PlayLevel(3);yield return new WaitForSecondsRealtime(.25f);
-                art=FindFirstObjectByType<BowlingTransition>();Check(game.Transitioning&&art!=null&&art.GetComponent<CanvasGroup>().alpha>.99f,"Reduced motion shows a readable static loading screen instead of a flash");Check(!game.Shoot(Vector3.forward)&&!game.Swap(),"Reduced-motion loading keeps gameplay locked while visible");Capture("transition-unity-reduced.png");while(game.Transitioning&&Time.realtimeSinceStartup-reducedStarted<4)yield return null;Check(Time.realtimeSinceStartup-reducedStarted>=1.4f,"Reduced-motion transition respects the same minimum duration");Check(game.Level==3&&!game.Transitioning,"Reduced motion enters the requested level after the loading screen");
+                art=FindFirstObjectByType<BowlingTransition>();Check(game.Transitioning&&art!=null&&art.GetComponent<CanvasGroup>().alpha>.99f,"Reduced motion shows a readable static loading screen instead of a flash");Check(!game.Shoot(Vector3.forward)&&!game.Swap(),"Reduced-motion loading keeps gameplay locked while visible");Capture("transition-unity-reduced.png");while(game.Transitioning&&Time.realtimeSinceStartup-reducedStarted<4)yield return null;Check(Time.realtimeSinceStartup-reducedStarted>=FestivalCartTransition.Duration,"Reduced-motion transition respects the same minimum duration");Check(game.Level==3&&!game.Transitioning,"Reduced motion enters the requested level after the loading screen");
                 CrispUI.ReviewReducedMotion=(motion)==1;RestoreWallet();File.WriteAllText(Path.Combine(folder,"transition-unity-verification.txt"),(assertions-failures)+"/"+assertions+" passed.\n"+report);Application.Quit(failures==0?0:1);yield break;
             }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-parity-test") >= 0)
@@ -326,7 +362,7 @@ namespace PinPop
             }
             var hud=FindFirstObjectByType<HtmlReferenceHUD>();var cache=(System.Collections.Generic.Dictionary<string,Sprite>)typeof(HtmlReferenceHUD).GetField("sprites",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(hud);int gradients=0;foreach(var pair in cache)if(pair.Key.StartsWith("outside")){gradients++;Check(pair.Value.texture.width<=128&&pair.Value.texture.height<=128,"Resize background uses a bounded small texture");}Check(gradients==1,"Window resizing reuses one sidebar texture");
             Click("HELP_CLOSE");yield return new WaitForSecondsRealtime(.25f);Check(!game.Paused&&!game.Hud.HelpVisible,"Help closes and resumes without changing the level");Screen.SetResolution(600,1000,false);yield return new WaitForSecondsRealtime(.4f);
-            Click("PLAY");yield return new WaitForSecondsRealtime(1.65f);Check(!game.InMenu&&!game.Transitioning&&game.Moves==6,"Play enters a fresh level after readable loading");
+            Click("PLAY");while(game.Transitioning)yield return null;Check(!game.InMenu&&!game.Transitioning&&game.Moves==6,"Play enters a fresh level after readable loading");
             typeof(PinPopGame).GetField("keyboardPower",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(game,.8f);typeof(PinPopGame).GetField("keyboardAim",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(game,true);game.Hud.Refresh();game.SendMessage("RefreshAimPreview");
             Check(game.AimVisible&&ActiveText("Power value").text=="%80"&&Mathf.Abs(game.DisplayPower-.8f)<.001f,"Keyboard aim displays selected power instead of zero");Capture("journey-unity-keyboard.png");game.CancelPull();Check(!game.AimVisible&&ActiveText("Power value").text=="%0","Cancel clears keyboard aim and its meter");
             int turns=0;
@@ -342,7 +378,7 @@ namespace PinPop
             }
             Check(game.Won&&game.Cleared==game.Total,"First level is won through the real pull/release control path");Check(game.Coins==30,"Real-control victory grants one 30-coin reward");yield return new WaitForSecondsRealtime(1.1f);Capture("journey-unity-victory.png");
             game.Hud.ShowShop();game.Hud.ShowSettings();game.Hud.ShowHelp();game.Hud.CloseOverlays();Check(game.Hud.ResultVisible&&game.Paused,"Result cannot be replaced or unpaused by another overlay");
-            Click("CONTINUE");yield return new WaitForSecondsRealtime(1.65f);Check(game.Level==1&&game.Moves==8,"Continue starts the next chapter");int credits=game.SwapCredits;game.Hud.ShowShop();yield return new WaitForSecondsRealtime(.2f);Click("SHOP_BUY");Check(game.Coins==20&&game.SwapCredits==credits+1,"Earned coins purchase exactly one swap");Click("CLOSE_SHOP");
+            Click("CONTINUE");yield return new WaitForSecondsRealtime(HtmlReferenceHUD.VictoryRewardDuration);while(game.Transitioning)yield return null;Check(game.Level==1&&game.Moves==8,"Continue starts the next chapter");int credits=game.SwapCredits;game.Hud.ShowShop();yield return new WaitForSecondsRealtime(.2f);Click("SHOP_BUY");Check(game.Coins==20&&game.SwapCredits==credits+1,"Earned coins purchase exactly one swap");Click("CLOSE_SHOP");
             game.Shoot(new Vector3(0,.4f,.2f),1);yield return new WaitForSecondsRealtime(.1f);
             Click("SETTINGS");yield return new WaitForSecondsRealtime(.2f);var interruptedBall=FindFirstObjectByType<BowlingBall>();var interruptedAt=interruptedBall.transform.position;
             Click("RESTART");yield return new WaitForSecondsRealtime(.1f);Check(game.Transitioning&&game.Paused&&Vector3.Distance(interruptedBall.transform.position,interruptedAt)<.001f,"Restart freezes the old rolling board immediately while loading");game.Hud.CloseOverlays();Check(game.Transitioning&&game.Paused,"Closing a previous modal cannot unpause the loading board");
@@ -898,9 +934,9 @@ namespace PinPop
             PlayerPrefs.DeleteKey(PinPopEconomy.SaveKey);PlayerPrefs.SetInt("Coins",47);PlayerPrefs.SetInt("SwapCredits",2);PlayerPrefs.SetInt("Level",3);e=PinPopEconomy.Load();Check(e.Data.coins==47&&e.Data.swaps==2&&e.Data.highestLevel==3,"Legacy migration preserves 47 coins and two credits");Check(e.Complete(0,3,out _,out _)==0&&e.Data.coins==47,"Legacy paid chapters cannot be farmed again");Check(e.Complete(3,0,out _,out _)==30&&e.Data.coins==77,"First new migrated chapter earns normally");
             PlayerPrefs.DeleteKey(PinPopEconomy.SaveKey);PlayerPrefs.SetInt("Level",0);PlayerPrefs.SetInt("Coins",0);PlayerPrefs.SetInt("SwapCredits",3);game.ReloadEconomy();game.LoadLevel(0);game.SetMenu(true);game.Hud.ShowHome();Screen.SetResolution(600,1000,false);yield return new WaitForSecondsRealtime(.4f);
             Check(GameObject.Find("BUY_SWAP")==null,"Old upper buy-swap banner is absent");Click("HOME_SHOP");yield return new WaitForSecondsRealtime(.25f);Check(game.Hud.ShopVisible&&ActiveText("Catalog title").text=="TOP MAĞAZASI","Home store opens the bowling ball catalog");Check(!GameObject.Find("BALL_BUY_1").GetComponent<UnityEngine.UI.Button>().interactable,"Insufficient balance disables paid balls");Capture("economy-unity-empty-catalog.png");Click("CLOSE_SHOP");
-            Click("PLAY");yield return new WaitForSecondsRealtime(1.65f);int turns=0;
+            Click("PLAY");while(game.Transitioning)yield return null;int turns=0;
             while(!game.Finished&&game.Moves>0&&turns<6){var matching=game.Pins.FindAll(p=>p!=null&&!p.Cleared&&p.ColorId==game.Queue[0]);if(matching.Count==0&&game.SwapCredits>0){Click("SWAP");continue;}matching.Sort((a,b)=>a.transform.position.z.CompareTo(b.transform.position.z));float z=matching.Count>0?matching[0].transform.position.z:.2f,x=0;int n=0;foreach(var pin in matching)if(pin.transform.position.z<z+.3f){x+=pin.transform.position.x;n++;}x=n>0?x/n:0;float desired=Mathf.Clamp(-x/.045f,-110,110),dx=desired*140/Mathf.Sqrt(19600-desired*desired);Vector2 anchor=game.Camera.WorldToScreenPoint(PinPopGame.Launch);game.BeginPullForVerification(anchor);game.UpdatePull(anchor+new Vector2(dx*game.Camera.pixelWidth/600,-140*game.Camera.pixelHeight/1000));game.PointerUp();turns++;while(game.Busy&&!game.Finished)yield return null;}
-            int earned=30+2*game.Moves;Check(game.Won&&game.Coins==earned&&game.LastBaseReward==30&&game.LastMoveReward==2*game.Moves,"Real win credits the displayed base and saved-move bonus");int afterWin=game.Coins;typeof(PinPopGame).GetMethod("End",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(game,new object[]{true});Check(game.Coins==afterWin,"Duplicate completion callback never pays twice");yield return new WaitForSecondsRealtime(2f);Capture("economy-unity-reward.png");Click("CONTINUE");yield return new WaitForSecondsRealtime(1.65f);
+            int earned=30+2*game.Moves;Check(game.Won&&game.Coins==earned&&game.LastBaseReward==30&&game.LastMoveReward==2*game.Moves,"Real win credits the displayed base and saved-move bonus");int afterWin=game.Coins;typeof(PinPopGame).GetMethod("End",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(game,new object[]{true});Check(game.Coins==afterWin,"Duplicate completion callback never pays twice");yield return new WaitForSecondsRealtime(2f);Capture("economy-unity-reward.png");Click("CONTINUE");yield return new WaitForSecondsRealtime(HtmlReferenceHUD.VictoryRewardDuration);while(game.Transitioning)yield return null;
             var depleted=JsonUtility.FromJson<EconomySave>(PlayerPrefs.GetString(PinPopEconomy.SaveKey));depleted.swaps=0;PlayerPrefs.SetString(PinPopEconomy.SaveKey,JsonUtility.ToJson(depleted));game.ReloadEconomy();game.Hud.Refresh();int moves=game.Moves,first=game.Queue[0],credits=game.SwapCredits;Click("SWAP");yield return new WaitForSecondsRealtime(.2f);Check(game.Hud.SwapShopVisible&&game.Paused&&game.Moves==moves&&game.Queue[0]==first,"Plus opens a paused purchase sheet without using swap");Capture("economy-unity-swap-sheet.png");Click("SWAP_BUY_CONFIRM");Check(!game.Hud.SwapShopVisible&&!game.Paused&&game.Coins==afterWin-10&&game.SwapCredits==credits+1&&game.Moves==moves&&game.Queue[0]==first,"Confirmed purchase adds one credit, deducts ten, and consumes no move");Click("SWAP");Check(game.SwapCredits==credits&&game.Coins==afterWin-10&&game.Moves==moves&&game.Queue[game.Queue.Count-1]==first,"Main swap button still rotates separately and consumes only a credit");
             var funded=JsonUtility.FromJson<EconomySave>(PlayerPrefs.GetString(PinPopEconomy.SaveKey));funded.coins=600;PlayerPrefs.SetString(PinPopEconomy.SaveKey,JsonUtility.ToJson(funded));game.ReloadEconomy();game.Hud.Refresh();game.Hud.ShowShop();yield return new WaitForSecondsRealtime(.25f);
             Click("BALL_BUY_1");Check(game.Coins==510&&game.SelectedBall==1&&game.OwnsBall(1),"Live catalog buys and equips marble for 90");Click("BALL_BUY_3");Check(game.Coins==210&&game.SelectedBall==3&&game.OwnsBall(3),"Live catalog buys galaxy for 300");Click("BALL_BUY_2");Check(game.Coins==30&&game.SelectedBall==2&&game.OwnsBall(2),"Live catalog buys orbit for 180");Check(!game.BuyBall(2)&&game.Coins==30,"Duplicate UI purchase is rejected by the model");Click("BALL_BUY_0");Check(game.SelectedBall==0&&game.Coins==30,"Owned classic equips for free");Click("BALL_BUY_3");Check(game.SelectedBall==3&&game.Coins==30,"Owned galaxy equips without a second charge");Capture("economy-unity-owned-catalog.png");
@@ -945,7 +981,7 @@ namespace PinPop
             Screen.SetResolution(864,1536,false);yield return new WaitForSecondsRealtime(.8f);yield return new WaitForEndOfFrame();game.LoadLevel(12);game.SetMenu(true);game.Hud.ShowHome();yield return new WaitForSecondsRealtime(.3f);
             var viewport=game.Camera.pixelRect;Check(Screen.width==864&&Screen.height==1536&&Mathf.Abs(viewport.height-Screen.height)<1&&Mathf.Abs(viewport.width-Screen.width)<1,"Native 9:16 game view uses full screen height and width");var plaque=GameObject.Find("Plaque").transform;float trimFront=0;foreach(Transform sibling in plaque.parent){var filter=sibling.GetComponent<MeshFilter>();if(filter==null)continue;var bounds=filter.sharedMesh.bounds;if(bounds.size.y<.03f&&bounds.size.x>4)trimFront=Mathf.Min(trimFront,sibling.localPosition.z+bounds.min.z*sibling.localScale.z);}Check(plaque.localPosition.z<trimFront-.001f,"Chapter lettering stays in front of decorative cart boards");Capture("video-review-home.png",Screen.width,Screen.height);
             Click("HOME_SHOP");yield return new WaitForSecondsRealtime(.25f);Check(game.Hud.ShopVisible&&game.Paused,"Shop opens and pauses the game at recording resolution");Click("SHOP_BUY");yield return new WaitForSecondsRealtime(.08f);Capture("video-review-buy.png",Screen.width,Screen.height);Check(game.Coins==50&&game.SwapCredits==4,"Shop purchase still spends exactly 10 coins and grants one swap");Click("CLOSE_SHOP");
-            Click("PLAY");yield return new WaitForSecondsRealtime(.15f);CheckGraphicRaycasts(FindFirstObjectByType<BowlingTransition>());Capture("video-review-transition.png",Screen.width,Screen.height);yield return new WaitForSecondsRealtime(1.6f);
+            Click("PLAY");yield return new WaitForSecondsRealtime(.15f);CheckGraphicRaycasts(FindFirstObjectByType<BowlingTransition>());Capture("video-review-transition.png",Screen.width,Screen.height);while(game.Transitioning)yield return null;
             Check(game.Level==12&&game.Total==24&&game.Moves==9,"Recorded level 13 starts with its original 24 pins and 9 moves");Capture("video-review-game.png",Screen.width,Screen.height);
             Vector2 ball=game.Camera.WorldToScreenPoint(PinPopGame.Launch);game.BeginPullForVerification(ball);game.UpdatePull(ball+new Vector2(-Screen.width*.04f,-Screen.height*.11f));
             Check(GameObject.Find("Landing label")==null,"Rolling interaction has no falling-point label");

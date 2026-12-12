@@ -10,10 +10,10 @@ namespace PinPop {
   internal const float VictoryRewardDuration=.86f;
   void BuildCarnivalFlow(){
    var restart=Frame("Restart confirmation",root);views["restart"]=restart;
-   restartPopup=CarnivalPopup.Create(restart,game,CarnivalPopup.ScreenKind.Restart,CancelCarnivalRestart,()=>owner.PlayLevel(game.Level));
+   restartPopup=CarnivalPopup.CreateRestart(restart,game,CancelCarnivalRestart,()=>owner.PlayLevel(game.Level));
    restartPopup.CloseButton.name="RESTART_CLOSE";
    var progress=Frame("Feature progress",root);views["featureProgress"]=progress;
-   featureProgressPopup=CarnivalPopup.Create(progress,game,CarnivalPopup.ScreenKind.Progress,()=>{overlay="win";UpdateVisible();},()=>owner.PlayLevel(game.Level+1));
+   featureProgressPopup=CarnivalPopup.CreateProgress(progress,game,()=>{overlay="win";UpdateVisible();},()=>owner.PlayLevel(game.Level+1));
    featureProgressPopup.CloseButton.name="FEATURE_PROGRESS_CLOSE";featureProgressPopup.SetProgress(Mathf.Clamp01((game.Level+1)/6f));
   }
   void ShowCarnivalRestart(){if(game.InMenu||game.Finished||game.Transitioning)return;game.CancelPull();Time.timeScale=0;Overlay("restart");}
@@ -30,14 +30,14 @@ namespace PinPop {
    AdvanceAfterResult();
   }
   void AdvanceAfterResult(){
-   if(resultWin&&AdventureRules.FinalLevel(game.Level)){owner.Navigate(()=>{owner.ReturnHome();game.ShowMap();});return;}
+   if(resultWin&&AdventureRules.FinalLevel(game.Level)){owner.ReturnHome();adventure.ShowMap();return;}
    owner.PlayLevel(resultWin?game.Level+1:game.Level);
   }
   IEnumerator PlayVictoryReward(){
-   int attempt=game.AttemptId,from=victoryWalletAmount,target=game.Coins;
+   int attempt=result.AttemptId,from=victoryWalletAmount,target=game.Coins;
    var coins=new RectTransform[Mathf.Min(6,target-from)];
    float started=Time.unscaledTime;
-   while(overlay=="win"&&attempt==game.AttemptId&&!game.ReducedMotion){
+   while(overlay=="win"&&attempt==result.AttemptId&&!game.ReducedMotion){
     float elapsed=Time.unscaledTime-started;
     var layer=views["win"];
     var source=victoryPopup.VictoryRewardSource;
@@ -71,7 +71,7 @@ namespace PinPop {
    }
    foreach(var coin in coins)if(coin!=null)Destroy(coin.gameObject);
    victoryRewardPlaying=false;
-   if(overlay!="win"||attempt!=game.AttemptId)yield break;
+   if(overlay!="win"||attempt!=result.AttemptId)yield break;
    victoryWalletAmount=game.Coins;
    victoryPopup.SetWalletDisplay(victoryWalletAmount);
    AdvanceAfterResult();

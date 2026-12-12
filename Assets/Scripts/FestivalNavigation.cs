@@ -21,15 +21,15 @@ namespace PinPop {
   public float Progress {get;private set;}
   GameObject overlay;
   Image fade;
-  PinPopGame game;
+  IFestivalNavigationSession game;
 
-  void Build(){
+  void Build(Camera camera){
    overlay=new GameObject("Festival navigation overlay",typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
    overlay.layer=5;
    overlay.transform.SetParent(transform,false);
    var canvas=overlay.GetComponent<Canvas>();
    canvas.renderMode=RenderMode.ScreenSpaceCamera;
-   canvas.worldCamera=game.Hud.UICamera;
+   canvas.worldCamera=camera;
    canvas.planeDistance=.5f;
    canvas.sortingOrder=200;
    var rect=CrispUI.Rect("Festival navigation blocker",overlay.transform,0,0,1,1);
@@ -40,11 +40,11 @@ namespace PinPop {
    fade.raycastTarget=true;
   }
 
-  public bool Run(PinPopGame owner,Action action){
+  internal bool Run(IFestivalNavigationSession owner,Camera camera,Action action){
    if(Busy||owner.Transitioning||PinPopSplash.Visible)return false;
    if(owner.ReducedMotion){action();return true;}
    game=owner;
-   if(overlay==null)Build();
+   if(overlay==null)Build(camera);
    Busy=true;
    Progress=0;
    game.CancelPull();

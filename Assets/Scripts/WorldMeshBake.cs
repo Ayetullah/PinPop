@@ -5,7 +5,7 @@ using UnityEngine;
 namespace PinPop
 {
     // The cart pins share one regular lathe grid. Preserve its authored position,
-    // normals and UV seam by taking every other ring and slice from that grid.
+    // normals and UV seam by taking regularly spaced rings and slices from that grid.
     internal static class WorldMeshBake
     {
         const int SourceSlices = 64;
@@ -87,7 +87,8 @@ namespace PinPop
                 || sourceUv[SourceRings] != new Vector2(0,1) || mesh.colors.Length != 0)
                 return;
 
-            const int slices = SourceSlices/2, rings = SourceRings/2;
+            const int sliceStride=2, ringStride=3;
+            const int slices = SourceSlices/sliceStride, rings = SourceRings/ringStride;
             var vertices = new Vector3[(slices+1)*(rings+1)];
             var normals = new Vector3[vertices.Length];
             var uv = new Vector2[vertices.Length];
@@ -95,7 +96,7 @@ namespace PinPop
             for (int slice = 0; slice <= slices; slice++)
             for (int ring = 0; ring <= rings; ring++)
             {
-                int source = slice*2*(SourceRings+1)+ring*2;
+                int source = slice*sliceStride*(SourceRings+1)+ring*ringStride;
                 int next = slice*(rings+1)+ring;
                 vertices[next]=positions[source];
                 normals[next]=sourceNormals[source];

@@ -99,42 +99,80 @@ namespace PinPop
         PinPopMatchTray MatchTray { get; }
     }
 
-    internal interface IHudSession : ITrayPresentation, IPopupPresentation, IAudioSettings
+    internal interface IHudBoard : ITrayPresentation, IPopupPresentation
     {
         IReadOnlyList<int> Queue { get; }
-        int HighestLevel { get; }
-        int SelectedBall { get; }
-        int SwapCredits { get; }
         int Moves { get; }
-        int BonusMoves { get; }
-        int LastReward { get; }
-        int CoinsBeforeVictory { get; }
-        int AttemptId { get; }
-        int LastChest { get; }
-        int LastChestCoins { get; }
-        bool LinkedTrioIntroduced { get; }
-        bool HelpersReady { get; }
         bool Busy { get; }
         bool IsPulling { get; }
-        bool Won { get; }
-        bool CanWatchForMoves { get; }
-        bool VideoRescueUsed { get; }
-        bool RewardedVideoBusy { get; }
-        bool RewardedPrivacyRequired { get; }
         float PullPower { get; }
-        int BoosterStock(int id);
+        void CancelPull();
+        void RefreshLanguage();
+        void SetModalBlur(float value);
+    }
+
+    internal interface IHudPurchases
+    {
+        int SelectedBall { get; }
+        int SwapCredits { get; }
         bool OwnsBall(int id);
         bool BuyBall(int id);
         bool EquipBall(int id);
         bool BuySwap();
         bool Swap();
-        void CancelPull();
-        void RefreshLanguage();
-        void SetModalBlur(float value);
+    }
+
+    internal interface IHudAdventure
+    {
+        int HighestLevel { get; }
+        int LastChest { get; }
+        int LastChestCoins { get; }
+        bool LinkedTrioIntroduced { get; }
+        bool HelpersReady { get; }
+        int BoosterStock(int id);
         void ShowMap();
         void ShowBooster(int id);
+    }
+
+    internal interface IHudResult
+    {
+        int BonusMoves { get; }
+        int LastReward { get; }
+        int CoinsBeforeVictory { get; }
+        int AttemptId { get; }
+        bool Won { get; }
+    }
+
+    internal interface IHudRewardedVideo
+    {
+        bool CanWatchForMoves { get; }
+        bool VideoRescueUsed { get; }
+        bool RewardedVideoBusy { get; }
+        bool RewardedPrivacyRequired { get; }
         void ShowRewardedPrivacy();
         void WatchRewardedVideo();
+    }
+
+    // Only the composition root and HUD initialization need all of these ports.
+    internal interface IHudSession : IHudBoard, IHudPurchases, IHudAdventure, IHudResult, IHudRewardedVideo, IAudioSettings { }
+
+    internal interface ISessionTransitionState
+    {
+        bool Transitioning { get; }
+        bool Finished { get; }
+    }
+
+    internal interface IFestivalNavigationSession : IMotionPreference, ISessionTransitionState
+    {
+        bool TrayOverflow { get; }
+        void CancelPull();
+    }
+
+    internal interface IHudNavigationSession : ILevelTravelSession, IFestivalNavigationSession
+    {
+        bool Won { get; }
+        bool RewardedVideoBusy { get; }
+        void LoadLevel(int level);
     }
 
     internal interface IAudioPlaybackState

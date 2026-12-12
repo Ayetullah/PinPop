@@ -5,16 +5,15 @@ using UnityEngine.EventSystems;
 
 namespace PinPop
 {
-    internal interface ILevelTravelSession
+    internal interface ILevelTravelSession : ISessionTransitionState
     {
         int Level { get; }
         int HighestLevel { get; }
         int Moves { get; }
         int Cleared { get; }
         bool InMenu { get; }
-        bool Finished { get; }
         bool Busy { get; }
-        bool Transitioning { get; set; }
+        void SetTransitioning(bool transitioning);
         void SuspendForTravel();
         IEnumerator LoadLevelAsync(int level);
         void SetMenu(bool home);
@@ -25,7 +24,7 @@ namespace PinPop
     internal interface ILevelTravelView
     {
         void Home(bool home);
-        void Curtain(bool show, int level = -1, bool quietEntry = false);
+        void Curtain(bool show, bool cartEntry = false);
         IEnumerator FinishCurtain();
         void Refresh();
     }
@@ -43,19 +42,20 @@ namespace PinPop
             this.tutorialSeen = tutorialSeen;
         }
 
-        public IEnumerator Run(int level, Action showEntryHelp)
+        public IEnumerator Run(int level, Action showEntryHelp, bool fromMap)
         {
             bool fromMenu = session.InMenu;
             bool firstPlay = fromMenu && level == 0 && session.HighestLevel == 0 && !tutorialSeen();
             bool reuseBoard = fromMenu && session.Level == level && !session.Finished && !session.Busy
                 && session.Cleared == 0 && session.Moves == PinPopEconomy.MoveBudget(level);
-            float hold = firstPlay ? BowlingTransition.CoverDuration : BowlingTransition.Duration;
+            bool cartEntry = fromMenu || fromMap || level != session.Level;
+            float hold = cartEntry ? FestivalCartTransition.Duration : BowlingTransition.Duration;
             session.SuspendForTravel();
-            session.Transitioning = true;
+            session.SetTransitioning(true);
             bool completed = false;
             try
             {
-                view.Curtain(true, level, firstPlay);
+                view.Curtain(true, cartEntry);
                 // Keep the old screen visible until the cover has fully drawn.
                 yield return new WaitForEndOfFrame();
                 float presentedAt = Time.realtimeSinceStartup;
@@ -64,7 +64,7 @@ namespace PinPop
                 if (!reuseBoard) yield return session.LoadLevelAsync(level);
                 session.SetMenu(false);
                 view.Home(false);
-                if (!fromMenu) session.AnimateEntrance();
+                if (!cartEntry) session.AnimateEntrance();
                 while (Time.realtimeSinceStartup-presentedAt < hold) yield return null;
                 yield return new WaitForEndOfFrame();
                 yield return view.FinishCurtain();
@@ -73,7 +73,7 @@ namespace PinPop
             }
             finally
             {
-                session.Transitioning = false;
+                session.SetTransitioning(false);
                 if (!completed) view.Curtain(false);
             }
 

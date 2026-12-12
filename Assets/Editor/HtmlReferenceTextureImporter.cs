@@ -14,7 +14,7 @@ public sealed class HtmlReferenceTextureImporter : AssetPostprocessor
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.filterMode = FilterMode.Bilinear;
-        importer.mipmapEnabled = !name.StartsWith("p");
+        importer.mipmapEnabled = !importer.isReadable && !name.StartsWith("p");
         importer.alphaIsTransparency = true;
         importer.sRGBTexture = true;
     }

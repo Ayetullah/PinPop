@@ -113,7 +113,22 @@ namespace PinPop {
   }
 
   public void Sample(float time,bool animateFlags=true){
+   SampleAction(time);
    bunting.Sample(animateFlags?time:0);
+  }
+
+  internal void SampleAmbient(float time){
+   if(SceneArtwork.alpha>0)bunting.Sample(time);
+   float waiting=Mathf.Max(0,time-Duration);
+   if(waiting<=0)return;
+   float intensity=Mathf.SmoothStep(0,.22f,waiting/.35f);
+   for(int i=0;i<stars.Length;i++){
+    float pulse=intensity*(.5f+.5f*Mathf.Sin(waiting*4.4f+i*.85f));
+    SampleSparkle(stars[i],pulse);
+   }
+  }
+
+  internal void SampleAction(float time){
    Vector2 contact=StagePoint(.49f,.61f),lift=StagePoint(.57f,.57f);
    float approach=Mathf.Pow(Mathf.InverseLerp(0,Impact,time),1.35f);
    float deflect=EaseOut(time,Impact,BallLift);
@@ -148,16 +163,18 @@ namespace PinPop {
 
    float shine=Mathf.InverseLerp(BallLanding,BallLanding+.32f,time);
    float pulse=Mathf.Sin(Mathf.PI*shine);
-   foreach(var star in stars){
-    star.color=Color.Lerp(Art.Hex("FFD78B"),Art.Hex("FFF5CA"),pulse);
-    star.rectTransform.localScale=Vector3.one*(1+.16f*pulse);
-   }
+   foreach(var star in stars)SampleSparkle(star,pulse);
 
    float burst=Mathf.Clamp01((time-Impact)/.30f);
    var tint=Art.Hex("FFF0A8");
    tint.a=Mathf.Sin(Mathf.PI*burst);
    flash.color=tint;
    flash.rectTransform.localScale=Vector3.one*Mathf.Lerp(.35f,1.75f,burst);
+  }
+
+  static void SampleSparkle(CrispIcon star,float pulse){
+   star.color=Color.Lerp(Art.Hex("FFD78B"),Art.Hex("FFF5CA"),pulse);
+   star.rectTransform.localScale=Vector3.one*(1+.16f*pulse);
   }
 
   static void Tip(RectTransform pin,Vector2 foot,int direction,float age){

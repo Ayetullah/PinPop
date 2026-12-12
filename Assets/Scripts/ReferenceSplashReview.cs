@@ -50,7 +50,8 @@ namespace PinPop {
    flags.GetComponent<SplashBuntingGraphic>().Sample(0);
    Canvas.ForceUpdateCanvases();
    var flagsAtRest=flags.GetMesh().vertices;
-   bool flagsChecked=false;
+   bool flagsChecked=false,flagsMovedAfterLanding=false;
+   Vector3[] flagsAfterLanding=null;
    bool coverMidpoint=false,wordmarkAligned=false,sceneClearedBeforeReveal=true;
    int coins=-1,swaps=-1,level=-1;
    while(PinPopSplash.Visible&&Time.realtimeSinceStartup-start<25){
@@ -79,6 +80,13 @@ namespace PinPop {
       "Bunting flutters at staggered angles while the rope and sewn edges stay fixed");
      flagsChecked=true;
     }
+    if(splash.AnimationFinished&&!splash.Ready&&!flagsMovedAfterLanding){
+     Canvas.ForceUpdateCanvases();
+     var settledFlags=flags.GetMesh().vertices;
+     if(flagsAfterLanding==null)flagsAfterLanding=settledFlags;
+     else for(int i=8;i<settledFlags.Length;i+=5)
+      flagsMovedAfterLanding|=Vector3.Distance(settledFlags[i],flagsAfterLanding[i])>.03f;
+    }
     var game=FindFirstObjectByType<PinPopGame>();
     if(splash.CoverOpacity<.999f)sceneClearedBeforeReveal&=sceneArt.alpha<.001f;
     if(splash.CoverOpacity>.20f&&splash.CoverOpacity<.55f)coverMidpoint=true;
@@ -99,6 +107,7 @@ namespace PinPop {
    Check(pinsFell&&ballRolledRight&&ballStopped&&ballStayedLow,"The ball hits the pins and comes to rest on the table");
    Check(pinFlew&&pinLanded&&starsLit,"The pink pin lands at I and the stars light up");
    Check(flagsChecked,"Bunting animation was sampled during the opening");
+   Check(flagsMovedAfterLanding,"Flags still flutter after the bowling action ends and the menu is loading");
    Check(wordmarkStayedVisible,"The same gold O remains visible throughout the opening");
    Check(coverMidpoint&&wordmarkAligned&&sceneClearedBeforeReveal,"The scene fades before the cover and the wordmark reaches its menu position before the handoff");
    Check(captures.Count==times.Length,"Opening, roll, impact, flight and landing all render");Check(continuousArtwork,"Opening artwork remains visible throughout the crossfade");Check(!PinPopSplash.Visible,"Opening automatically completes instead of waiting for a replay button");

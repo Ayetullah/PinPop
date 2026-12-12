@@ -5,6 +5,9 @@ using UnityEngine.UI;
 namespace PinPop {
  public sealed partial class AdventureHUD:MonoBehaviour {
   CarnivalPopup carnivalLesson;PinPopGame game;Image modalShade;RectTransform frame;GameObject modal,toolbar,homeButton;Text stock,pocket;readonly System.Collections.Generic.Dictionary<Text,int> fontSizes=new System.Collections.Generic.Dictionary<Text,int>();readonly Text[] counts=new Text[4];float fontScale=-1;int lastPocket=-2;readonly int[] lastStock={-1,-1,-1,-1};bool showing,testing,lesson;Font font;
+  CanvasGroup mapGroup;
+  GameObject previousMap;
+  Coroutine mapMotion;
   static bool IsReviewSession(){
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
    return DevicePolishReview.Active||AuditFixesReview.Active||PopupCloseReview.Active||Array.Exists(Environment.GetCommandLineArgs(),a=>a.EndsWith("-test")||a=="-crisp-ui-review"||a=="-device-polish-review"||a=="-settings-language-review"||a=="-language-pref-verify");
@@ -28,16 +31,96 @@ namespace PinPop {
   void PresentLesson(string text){if(string.IsNullOrEmpty(text))return;if(text.StartsWith(GameLocalization.Text("BAĞLI ÜÇLÜ"),StringComparison.Ordinal)||text.StartsWith("BAĞLI ÜÇLÜ",StringComparison.Ordinal)){ShowCarnivalBand();return;}ShowPolishedLesson(text);}
   void ShowCarnivalBand(){
    if(showing)Close();game.CancelPull();Time.timeScale=0;showing=true;lesson=true;modalShade.gameObject.SetActive(true);
-   carnivalLesson=CarnivalPopup.Create(modalShade.transform.parent,game,CarnivalPopup.ScreenKind.Unlock,Dismiss);carnivalLesson.CloseButton.name="ADVENTURE_CLOSE";
+   carnivalLesson=CarnivalPopup.CreateUnlock(modalShade.transform.parent,game,Dismiss);carnivalLesson.CloseButton.name="ADVENTURE_CLOSE";
    modal=carnivalLesson.gameObject;
   }
   void Open(string title,string body){if(showing)Close();game.CancelPull();Time.timeScale=0;showing=true;modal=Rect("Adventure modal",frame,0,0,600,1000).gameObject;var mr=modal.GetComponent<RectTransform>();mr.pivot=Vector2.one*.5f;mr.anchoredPosition=new Vector2(300,-500);modalShade.gameObject.SetActive(true);Image("Adventure card border",modal.transform,28,98,544,674,Art.Hex("C8BC97"));Image("Adventure card",modal.transform,30,100,540,670,Art.Hex("304F62"),true);Label(modal.transform,"Eyebrow",70,130,460,25,"PINPOP · LUNAPARK MACERASI",12,"D8C595").alignment=TextAnchor.MiddleCenter;Label(modal.transform,"Modal title",60,170,480,60,title,27,"FFF0C9").alignment=TextAnchor.MiddleCenter;var text=Label(modal.transform,"Modal explanation",65,240,470,100,body,17,"E7EEE7");text.font=CrispUI.Regular;text.fontStyle=FontStyle.Normal;text.alignment=TextAnchor.MiddleCenter;BuildCloseButton();StartCoroutine(Reveal(modal.transform));}
   void BuildCloseButton(){var hit=Rect("ADVENTURE_CLOSE",modal.transform,484,94,84,84);var touch=hit.gameObject.AddComponent<Image>();touch.color=Color.clear;var art=Image("Adventure close artwork",hit,16,18,52,48,Art.Hex("456C7F"));CrispUI.Icon("Adventure close cross",art.transform,14,12,24,24,CrispIcon.Kind.Close,Art.Hex("FFF3DC"));var button=hit.gameObject.AddComponent<UnityEngine.UI.Button>();button.targetGraphic=art;button.onClick.AddListener(Dismiss);hit.gameObject.AddComponent<HtmlButtonFeedback>().Artwork=art.rectTransform;}
   void FitLesson(float height){modal.transform.Find("Adventure card").GetComponent<RectTransform>().sizeDelta=new Vector2(540,height);modal.transform.Find("Adventure card border").GetComponent<RectTransform>().sizeDelta=new Vector2(544,height+4);float shift=500-(100+height/2);foreach(RectTransform child in modal.transform)child.anchoredPosition+=Vector2.down*shift;}
   void Dismiss(){bool next=lesson;Close();if(next)ShowNextLesson();}
-  public void Close(){if(modalShade!=null)modalShade.gameObject.SetActive(false);if(modal!=null){foreach(var t in modal.GetComponentsInChildren<Text>(true))fontSizes.Remove(t);modal.SetActive(false);Destroy(modal);}modal=null;carnivalLesson=null;showing=false;lesson=false;if(!game.Finished)Time.timeScale=1;UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);}
-  public void ShowMap(){if(PinPopSplash.Visible)return;if(game.Transitioning||game.RewardedVideo!=null&&game.RewardedVideo.Busy)return;DrawMap();}
-  void DrawMap(float? offset=null,int? requestedFocus=null){int focus=requestedFocus??AdventureRules.ClampLevel(game.HighestLevel);if(!AdventureRules.CanVisitRegion(focus/AdventureRules.LevelsPerRegion,game.HighestLevel))return;Open("","");foreach(Transform child in modal.transform)if(child.name!="Modal shade")child.gameObject.SetActive(false);var map=modal.AddComponent<CarnivalMapView>();map.Build(game,focus,level=>{Close();game.Hud.PlayLevel(level);},checkpoint=>{float position=map.ScrollOffset;if(game.Adventure.ClaimChest(checkpoint)){DrawMap(position,focus);game.Hud.Toast(GameLocalization.Format("SANDIK AÇILDI · +{0} COIN",game.Adventure.LastChestCoins),2);}},()=>game.Hud.Navigate(Close),region=>game.Hud.Navigate(()=>DrawMap(null,AdventureRules.FocusForRegion(region,game.HighestLevel))));if(offset.HasValue)map.SetScrollOffset(offset.Value);}
+  public void Close(){
+   if(mapMotion!=null){StopCoroutine(mapMotion);mapMotion=null;}
+   ReleasePreviousMap();
+   mapGroup=null;
+   if(modalShade!=null){
+    modalShade.gameObject.SetActive(false);
+    modalShade.color=FestivalArt.NightShade(.65f);
+   }
+   if(modal!=null){foreach(var t in modal.GetComponentsInChildren<Text>(true))fontSizes.Remove(t);modal.SetActive(false);Destroy(modal);}
+   modal=null;carnivalLesson=null;showing=false;lesson=false;
+   if(!game.Finished)Time.timeScale=1;
+   UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+  }
+
+  public void ShowMap(){
+   if(PinPopSplash.Visible||game.Transitioning||game.Hud.NavigationBusy||game.RewardedVideo!=null&&game.RewardedVideo.Busy||mapMotion!=null)return;
+   DrawMap();
+  }
+
+  void DrawMap(float? offset=null,int? requestedFocus=null){
+   int focus=requestedFocus??AdventureRules.ClampLevel(game.HighestLevel);
+   if(!AdventureRules.CanVisitRegion(focus/AdventureRules.LevelsPerRegion,game.HighestLevel))return;
+
+   bool animate=!game.ReducedMotion&&!offset.HasValue;
+   if(mapGroup!=null&&animate){
+    previousMap=modal;
+    mapGroup.interactable=false;
+    mapGroup.blocksRaycasts=false;
+   }else if(showing)Close();
+   game.CancelPull();
+   UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+   Time.timeScale=0;
+   showing=true;
+   modalShade.color=Color.clear;
+   modalShade.gameObject.SetActive(true);
+
+   var rect=Rect("Adventure modal",frame,0,0,600,1000);
+   rect.pivot=Vector2.one*.5f;
+   rect.anchoredPosition=new Vector2(300,-500);
+   modal=rect.gameObject;
+   mapGroup=modal.AddComponent<CanvasGroup>();
+   mapGroup.alpha=animate?0:1;
+   var map=modal.AddComponent<CarnivalMapView>();
+   map.Build(game,focus,level=>{Close();game.Hud.PlayMapLevel(level);},checkpoint=>{
+    float position=map.ScrollOffset;
+    if(!game.Adventure.ClaimChest(checkpoint))return;
+    DrawMap(position,focus);
+    game.Hud.Toast(GameLocalization.Format("SANDIK AÇILDI · +{0} COIN",game.Adventure.LastChestCoins),2);
+   },CloseMap,region=>{
+    if(mapMotion==null)DrawMap(null,AdventureRules.FocusForRegion(region,game.HighestLevel));
+   });
+   if(offset.HasValue)map.SetScrollOffset(offset.Value);
+   if(animate)mapMotion=StartCoroutine(FadeMap(mapGroup,1));
+  }
+
+  void CloseMap(){
+   if(mapMotion!=null)return;
+   if(game.ReducedMotion){Close();return;}
+   mapMotion=StartCoroutine(FadeMap(mapGroup,0));
+  }
+
+  IEnumerator FadeMap(CanvasGroup group,float target){
+   group.interactable=false;
+   float from=group.alpha;
+   float started=Time.unscaledTime;
+   float duration=HtmlReferenceHUD.PopupFadeDuration;
+   while(Time.unscaledTime-started<duration&&!game.ReducedMotion){
+    group.alpha=Mathf.SmoothStep(from,target,(Time.unscaledTime-started)/duration);
+    yield return null;
+   }
+   group.alpha=target;
+   group.interactable=true;
+   mapMotion=null;
+   ReleasePreviousMap();
+   if(target==0)Close();
+  }
+
+  void ReleasePreviousMap(){
+   if(previousMap==null)return;
+   previousMap.SetActive(false);
+   Destroy(previousMap);
+   previousMap=null;
+  }
   public void ShowBooster(int id){ShowPolishedBooster(id);}
   IEnumerator Reveal(Transform target){if(game.ReducedMotion)yield break;for(float t=0;t<.18f;t+=Time.unscaledDeltaTime){if(target==null)yield break;float a=Mathf.Clamp01(t/.18f);target.localScale=Vector3.one*(.96f+.04f*(1-Mathf.Pow(1-a,3)));yield return null;}if(target!=null)target.localScale=Vector3.one;}
   RectTransform Rect(string name,Transform parent,float x,float y,float w,float h){var o=new GameObject(name,typeof(RectTransform),typeof(CanvasRenderer));o.layer=5;var r=o.GetComponent<RectTransform>();r.SetParent(parent,false);r.anchorMin=r.anchorMax=new Vector2(0,1);r.pivot=new Vector2(0,1);r.anchoredPosition=new Vector2(x,-y);r.sizeDelta=new Vector2(w,h);return r;}

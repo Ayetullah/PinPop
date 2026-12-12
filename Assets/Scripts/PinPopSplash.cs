@@ -26,7 +26,7 @@ namespace PinPop {
   public float ShownProgress {get;private set;}
 
   float firstPaint=-1,readyPaint=-1;
-  float animationSeconds,lastSample=-1,loadProgress,revealElapsed;
+  float animationSeconds,ambientSeconds,lastSample=-1,loadProgress,revealElapsed;
   bool revealing;
   int fittedWidth,fittedHeight;
   bool editorPreview;
@@ -106,13 +106,14 @@ namespace PinPop {
    if(!preview)Application.logMessageReceived+=OnLog;
    Fit();
    Sample(seconds);
+   strike.SampleAmbient(seconds);
    Canvas.ForceUpdateCanvases();
   }
 
   void Sample(float seconds){
    float pose=Mathf.Min(seconds,AnimationDuration);
    if(pose!=lastSample){
-    strike.Sample(pose);
+    strike.SampleAction(pose);
     lastSample=pose;
    }
    float progress=editorPreview||Failed?Mathf.Clamp01(seconds/AnimationDuration):
@@ -176,9 +177,13 @@ namespace PinPop {
    if(fittedWidth!=CrispUI.Width||fittedHeight!=CrispUI.Height)Fit();
    if(EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&!Failed)EventSystem.current.SetSelectedGameObject(null);
    // A slow frame cannot skip the impact beat or the pin's landing.
-   if(firstPaint>=0&&!Failed&&!AnimationFinished)
-    animationSeconds=Mathf.Min(AnimationDuration,animationSeconds+Mathf.Min(Time.unscaledDeltaTime,.05f));
+   if(firstPaint>=0&&!Failed){
+    float step=Mathf.Min(Time.unscaledDeltaTime,.05f);
+    ambientSeconds+=step;
+    animationSeconds=Mathf.Min(AnimationDuration,ambientSeconds);
+   }
    Sample(Failed?AnimationDuration:AnimationSeconds);
+   if(!Failed)strike.SampleAmbient(ambientSeconds);
    if(!Ready||Failed||readyPaint<0||ReadyDisplaySeconds<MinimumDuration||!AnimationFinished)return;
    if(!revealing)BeginHomeReveal();
    else revealElapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f);
@@ -212,7 +217,7 @@ namespace PinPop {
   void Retry(){
    Failed=Ready=false;
    firstPaint=readyPaint=-1;
-   animationSeconds=loadProgress=revealElapsed=0;
+   animationSeconds=ambientSeconds=loadProgress=revealElapsed=0;
    revealing=false;
    lastSample=-1;
    fade.alpha=loadingFade.alpha=1;

@@ -68,7 +68,7 @@ namespace PinPop
 #endif
         }
 #if UNITY_EDITOR
-        public const int PinMeshSides = 32, PinMeshRings = 48;
+        public const int PinMeshSides = 24, PinMeshRings = 40;
 
         public static Mesh GeneratePinMesh()
         {

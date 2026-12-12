@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#191326">
+<title>PinPop — Bölüm geçişleri</title>
+<style>
+@font-face{font-family:PinPop;src:url("../../Assets/Resources/PinPop-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:PinPop;src:url("../../Assets/Resources/PinPop-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
+:root{color-scheme:dark;font:16px/1.5 PinPop,system-ui,sans-serif;background:#191326;color:#fff3e2;--muted:#c4b5cf;--gold:#ffd58b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 84% 12%,#493051 0%,transparent 48%),radial-gradient(ellipse at 2% 95%,#2b2041 0%,transparent 43%),#191326}
+button,input{font:inherit}
+button{cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+main{max-width:1080px;margin:auto;padding:clamp(28px,6vw,88px) clamp(18px,5vw,60px);display:grid;grid-template-columns:minmax(0,1fr) minmax(274px,360px);align-items:start;gap:clamp(26px,8vw,110px)}
+.brand{display:flex;gap:2px;align-items:center;height:43px;margin-bottom:clamp(23px,5vw,43px)}
+.brand img{display:block;height:auto;width:77px}.brand img:first-child{width:27px}.brand img:nth-child(2){width:17px;height:32px;object-fit:contain}
+h1{margin:0;font-size:clamp(35px,5.8vw,71px);letter-spacing:-.075em;line-height:.99;max-width:9ch;color:#fff3de}
+.intro{max-width:42ch;margin:17px 0 25px;color:var(--muted);font-size:15px}
+.choices{display:grid;gap:9px}
+.choice{display:grid;grid-template-columns:48px 1fr max-content;align-items:center;gap:13px;width:100%;text-align:left;background:#ffffff08;border:1px solid #ffffff21;border-radius:15px;padding:11px 13px;transition:background .15s,border-color .15s}
+.choice:hover{background:#ffffff13}
+.choice[aria-pressed="true"]{border-color:#e8b872;background:#f7c77f19}
+.choice strong,.choice small{display:block}
+.choice small{line-height:1.35;font-size:12px;color:#cbbbd1;margin-top:2px}
+.choice time{font-size:12px;color:#f9d9a5;white-space:nowrap}
+.swatch{height:42px;border-radius:10px;display:grid;place-items:center;overflow:hidden;box-shadow:inset 0 0 0 1px #fff4}
+.swatch img{width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 2px 5px #0009)}
+.swatch.lane{background:radial-gradient(circle at 55% 35%,#fff0ac,#f7883c 48%,#953854 82%)}
+.swatch.parade{background:radial-gradient(circle at 60% 26%,#ffe16e,#ef796e 55%,#9d467f);color:#fff6c2;font-size:25px;text-shadow:0 1px 5px #a34b61}
+.swatch.gold{background:radial-gradient(circle at 65% 30%,#ffc063,#852e55 74%)}
+.swatch.curtain{background:repeating-linear-gradient(90deg,#652244 0,#a13a54 8px,#64203d 17px);color:#ffda91;font-size:25px}
+.swatch.neon{background:radial-gradient(circle,#18394a,#242052);color:#9cefe9;font-size:25px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px}
+.controls button{border:1px solid #ffffff30;border-radius:10px;background:#ffffff0a;padding:9px 13px;font-size:13px;min-height:42px}
+.controls .primary{background:linear-gradient(#ffe3a4,#f6bf6c);border-color:#ffe1a4;color:#3b231f;font-weight:700}
+.note{margin:17px 0 0;color:#cbbbd1;font-size:13px}
+.note a{color:#ffe0a6;text-underline-offset:3px}
+.preview{min-width:0;width:min(100%,328px);justify-self:center}
+.phone{aspect-ratio:390 / 844;position:relative;isolation:isolate;overflow:hidden;width:100%;border:5px solid #493950;border-radius:30px;background:#201630;box-shadow:0 22px 64px #0d0a17a0,0 0 0 1px #d7a9b644}
+.screen,.fx,.drapes,.ambient,.hud-stars,.impact,.wipe,.rails,.light-lights,.particles{position:absolute;inset:0}
+.screen{width:100%;height:100%;object-fit:cover}
+.after{z-index:0}.before{z-index:1}
+.fx{z-index:2;overflow:hidden;background:radial-gradient(ellipse at 50% 58%,#8a4654 3%,#432441 51%,#211631 90%)}
+.fx[data-mode="velvet"]{background:radial-gradient(ellipse at 50% 58%,#a64c56 3%,#5b2446 53%,#25152f)}
+.fx[data-mode="neon"]{background:radial-gradient(ellipse at 50% 57%,#355b62 0%,#2d325d 37%,#21183a 74%)}
+.fx::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 51%,#110a2a7a 94%);z-index:8}
+.ambient{opacity:.32;background:radial-gradient(circle at 16% 28%,#ffd16a 0 1px,transparent 3px),radial-gradient(circle at 80% 32%,#ffe8a5 0 1px,transparent 2px),radial-gradient(circle at 78% 65%,#ffac80 0 1px,transparent 3px),radial-gradient(circle at 20% 70%,#ffcb98 0 1px,transparent 3px),radial-gradient(circle at 59% 27%,#ffe8a5 0 2px,transparent 4px);z-index:1}
+.drapes{z-index:3;display:none}
+.fx[data-mode="velvet"] .drapes{display:block}
+.drape{position:absolute;top:0;bottom:0;width:53%;background:repeating-linear-gradient(90deg,#41152b 0%,#772540 7%,#a84058 13%,#732139 20%);box-shadow:0 0 28px #230e29}
+.drape.left{left:0;border-right:2px solid #ffc984}.drape.right{right:0;border-left:2px solid #ffc984}
+.drape::after{content:"";position:absolute;inset:0;background:linear-gradient(#180c3082,transparent 60%,#1f0c295d)}
+.beam{position:absolute;top:-20%;height:90%;width:75%;left:12.5%;background:linear-gradient(#fff2a7b0,#ffc78324 70%,transparent);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);opacity:.65;z-index:4;transform-origin:50% 0}
+.badge{position:absolute;top:26%;left:31%;width:38%;z-index:5;text-align:center;color:#ffe0a6}
+.badge .sparkle{display:block;font-size:20px;letter-spacing:.34em;text-indent:.34em;text-shadow:0 0 12px #ffbc60}
+.light-lights{z-index:4;display:flex;justify-content:space-around;align-items:start;padding:14% 12% 0;opacity:.85}
+.light-lights i{background:#fff3b4;width:4px;height:4px;border-radius:50%;box-shadow:0 0 10px 2px #ffbe6d}
+.table{width:86%;height:38%;position:absolute;left:7%;top:37%;object-fit:contain;z-index:5;filter:drop-shadow(0 15px 26px #150724b0)}
+.pin,.ball{position:absolute;z-index:6;left:0;top:0;object-fit:contain;will-change:transform;filter:drop-shadow(2px 4px 3px #28132780)}
+.pin{width:11%;height:12%;transform-origin:50% 91%}
+.ball{width:16%;height:11%;z-index:7}
+.impact,.particles,.rails{pointer-events:none;z-index:7}
+.ring{position:absolute;left:50%;top:51%;width:34%;aspect-ratio:1;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 20px var(--accent),inset 0 0 10px var(--accent)}
+.ring:nth-child(2){border-width:1px}
+.particle{position:absolute;left:50%;top:51%;border-radius:2px;width:5px;height:9px;background:var(--particle);box-shadow:0 0 8px var(--particle)}
+.rails{z-index:4;display:none;perspective:270px;overflow:hidden}
+.fx[data-mode="neon"] .rails{display:block}
+.rail-floor{position:absolute;inset:40% -45% -58%;transform:rotateX(59deg);transform-origin:50% 0;background:repeating-linear-gradient(90deg,transparent 0 16%,#a5ffed79 16.3%,transparent 16.7%),repeating-linear-gradient(0deg,transparent 0 14%,#a589ffa8 14.3%,transparent 15%);box-shadow:0 0 30px #7ceee955}
+.rail-floor::before{content:"";position:absolute;inset:0;background:linear-gradient(#24254d 1%,transparent 35%,#8f46e595)}
+.wipe{z-index:9;pointer-events:none;background:radial-gradient(ellipse at 50% 54%,#ffe6a880,transparent 38%);mix-blend-mode:screen}
+.festival{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;isolation:isolate;background:#eeba7b}
+.festival[hidden]{display:none}
+.park{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(1.12);will-change:transform}
+.festival-rays{position:absolute;inset:0;background:radial-gradient(ellipse at 59% 14%,#fff5bd9c,transparent 50%),conic-gradient(from 155deg at 59% -10%,transparent,#fff2a835 16deg,transparent 27deg,#fff2a83a 41deg,transparent 54deg);mix-blend-mode:screen;transform-origin:59% 0}
+.festival-bunting{position:absolute;top:8%;left:-8%;width:116%;height:10%;display:flex;align-items:stretch;justify-content:space-around;z-index:3;filter:drop-shadow(0 3px 3px #623b3566)}
+.festival-bunting:before{content:"";position:absolute;top:0;left:0;width:100%;height:40%;border-bottom:2px solid #ffe1a3;border-radius:0 0 50% 50%;transform:translateY(-75%)}
+.festival-bunting i{position:relative;top:var(--dip);width:7.5%;height:48%;background:var(--flag);clip-path:polygon(0 0,100% 0,55% 100%);transform-origin:50% 0}
+.festival-table{position:absolute;z-index:3;object-fit:contain;left:7%;width:86%;height:31%;top:37%;filter:drop-shadow(1px 11px 13px #63532d88)}
+.festival-hero,.festival-pin,.festival-ball,.festival-shadow{position:absolute;object-fit:contain;top:0;left:0;will-change:transform}
+.festival-hero{width:29%;height:36%;z-index:7;transform-origin:50% 88%;filter:drop-shadow(3px 10px 7px #67472c73)}
+.festival-pin{width:13%;height:14%;z-index:4;transform-origin:50% 90%;filter:drop-shadow(3px 5px 4px #66482f8b)}
+.festival-ball{width:27%;height:16%;z-index:6;filter:drop-shadow(4px 7px 5px #5f3b3d80)}
+.festival-shadow{width:26%;height:5%;z-index:5;border-radius:50%;background:radial-gradient(ellipse,#57492990,transparent 70%)}
+.festival-trail{position:absolute;z-index:5;top:0;left:0;width:52%;height:13%;border-radius:50%;border:3px solid transparent;border-bottom-color:#fff2ad;box-shadow:0 5px 5px -4px #ffb442}
+.festival-wave{position:absolute;left:50%;top:54%;z-index:5;width:45%;height:15%;border:2px solid #fff4bf;border-radius:50%;box-shadow:0 0 18px #ffd875,inset 0 0 11px #fff7ae}
+.festival-particles{position:absolute;inset:0;z-index:8}
+.festival-spark{position:absolute;top:0;left:0;width:7px;height:4px;border-radius:1px;background:var(--color);box-shadow:0 1px 3px #b8644777;will-change:transform}
+.festival-spark:nth-child(4n){height:7px;clip-path:polygon(50% 0,64% 38%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 38%);box-shadow:none}
+.festival-twinkle{position:absolute;top:0;left:0;width:12px;height:12px;color:#fffbe6;text-shadow:0 0 6px #ffd962;z-index:8;line-height:1}
+.festival-stars{position:absolute;left:0;right:0;bottom:15%;text-align:center;z-index:8;display:flex;gap:7%;justify-content:center;pointer-events:none}
+.festival-stars img{width:11%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 4px 8px #aa602961)}
+.festival-glow{position:absolute;inset:0;z-index:9;background:radial-gradient(ellipse at 54% 53%,#fff0a3a6,#ffcf4c2e 18%,transparent 54%);mix-blend-mode:screen}
+.cinematic{position:absolute;inset:0;z-index:4;isolation:isolate;overflow:hidden;pointer-events:none;background:#452940}
+.cinematic[hidden]{display:none}
+.cine-camera,.cine-plate,.cine-light,.cine-sparks{position:absolute;inset:0}
+.cine-camera{transform-origin:50% 40%;will-change:transform}
+.cine-plate{height:100%;width:100%;object-fit:cover;object-position:center}
+.cine-light{z-index:4;background:radial-gradient(ellipse at 51% 42%,#ffec9b6e 0,transparent 38%),radial-gradient(ellipse at 8% 18%,#ffb4423d 0,transparent 29%);mix-blend-mode:screen}
+.cine-pin,.cine-ball,.cine-ball-shadow,.cine-pin-shadow{position:absolute;left:0;top:0;will-change:transform}
+.cine-pin{z-index:3;width:13%;height:16%;object-fit:contain;transform-origin:50% 88%;filter:drop-shadow(1px 2px 4px #43213580)}
+.cine-ball{z-index:5;width:36%;height:19%;object-fit:contain;filter:drop-shadow(3px 6px 5px #38203365)}
+.cine-ball-shadow,.cine-pin-shadow{z-index:2;width:34%;height:7%;border-radius:50%;background:radial-gradient(ellipse,#4f26169e 0,transparent 73%)}
+.cine-pin-shadow{width:22%;height:3%}
+.cine-sparks{z-index:6}
+.cine-spark{position:absolute;top:0;left:0;width:3px;height:8px;border-radius:50%;background:#ffe490;box-shadow:0 0 5px #ffaf57}
+.cine-bulb{position:absolute;top:0;left:0;width:10px;height:10px;border-radius:50%;background:#ffd490;filter:blur(2.8px);mix-blend-mode:screen}
+.transport{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;margin:10px 6px 0}
+.transport input{width:100%;margin:0;accent-color:#ffd18a;cursor:pointer}
+.transport output{color:#e4cfe2;font-size:12px;font-variant-numeric:tabular-nums;min-width:67px;text-align:right}
+@media (max-width:700px){main{grid-template-columns:1fr;gap:22px;max-width:470px}.brand{margin-bottom:20px}.intro{margin-bottom:17px}.preview{width:min(100%,300px)}.choice{padding:8px 11px}}
+</style>
+</head>
+<body>
+<main>
+ <section aria-labelledby="title">
+  <div class="brand" aria-label="PinPop"><img src="../../Assets/Resources/StartupReference/logo-p.png" alt=""><img src="../../Assets/Resources/StartupReference/menu-pin-pink.png" alt=""><img src="../../Assets/Resources/StartupReference/logo-npop.png" alt=""></div>
+  <h1 id="title">Bölüm geçişleri</h1>
+  <p class="intro">Kamera topu kulvar boyunca takip ediyor. Oynat’a bas veya vuruşu zaman çubuğunda kare kare incele.</p>
+  <div class="choices" aria-label="Geçiş tasarımları">
+   <button class="choice" data-option="lane" aria-pressed="true"><span class="swatch lane"><img src="../../Assets/Resources/StartupReference/transition-ball.png" alt=""></span><span><strong>Kulvar Kamerası</strong><small>Top hizasından kamera takibi ve tek isabet.</small></span><time>2,30 sn</time></button>
+   <button class="choice" data-option="parade" aria-pressed="false"><span class="swatch parade" aria-hidden="true">✦</span><span><strong>Lunapark Şovu</strong><small>Renkli lunapark, tavşan duba ve altın kıvılcımlı isabet.</small></span><time>2,15 sn</time></button>
+   <button class="choice" data-option="gold" aria-pressed="false"><span class="swatch gold"><img src="../../Assets/Resources/StartupReference/transition-ball.png" alt=""></span><span><strong>Altın Vuruş</strong><small>İsabet, altın halkalar ve yeni masaya açılan kadraj.</small></span><time>1,25 sn</time></button>
+   <button class="choice" data-option="velvet" aria-pressed="false"><span class="swatch curtain" aria-hidden="true">✦</span><span><strong>Festival Perdesi</strong><small>Kadife perde, sahne ışığı ve açılan yeni bölüm.</small></span><time>1,45 sn</time></button>
+   <button class="choice" data-option="neon" aria-pressed="false"><span class="swatch neon" aria-hidden="true">◎</span><span><strong>Neon Kulvar</strong><small>Topu takip eden ışık çizgileri ve hızlanan perspektif.</small></span><time>1,15 sn</time></button>
+  </div>
+  <div class="controls"><button class="primary" id="play" type="button">▶ Oynat</button><button id="replay" type="button">Baştan oynat</button></div>
+  <p class="note"><a href="Alternatives/index.html">Dört yeni 3D geçişi aç</a> · <a href="Strike/index.html">Vuruşla geçiş</a></p>
+
+ </section>
+ <section class="preview" aria-label="Telefon boyutundaki animasyon önizlemesi">
+  <div class="phone" id="phone">
+   <img class="screen after" src="game-preview.png" alt="Yeni bölümdeki oyun ekranı">
+   <img class="screen before" src="../../Documentation/CarnivalUI/success-en-390.png" alt="Önceki bölümün sonuç ekranı">
+   <div class="fx" data-mode="gold" aria-hidden="true">
+    <div class="ambient"></div><div class="beam"></div>
+    <div class="drapes"><div class="drape left"></div><div class="drape right"></div></div>
+    <div class="light-lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="rails"><div class="rail-floor"></div></div>
+    <div class="badge"><span class="sparkle">✦ ✦ ✦</span></div>
+    <img class="table" src="../../Assets/Resources/StartupReference/transition-table.png" alt="">
+    <img class="pin pink" src="../../Assets/Resources/StartupReference/menu-pin-pink.png" alt="">
+    <img class="pin teal" src="../../Assets/Resources/StartupReference/menu-pin-cyan.png" alt="">
+    <img class="pin purple" src="../../Assets/Resources/StartupReference/menu-pin-purple.png" alt="">
+    <img class="ball" src="../../Assets/Resources/StartupReference/transition-ball.png" alt="">
+    <div class="impact"><i class="ring"></i><i class="ring"></i></div>
+    <div class="particles"></div><div class="wipe"></div>
+   </div>
+   <div class="festival" aria-hidden="true">
+    <img class="park" src="../../Assets/Resources/MapArt/region-gate.png" alt="">
+    <div class="festival-rays"></div><div class="festival-bunting"></div>
+    <img class="festival-table" src="../../Assets/Resources/StartupReference/transition-table.png" alt="">
+    <img class="festival-pin festival-cyan" src="../../Assets/Resources/StartupReference/menu-pin-cyan.png" alt="">
+    <img class="festival-pin festival-pink" src="../../Assets/Resources/StartupReference/menu-pin-pink.png" alt="">
+    <img class="festival-pin festival-purple" src="../../Assets/Resources/StartupReference/menu-pin-purple.png" alt="">
+    <div class="festival-wave"></div><div class="festival-wave"></div><div class="festival-trail"></div><div class="festival-shadow"></div>
+    <img class="festival-ball" src="../../Assets/Resources/StartupReference/transition-ball.png" alt="">
+    <img class="festival-hero" src="../../Assets/Resources/StartupReference/menu-pin-pink.png" alt="">
+    <div class="festival-particles"></div><div class="festival-glow"></div>
+    <div class="festival-stars">
+     <img src="../../Assets/Resources/CarnivalUI/star.png" alt=""><img src="../../Assets/Resources/CarnivalUI/star.png" alt=""><img src="../../Assets/Resources/CarnivalUI/star.png" alt="">
+    </div>
+   </div>
+   <div class="cinematic" aria-hidden="true">
+    <div class="cine-camera">
+     <!-- ImageGen prompt
+     Use case: stylized-concept. Asset: vertical 9:16 full-bleed clean plate for a 2-second level transition in an original casual bowling puzzle called PinPop. Create a cinematic dusk midway bowling lane, in a warm polished high-end 3D animated film style, with a dramatic low camera almost resting on the honey-polished wood. One broad connected actual wooden bowling lane begins at the very bottom, stretching toward a carnival bowling pavilion at normalized x 0.50, y 0.38. The lane surface should stay open in the middle throughout the bottom two thirds as a path for an animated ball added later. The center of its far end at x 0.50 y 0.40 is EMPTY, with space to place the three animated pins digitally. Asymmetrical layered carnival stalls, hanging warm bulbs, scalloped coral and ivory cloth, small flags, warm sunny orange / dark cherry on the sides, turquoise and indigo depth in evening sky. On the far left edge ONLY, a large, sharply focused decorative ivory bowling pin statue with rosy stripe partly cropped by the frame, close to the lens; colorful carnival edges framing the hero lane. Dim warm atmospheric depth and side lighting, dimensional wooden boards, readable lane, rich coral peach and turquoise palette, natural glossy material response, gorgeous contact shadows, environment fills the entire picture. Keep lane clear of illustration text, no center bowling balls or center pins baked in, no human characters, no UFO, no logos, no UI, no letters, no watermark. A striking low angle connected physical world, not a flat top-down UI mockup.
+     -->
+     <img class="cine-plate" src="carnival-lane.jpg" alt="">
+     <div class="cine-pin-shadow"></div><div class="cine-ball-shadow"></div>
+     <img class="cine-pin cine-cyan" src="../../Assets/Resources/StartupReference/menu-pin-cyan.png" alt="">
+     <img class="cine-pin cine-pink" src="../../Assets/Resources/StartupReference/menu-pin-pink.png" alt="">
+     <img class="cine-pin cine-purple" src="../../Assets/Resources/StartupReference/menu-pin-purple.png" alt="">
+     <div class="cine-light"></div><div class="cine-sparks"></div>
+     <img class="cine-ball" src="../../Assets/Resources/StartupReference/transition-ball.png" alt="">
+    </div>
+   </div>
+  </div>
+  <div class="transport"><input id="time" aria-label="Animasyon zamanı" type="range" min="0" max="1000" value="420"><output id="elapsed" for="time"></output></div>
+ </section>
+</main>
+<script>
+const modes = {
+  lane: { duration: 2300 },
+  parade: { duration: 2150 },
+  gold: { duration: 1250, accent: '#ffd17e', colors: ['#ffd782','#fff2bc','#ff9fa5'], start: [-.06,.88], hit: .49, end: [1.04,.25], cover: .14, exit: .81 },
+  velvet: { duration: 1450, accent: '#ffd995', colors: ['#ffcf80','#f482b2','#fff2dd'], start: [.16,.78], hit: .53, end: [.74,.50], cover: .16, exit: .74 },
+  neon: { duration: 1150, accent: '#9cfbe4', colors: ['#7af9df','#c2acff','#f7e1ff'], start: [.51,.96], hit: .51, end: [.50,.16], cover: .11, exit: .84 },
+};
+const shell = document.querySelector('.phone');
+const fx = shell.querySelector('.fx');
+const before = shell.querySelector('.before');
+const table = fx.querySelector('.table');
+const ball = fx.querySelector('.ball');
+const pink = fx.querySelector('.pink');
+const teal = fx.querySelector('.teal');
+const purple = fx.querySelector('.purple');
+const beam = fx.querySelector('.beam');
+const rings = [...fx.querySelectorAll('.ring')];
+const drapes = [...fx.querySelectorAll('.drape')];
+const rails = fx.querySelector('.rail-floor');
+const flash = fx.querySelector('.wipe');
+const badge = fx.querySelector('.badge');
+const particles = Array.from({length:22}, (_, index) => {
+  const particle = document.createElement('i');
+  particle.className = 'particle';
+  fx.querySelector('.particles').append(particle);
+  return { element: particle, angle: (index / 22 + .16) * Math.PI * 2, radius: .09 + ((index * 17) % 11) * .018 };
+});
+const play = document.querySelector('#play');
+const replay = document.querySelector('#replay');
+const slider = document.querySelector('#time');
+const output = document.querySelector('#elapsed');
+const choices = [...document.querySelectorAll('.choice')];
+const ease = value => value * value * (3 - 2 * value);
+const clamp = value => Math.max(0,Math.min(1,value));
+const span = (value, start, end) => clamp((value-start)/(end-start));
+const mix = (start,end,part) => start + (end-start)*part;
+const seconds = new Intl.NumberFormat('tr',{minimumFractionDigits:2,maximumFractionDigits:2});
+let mode = 'lane';
+let progress = .58;
+let frame = 0;
+let playing = false;
+let poster = true;
+
+function place(element, targetX, targetY, angle = 0, scale = 1) {
+  const width = shell.clientWidth, height = shell.clientHeight;
+  element.style.transform = `translate(${targetX * width - element.clientWidth/2}px,${targetY * height - element.clientHeight/2}px) rotate(${angle}deg) scale(${scale})`;
+}
+
+const festival = shell.querySelector('.festival');
+const park = festival.querySelector('.park');
+const ribbons = festival.querySelector('.festival-bunting');
+const hero = festival.querySelector('.festival-hero');
+const showBall = festival.querySelector('.festival-ball');
+const showTable = festival.querySelector('.festival-table');
+const showShadow = festival.querySelector('.festival-shadow');
+const showTrail = festival.querySelector('.festival-trail');
+const showPins = ['cyan','pink','purple'].map(color => festival.querySelector('.festival-'+color));
+const showWaves = [...festival.querySelectorAll('.festival-wave')];
+const showStars = [...festival.querySelectorAll('.festival-stars img')];
+const showGlow = festival.querySelector('.festival-glow');
+const showRays = festival.querySelector('.festival-rays');
+const palette = ['#ffcc49','#fb6494','#61eeda','#b793ff','#fff3a1'];
+const flags = Array.from({length:10}, (_,i) => {
+  const flag = document.createElement('i');
+  flag.style.setProperty('--flag',palette[i%palette.length]);
+  flag.style.setProperty('--dip',`${Math.sin(i/9*Math.PI)*24}%`);
+  ribbons.append(flag);
+  return flag;
+});
+const confetti = Array.from({length:38}, (_,i) => {
+  const spark = document.createElement('i');
+  spark.className = 'festival-spark';
+  spark.style.setProperty('--color',palette[i%palette.length]);
+  festival.querySelector('.festival-particles').append(spark);
+  return spark;
+});
+const twinkles = Array.from({length:10}, () => {
+  const star = document.createElement('span');
+  star.textContent = '✦';
+  star.className = 'festival-twinkle';
+  festival.append(star);
+  return star;
+});
+
+function renderFestival(t) {
+  const arrival = ease(span(t,0,.13));
+  const exit = ease(span(t,.79,1));
+  const approach = span(t,.15,.48);
+  const roll = approach*approach;
+  const scatter = ease(span(t,.48,.77));
+  const burst = span(t,.48,.84);
+  const pom = Math.sin(Math.PI*scatter);
+  festival.style.opacity = arrival*(1-exit);
+  festival.style.transform = `scale(${1+exit*.11})`;
+  park.style.transform = `translateX(${mix(-1.2,1.2,t)}%) scale(${mix(1.045,1.17,t)})`;
+  showRays.style.transform = `rotate(${-6+12*t}deg)`;
+  ribbons.style.transform = `translateY(${Math.sin(t*6.5)*3}px) rotate(${mix(-4,3,t)}deg)`;
+  flags.forEach((flag,i) => flag.style.transform = `rotate(${Math.sin(t*22+i*.71)*14}deg) skewY(${Math.sin(t*19+i)*8}deg)`);
+  showTable.style.transform = `translateY(${mix(8,-7,t)}px) scale(${mix(.97,1.04,t)})`;
+  place(hero,.19-exit*.10,.70+Math.sin(t*11)*.008,-8+Math.sin(t*13)*4+pom*7,.98+exit*.14);
+  const ballX = t < .48 ? mix(.89,.51,roll)+Math.sin(Math.PI*roll)*.11 : mix(.51,.82,scatter);
+  const ballY = t < .48 ? mix(.83,.53,roll) : mix(.53,.62,scatter)-pom*.035;
+  const ballScale = t < .48 ? mix(1.13,.48,roll) : mix(.48,.74,scatter);
+  place(showBall,ballX,ballY,-450*roll-260*scatter,ballScale);
+  place(showShadow,ballX,ballY+.039+ballScale*.012,0,ballScale);
+  place(showTrail,ballX+.06,ballY+.023,27-35*roll,.37+ballScale*.22);
+  showTrail.style.opacity=approach>0? Math.sin(approach*Math.PI)*.86 : 0;
+  place(showPins[0],.385,.476,-3+Math.sin(t*15)*2.6);
+  place(showPins[1],.51+scatter*.17,.476-pom*.088+scatter*.037,scatter*114,1-scatter*.11);
+  place(showPins[2],.64,.476,4+Math.sin(t*16+1)*2.7);
+  showPins[1].style.opacity=1-ease(span(t,.72,.91));
+  showWaves.forEach((wave,i) => {
+    const age = span(t,.477+i*.045,.79+i*.05);
+    wave.style.opacity = age>0 ? (1-age)*.95 : 0;
+    wave.style.transform = `translate(-50%,-50%) scale(${.13+age*2.5},${.15+age*1.57})`;
+  });
+  confetti.forEach((spark,i) => {
+    const spread = .11+(i%9)*.035;
+    const angle = i*2.4;
+    const flight = 1-Math.pow(1-burst,2);
+    place(spark,.51+Math.cos(angle)*spread*flight,.53+Math.sin(angle)*spread*.72*flight+burst*burst*.12,i*20+burst*370,.8+(i%5)*.19);
+    spark.style.opacity = burst>0 && burst<1 ? Math.min(1,burst*15)*(1-burst) : 0;
+  });
+  twinkles.forEach((star,i) => {
+    place(star,.075+(i*71%88)/100,.11+(i*37%76)/100+Math.sin(t*9+i)*.016,i*13+t*55,.54+(i%4)*.20);
+    star.style.opacity=(.35+.30*Math.sin(t*15+i*2))*(1-exit);
+  });
+  showStars.forEach((star,i) => {
+    const beat = span(t,.56+i*.037,.72+i*.036);
+    star.style.opacity=beat*(1-exit);
+    star.style.transform=`translateY(${(1-beat)*24}px) scale(${.43+.57*beat+Math.sin(beat*Math.PI)*.25}) rotate(${(i-1)*(12-5*beat)}deg)`;
+  });
+  showGlow.style.opacity=burst>0 ? Math.sin(Math.PI*burst)*.58 : 0;
+}
+
+const cinematic = shell.querySelector('.cinematic');
+const camera = cinematic.querySelector('.cine-camera');
+const laneBall = cinematic.querySelector('.cine-ball');
+const laneShadow = cinematic.querySelector('.cine-ball-shadow');
+const pinShadows = cinematic.querySelector('.cine-pin-shadow');
+const lanePins = ['cyan','pink','purple'].map(color => cinematic.querySelector('.cine-'+color));
+const laneLight = cinematic.querySelector('.cine-light');
+const laneSparks = Array.from({length:15}, (_,index) => {
+  const spark = document.createElement('i');
+  spark.className = 'cine-spark';
+  cinematic.querySelector('.cine-sparks').append(spark);
+  return {element:spark, angle:index*2.4, speed:.045+(index%7)*.017};
+});
+const bulbs = Array.from({length:6}, (_,index) => {
+  const bulb = document.createElement('i');
+  bulb.className = 'cine-bulb';
+  cinematic.querySelector('.cine-sparks').append(bulb);
+  return bulb;
+});
+const laneLayout = {aimX:.50,aimY:.42,pinY:.37};
+
+function renderLane(t) {
+  const enter = ease(span(t,0,.13));
+  const exit = ease(span(t,.82,1));
+  const approach = span(t,.13,.50);
+  const descend = span(t,.50,.85);
+  const roll = Math.pow(approach,1.3);
+  const deflection = ease(descend);
+  const hitPulse = span(t,.50,.68);
+  const knock = ease(span(t,.50,.76));
+  const settle = Math.sin(Math.PI*knock);
+  const carry = ease(span(t,.17,.72));
+  const bump = Math.sin(hitPulse*Math.PI)*(1-hitPulse);
+
+  cinematic.style.opacity=enter*(1-exit);
+  camera.style.transform=`translate(${-mix(1.2,-1.9,carry)+bump*.7}%,${mix(1.1,-1.5,carry)+bump*1.4}%) scale(${mix(1.055,1.20,carry)+exit*.135})`;
+  const curve = Math.sin(roll*Math.PI)*.07;
+  const x = t<.50 ? mix(.61,laneLayout.aimX,roll)+curve : mix(laneLayout.aimX,.84,deflection);
+  const y = t<.50 ? mix(.80,laneLayout.aimY,roll) : mix(laneLayout.aimY,.67,deflection) - Math.sin(deflection*Math.PI)*.026;
+  const size = t<.50 ? mix(1.06,.29,roll) : mix(.29,.82,deflection);
+  place(laneBall,x,y,-510*roll-320*deflection,size);
+  laneBall.style.opacity=1-ease(span(t,.79,.94));
+  place(laneShadow,x,y+.042*size,0,size);
+  laneShadow.style.opacity=laneBall.style.opacity*.78;
+  place(pinShadows,laneLayout.aimX,laneLayout.aimY+.005,0,.72);
+
+  place(lanePins[0],.429,laneLayout.pinY,-3+Math.sin(hitPulse*11)*(1-hitPulse)*2,.46);
+  place(lanePins[1],.50+knock*.125,laneLayout.pinY-settle*.050+knock*.033,knock*118,.48-knock*.05);
+  lanePins[1].style.opacity=1-ease(span(t,.72,.84));
+  place(lanePins[2],.573,laneLayout.pinY,3+Math.sin(hitPulse*11)*(1-hitPulse)*2,.46);
+  laneLight.style.opacity=.27+bump*.53;
+
+  for(const ember of laneSparks){
+    const fly=1-Math.pow(1-hitPulse,2);
+    const px=laneLayout.aimX+Math.cos(ember.angle)*ember.speed*fly;
+    const py=laneLayout.aimY+Math.sin(ember.angle)*ember.speed*fly*.52-hitPulse*.018;
+    place(ember.element,px,py,Math.cos(ember.angle)*90+hitPulse*70,1-hitPulse*.61);
+    ember.element.style.opacity=hitPulse>0 && hitPulse<1 ? Math.min(1,hitPulse*11)*(1-hitPulse) : 0;
+  }
+  bulbs.forEach((bulb,i)=>{
+    place(bulb,i<3 ? .14+i*.075 : .70+(i-3)*.075,.24+Math.sin(i*1.9)*.058,0,.58+(i%3)*.24);
+    bulb.style.opacity=.25+.24*Math.sin(t*8+i*1.65);
+  });
+}
+
+function render(value) {
+  progress = clamp(value);
+  const design = modes[mode];
+  const t = progress;
+  slider.value = Math.round(t*1000);
+  output.value = `${seconds.format(t*design.duration/1000)} sn`;
+  shell.dataset.progress = t.toFixed(3);
+  if(mode === 'lane'){
+    before.style.opacity = 1-ease(span(t,.05,.17));
+    renderLane(t);
+    return;
+  }
+  if(mode === 'parade'){
+    before.style.opacity = 1-ease(span(t,.04,.17));
+    renderFestival(t);
+    return;
+  }
+  const entry = ease(span(t,0,design.cover));
+  const departure = ease(span(t,design.exit,1));
+  const emergence = ease(span(t,.10,.28));
+  const impact = span(t,design.hit,design.hit+.28);
+  const afterHit = ease(span(t,design.hit,.89));
+  const contact = t <= design.hit;
+  const travel = ease(span(t,.13,design.hit));
+  const centerX = mode === 'neon' ? .515 : .51;
+
+  fx.style.opacity = entry * (mode === 'velvet' ? 1-span(t,.94,1) : 1-departure);
+  before.style.opacity = 1-ease(span(t,.10,.29));
+  fx.style.clipPath = mode === 'gold' ? `circle(${mix(150,0,departure)}% at 50% 60%)` : '';
+  const stageVisible = mode === 'velvet' ? 1-ease(span(t,.62,.74)) : 1;
+  table.style.opacity = emergence * stageVisible;
+  table.style.transform = `translateY(${(1-emergence)*12}px) scale(${mode === 'neon' ? mix(.8,1.13,travel) : 1})`;
+  const showPins = table.style.opacity;
+  pink.style.opacity = showPins * (1-span(t,.88,.98));
+  teal.style.opacity = purple.style.opacity = showPins;
+  place(pink, .5+afterHit*.22, .487+Math.sin(afterHit*Math.PI)*-.075-afterHit*.02, -afterHit*103, 1-afterHit*.19);
+  place(teal, .37, .482, -6 + Math.sin(impact*2*Math.PI)*(1-impact)*5);
+  place(purple, .64, .482, 6 - Math.sin(impact*2*Math.PI)*(1-impact)*5);
+  const bow = mode === 'gold' ? Math.sin(Math.PI*travel)*.13 : mode === 'velvet' ? Math.sin(Math.PI*travel)*.05 : 0;
+  const ballX = contact ? mix(design.start[0],centerX,travel)+bow : mix(centerX,design.end[0],afterHit);
+  const ballY = contact ? mix(design.start[1],.538,travel) : mix(.538,design.end[1],afterHit);
+  place(ball,ballX,ballY,contact ? -490*travel : -490-330*afterHit, contact ? mix(1.16,.62,travel) : mix(.62,.46,afterHit));
+  ball.style.opacity = span(t,.10,.23) * (1-span(t,.76,.93)) * stageVisible;
+  beam.style.transform = `rotate(${(mode==='neon'?7:23)*Math.sin(t*5)-8}deg)`;
+  beam.style.opacity = mode === 'neon' ? .29 : .64;
+  badge.style.opacity = table.style.opacity;
+  badge.style.transform = `translateY(${(1-emergence)*9}px)`;
+  const curtain = mix(100,0,ease(span(t,0,.21))) + mix(0,100,ease(span(t,.74,.97)));
+  drapes[0].style.transform = `translateX(-${curtain}%)`;
+  drapes[1].style.transform = `translateX(${curtain}%)`;
+  if (mode === 'velvet') {
+    // The panels part over the next board, so the opening grows from the middle.
+    if (t > .74) fx.style.clipPath = `polygon(0 0,${50-departure*50}% 0,${50-departure*50}% 100%,0 100%,0 0,100% 0,100% 100%,${50+departure*50}% 100%,${50+departure*50}% 0,100% 0)`;
+  }
+  rails.style.transform = `rotateX(59deg) scale(${.8+travel*.32}) translateY(${travel*32}px)`;
+  for (const [index,ring] of rings.entries()) {
+    const ringTime = span(t,design.hit+index*.027,design.hit+.28+index*.035);
+    ring.style.opacity = ringTime>0 ? (1-ringTime)*.88*stageVisible : 0;
+    ring.style.transform = `translate(-50%,-50%) scale(${.1+ease(ringTime)*2.15}) scaleY(${mode==='neon'?1:.70})`;
+  }
+  for (const [index,particle] of particles.entries()) {
+    const r = particle.radius*shell.clientWidth;
+    const amount = 1-Math.pow(1-impact,2);
+    particle.element.style.opacity = impact>0 ? (1-impact)*stageVisible : 0;
+    particle.element.style.transform = `translate(${Math.cos(particle.angle)*r*amount}px,${Math.sin(particle.angle)*r*amount+impact*impact*24}px) rotate(${index*17+impact*180}deg) scale(${1-impact*.48})`;
+  }
+  flash.style.opacity = impact>0 ? Math.sin(Math.PI*impact)*.38 : 0;
+}
+
+function pause() {
+  cancelAnimationFrame(frame);
+  playing = false;
+  play.textContent = '▶ Oynat';
+}
+
+function start(from) {
+  pause();
+  playing = true;
+  poster = false;
+  play.textContent = 'Ⅱ Duraklat';
+  const beginning = performance.now()-from*modes[mode].duration;
+  render(from);
+  function tick(now) {
+    render((now-beginning)/modes[mode].duration);
+    if (progress < 1) frame = requestAnimationFrame(tick);
+    else pause();
+  }
+  frame = requestAnimationFrame(tick);
+}
+
+function select(value, autoplay) {
+  pause();
+  mode = value;
+  cinematic.hidden = mode !== 'lane';
+  festival.hidden = mode !== 'parade';
+  fx.hidden = mode === 'lane' || mode === 'parade';
+  if(!fx.hidden){
+    fx.dataset.mode = value;
+    fx.style.setProperty('--accent',modes[value].accent);
+    for (const [index,particle] of particles.entries()) particle.element.style.setProperty('--particle',modes[value].colors[index%3]);
+  }
+  for (const choice of choices) choice.setAttribute('aria-pressed',String(choice.dataset.option===mode));
+  if (autoplay) startFromControls(0);
+  else render(mode === "lane" ? .33 : .58);
+}
+
+function startFromControls(from) {
+  if (matchMedia('(max-width: 700px)').matches) shell.scrollIntoView({block:'center'});
+  start(from);
+}
+
+play.addEventListener('click', () => {
+  if (playing) pause();
+  else startFromControls(progress>=1 || poster ? 0 : progress);
+});
+replay.addEventListener('click',() => startFromControls(0));
+slider.addEventListener('input',() => { pause(); poster=false; render(Number(slider.value)/1000); });
+for (const choice of choices) choice.addEventListener('click',() => select(choice.dataset.option,true));
+new ResizeObserver(() => render(progress)).observe(shell);
+select(mode,false);
+</script>
+</body>
+</html>

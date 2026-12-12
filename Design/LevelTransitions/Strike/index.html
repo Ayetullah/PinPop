@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#191426">
+<title>PinPop · Vuruşla geçiş</title>
+<style>
+@font-face{font-family:PinPop;src:url("../../../Assets/Resources/PinPop-Regular.ttf");font-weight:400;font-display:swap}
+@font-face{font-family:PinPop;src:url("../../../Assets/Resources/PinPop-Bold.ttf");font-weight:700;font-display:swap}
+:root{color-scheme:dark;font:16px/1.55 PinPop,system-ui,sans-serif;background:#191426;color:#fff4de}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 76% 26%,#432644,transparent 61%),#191426}
+main{max-width:1000px;min-height:100vh;margin:auto;padding:clamp(22px,6vw,76px) clamp(17px,5vw,50px);display:grid;grid-template-columns:minmax(235px,1fr) minmax(250px,345px);gap:clamp(24px,8vw,102px);align-items:center}
+.brand{display:flex;align-items:center;margin-bottom:clamp(18px,5vw,46px);height:32px;gap:3px}
+.brand img{width:72px}.brand img:first-child{width:22px}.brand img:nth-child(2){width:14px;height:28px;object-fit:contain}
+h1{font-size:clamp(43px,7vw,84px);line-height:.94;margin:0;letter-spacing:-.074em;max-width:7ch}
+p{max-width:31ch;color:#dbc7df;margin:22px 0}.length{font-size:13px;color:#ffd490}
+.view{width:min(100%,345px,calc((100svh - 160px)*.462));max-width:345px;justify-self:center;min-width:0}
+.viewport{aspect-ratio:390/844;border:4px solid #805c6b;border-radius:27px;overflow:hidden;background:linear-gradient(#553660,#a77e6b);box-shadow:0 18px 55px #0c0917b0;position:relative}
+canvas{width:100%;height:100%;display:block;outline:0}
+.status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;font-size:14px;color:#fff6ec;background:#33233ab8}
+.status[hidden]{display:none}
+.controls{display:flex;align-items:center;gap:10px;margin-top:13px}
+button,input{font:inherit;cursor:pointer}button{min-height:43px;padding:8px 13px;border-radius:10px;border:1px solid #fff3c9;background:#ffda91;color:#3e261e;font-weight:700}
+button+button{border-color:#d8b4cb51;color:#fff4de;background:#2f2539}
+button:focus-visible,input:focus-visible{outline:2px solid #ffdb97;outline-offset:4px}
+input{width:100%;accent-color:#ffd68d;margin:0}output{color:#f0d8ea;font-variant-numeric:tabular-nums;font-size:12px;min-width:64px;text-align:right}
+.transport{display:flex;align-items:center;gap:10px;margin-top:12px}
+@media(max-width:670px){main{display:flex;flex-direction:column;gap:19px;align-items:start;max-width:420px;padding-bottom:26px}.brand{height:25px;margin-bottom:12px}h1{max-width:none;font-size:clamp(34px,10vw,55px)}p{margin:11px 0;font-size:14px;max-width:100%}.view{align-self:center;width:min(100%,calc((100svh - 142px)*.462),300px);min-width:208px}.controls{margin-top:9px}}
+</style>
+<script src="three.min.js" defer></script>
+<script src="scene-data.js" defer></script>
+<script src="strike.js" defer></script>
+</head>
+<body>
+<main>
+ <header>
+  <div class="brand" aria-label="PinPop"><img src="../../../Assets/Resources/StartupReference/logo-p.png" alt=""><img src="../../../Assets/Resources/StartupReference/menu-pin-pink.png" alt=""><img src="../../../Assets/Resources/StartupReference/logo-npop.png" alt=""></div>
+  <h1>Vuruşla geçiş</h1>
+  <p>Top pembe dubaya çarpar. Duba kadrajı kapatıp devrilirken yeni masa arkasından görünür.</p>
+  <span class="length">1,10 saniye</span>
+ </header>
+ <section class="view" aria-label="Oynatılabilir 3D bölüm geçişi">
+  <div class="viewport"><canvas aria-label="PinPop 3D geçiş örneği"></canvas><div class="status" role="status">Sahne hazırlanıyor…</div></div>
+  <div class="transport"><input type="range" id="time" min="0" max="1100" value="120" aria-label="Geçiş zamanı"><output for="time">0,12 sn</output></div>
+  <div class="controls"><button id="play" type="button" disabled>▶ Oynat</button><button id="restart" type="button" disabled>Baştan oynat</button></div>
+ </section>
+</main>
+</body>
+</html>

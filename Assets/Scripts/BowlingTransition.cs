@@ -11,9 +11,10 @@ namespace PinPop {
   CanvasGroup loading;
   RectTransform art,progressFill;
   SplashStrike strike;
+  FestivalCartTransition cart;
   float started;
-  bool reduced,exiting,quiet;
-  public float Progress=>Mathf.Clamp01((Time.unscaledTime-started)/Duration);
+  bool reduced,exiting,useCart;
+  public float Progress=>Mathf.Clamp01((Time.unscaledTime-started)/(useCart?FestivalCartTransition.Duration:Duration));
 
   public void Build(Font font){
    fade=gameObject.AddComponent<CanvasGroup>();
@@ -28,6 +29,7 @@ namespace PinPop {
    prompt.font=font;
    var track=CrispUI.Panel("Transition progress track",loading.transform,97.5f,694,195,7,Art.Hex("4B304E"),4);
    progressFill=CrispUI.Panel("Transition progress fill",track.transform,0,0,1,7,Art.Hex("FFD386"),4).rectTransform;
+   cart=FestivalCartTransition.Create(transform);
    Fit();
   }
 
@@ -37,19 +39,20 @@ namespace PinPop {
    art.localScale=new Vector3(scale,scale,1);
   }
 
-  public void Show(int level,bool reduceMotion,float shownAt,bool quietEntry=false){
-   started=shownAt;reduced=reduceMotion;quiet=quietEntry;exiting=false;
-   art.gameObject.SetActive(!quiet);
+  public void Show(bool reduceMotion,float shownAt,bool cartEntry){
+   started=shownAt;reduced=reduceMotion;useCart=cartEntry;exiting=false;
+   art.gameObject.SetActive(!useCart);
+   cart.gameObject.SetActive(useCart);
    loading.alpha=strike.Artwork.alpha=1;
    gameObject.SetActive(true);transform.SetAsLastSibling();Apply();
   }
 
   public IEnumerator Finish(){
    exiting=true;
-   float clearArtwork=quiet?0:.10f;
+   float clearArtwork=useCart?0:.10f;
    fade.alpha=1;
    for(float age=0;age<ExitDuration;age+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
-    if(!quiet){
+    if(clearArtwork>0){
      float graphics=1-Mathf.SmoothStep(0,1,age/clearArtwork);
      loading.alpha=strike.Artwork.alpha=graphics;
     }
@@ -63,8 +66,11 @@ namespace PinPop {
   void Apply(){
    if(fade==null)return;
    float p=Progress;
-   if(!exiting)fade.alpha=reduced?1:Mathf.SmoothStep(0,1,p*Duration/CoverDuration);
-   if(quiet)return;
+   if(!exiting)fade.alpha=reduced?1:Mathf.SmoothStep(0,1,(Time.unscaledTime-started)/CoverDuration);
+   if(useCart){
+    cart.Sample(reduced?1:p,rectTransform.rect);
+    return;
+   }
    Fit();
    progressFill.sizeDelta=new Vector2(195*p,7);
    strike.Sample((reduced?1:p)*SplashStrike.Duration,!reduced);
