@@ -7,7 +7,7 @@ namespace PinPop
         public const float Radius=.39f;
         public bool Rainbow {get;private set;}
         public int ColorId { get; private set; }
-        PinPopGame game;
+        IBowlingContactEvents game;
         float strength;
         Vector3 preStepVelocity;
         public int ContactCount { get; private set; }
@@ -17,10 +17,10 @@ namespace PinPop
         public Vector3 LastContactNormal { get; private set; }
         Rigidbody body;Collider ballCollider;bool grassContact;float lastGrassContact=-10;
         public bool HasReachedGrass {get;private set;}
-        public bool PreserveOnNextShot=>HasReachedGrass||(body!=null&&body.position.y<-.1f&&!PinPopGame.OnTable(body.position));
+        public bool PreserveOnNextShot=>HasReachedGrass||(body!=null&&body.position.y<-.1f&&!BowlingLane.Contains(body.position));
         public bool OnGrass=>grassContact&&Time.fixedTime-lastGrassContact<Time.fixedDeltaTime*3;
-        public bool OnTable=>!HasReachedGrass&&tableContact&&body!=null&&PinPopGame.OnTable(body.position)&&Mathf.Abs(body.position.y-Radius)<.08f;
-        public bool CanStillHitPins=>!IsDespawning&&!HasReachedGrass&&body!=null&&!body.IsSleeping()&&PinPopGame.OnTable(body.position);
+        public bool OnTable=>!HasReachedGrass&&tableContact&&body!=null&&BowlingLane.Contains(body.position)&&Mathf.Abs(body.position.y-Radius)<.08f;
+        public bool CanStillHitPins=>!IsDespawning&&!HasReachedGrass&&body!=null&&!body.IsSleeping()&&BowlingLane.Contains(body.position);
         public const float GrassRollingResistance=5f;
         public const float GrassSpeedLimit=3.5f, EdgeSpeedLimit=4.5f, GrassLifetime=2f;
         float grassAge,tableRest;bool tableContact;
@@ -48,9 +48,9 @@ namespace PinPop
                 return contactMaterial;
             }
         }
-        public void Setup(PinPopGame owner, int color, Vector3 velocity, float power)
+        public void Setup(IBowlingContactEvents owner, int color, Vector3 velocity, float power)
         {
-            game = owner; ColorId = color; Rainbow=owner.Adventure!=null&&owner.Adventure.ShotRainbow; strength = power;gameObject.layer=PinPopGame.BallLayer;
+            game = owner; ColorId = color; Rainbow=owner.ShotRainbow; strength = power;gameObject.layer=BowlingLane.BallLayer;
             Art.BallVisual(transform, color, Radius,owner.SelectedBall);
             var c = gameObject.AddComponent<SphereCollider>(); ballCollider=c;c.radius = Radius; c.sharedMaterial = ContactMaterial;HtmlPhysicsContacts.Register(c,HtmlPhysicsContacts.Kind.Ball);
             body = gameObject.AddComponent<Rigidbody>(); body.mass = 6f; // Bowling weight stays constant; pull controls speed.
@@ -73,18 +73,18 @@ namespace PinPop
             tableRest=resting?tableRest+Time.fixedDeltaTime:0;
             if(tableRest>=.08f){Despawn();return;}
             // Slow only balls that have left the wooden playing surface.
-            if(!HasReachedGrass&&position.y<.4f&&!PinPopGame.OnTable(position))LimitHorizontalSpeed(EdgeSpeedLimit);
-            if(OnGrass&&body.position.y<=PinPopGame.GrassHeight+.47f){
+            if(!HasReachedGrass&&position.y<.4f&&!BowlingLane.Contains(position))LimitHorizontalSpeed(EdgeSpeedLimit);
+            if(OnGrass&&body.position.y<=BowlingLane.GrassHeight+.47f){
                 var v=body.linearVelocity;var horizontal=new Vector3(v.x,0,v.z);var next=Vector3.MoveTowards(horizontal,Vector3.zero,GrassRollingResistance*Time.fixedDeltaTime);body.linearVelocity=new Vector3(next.x,v.y,next.z);
                 body.angularVelocity=new Vector3(next.z,0,-next.x)/Radius;
                 if(next.sqrMagnitude<.0004f&&Mathf.Abs(v.y)<.1f){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.Sleep();}
             }
             preStepVelocity=body.linearVelocity;
         }
-        void TrackGrass(Collision collision){if(IsDespawning||collision.gameObject.layer!=PinPopGame.GrassLayer)return;if(!HasReachedGrass){HasReachedGrass=true;grassAge=0;LimitHorizontalSpeed(GrassSpeedLimit);foreach(var pin in game.Pins)if(pin!=null&&!pin.Cleared)foreach(var collider in pin.Hitboxes)Physics.IgnoreCollision(ballCollider,collider);}grassContact=true;lastGrassContact=Time.fixedTime;}
+        void TrackGrass(Collision collision){if(IsDespawning||collision.gameObject.layer!=BowlingLane.GrassLayer)return;if(!HasReachedGrass){HasReachedGrass=true;grassAge=0;LimitHorizontalSpeed(GrassSpeedLimit);game.IgnoreStandingPins(ballCollider);}grassContact=true;lastGrassContact=Time.fixedTime;}
         void TrackTable(Collision collision){if(collision.gameObject.name=="Table physics")tableContact=true;}
         void OnCollisionStay(Collision collision){TrackTable(collision);TrackGrass(collision);}
-        void OnCollisionExit(Collision collision){if(collision.gameObject.name=="Table physics"){tableContact=false;tableRest=0;}if(collision.gameObject.layer==PinPopGame.GrassLayer)grassContact=false;}
+        void OnCollisionExit(Collision collision){if(collision.gameObject.name=="Table physics"){tableContact=false;tableRest=0;}if(collision.gameObject.layer==BowlingLane.GrassLayer)grassContact=false;}
         void OnCollisionEnter(Collision collision)
         {
             if(IsDespawning)return;

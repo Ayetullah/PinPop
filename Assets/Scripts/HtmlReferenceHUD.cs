@@ -6,7 +6,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
 namespace PinPop {
- public sealed partial class HtmlReferenceHUD : MonoBehaviour {
+ public sealed partial class HtmlReferenceHUD : MonoBehaviour, ILevelTravelView {
   [Serializable] public class RectData{public float x,y,w,h;}
   [Serializable] public class FieldData{public string id,color,align,text;public RectData rect;public float size;public int weight;}
   [Serializable] public class ButtonData{public string id,normal,disabled,alt;public RectData rect;}
@@ -15,7 +15,7 @@ namespace PinPop {
   [Serializable] public class Profile{public int width,height;public RectData app;public ViewData[] views;public AssetData[] assets;}
   [Serializable] class Bundle{public Profile[] profiles;}
   public Camera UICamera {get;private set;} public Rect AppRect {get;private set;}
-  Bundle bundle;Profile profile;Canvas canvas;RectTransform root;Font font;PinPopHUD owner;PinPopGame game;
+  Bundle bundle;Profile profile;Canvas canvas;RectTransform root;Font font;PinPopHUD owner;IHudSession game;
   readonly Dictionary<string,RectTransform> views=new Dictionary<string,RectTransform>();
   readonly Dictionary<string,Text> fields=new Dictionary<string,Text>();
   readonly Dictionary<string,Button> buttons=new Dictionary<string,Button>();
@@ -27,18 +27,23 @@ namespace PinPop {
   Rect lastSafeArea;int width,height;float sx,sy,ox,oy;readonly Dictionary<string,Image> walletImages=new Dictionary<string,Image>();readonly Dictionary<string,int> coinDisplayed=new Dictionary<string,int>();readonly Dictionary<string,int> coinTargets=new Dictionary<string,int>();readonly Dictionary<string,Coroutine> coinAnimations=new Dictionary<string,Coroutine>();readonly Dictionary<string,Text[]> stars=new Dictionary<string,Text[]>();HtmlResultFX fireworks;
   static readonly Dictionary<string,string> Names=new Dictionary<string,string>{{"play","PLAY"},{"homeShop","HOME_SHOP"},{"homeTab","HOME_TAB"},{"homeSettings","HOME_SETTINGS"},{"settings","SETTINGS"},{"buySwap","BUY_SWAP"},{"gameShop","GAME_SHOP"},{"swap","SWAP"},{"closeSettings","CLOSE_SETTINGS"},{"sound","SOUND"},{"resume","RESUME"},{"restart","RESTART"},{"goHome","GO_HOME"},{"closeShop","CLOSE_SHOP"},{"shopBuy","SHOP_BUY"},{"continue","CONTINUE"},{"resultHome","RESULT_HOME"}};
   public bool HelpVisible=>overlay=="help";public bool ResultVisible=>overlay=="win"||overlay=="fail"||overlay=="featureProgress";public bool HomeVisible=>home;public bool SwapShopVisible=>overlay=="swapBuy";public bool ShopVisible=>overlay=="shop";public bool SettingsVisible=>overlay.StartsWith("settings")||overlay=="restart";
+  readonly Dictionary<string,Action> actions=new Dictionary<string,Action>();
   bool building,languageDirty;
-  Coroutine helpFadeIn,helpFadeOut;
-  public void Build(PinPopHUD controller,PinPopGame model){Initialize(controller,model);Rebuild();}
-  public IEnumerator BuildAsync(PinPopHUD controller,PinPopGame model){Initialize(controller,model);yield return RebuildRoutine(true);}
-  void Initialize(PinPopHUD controller,PinPopGame model){StartupTiming.Begin("HUD initialize");owner=controller;game=model;GameLocalization.Changed+=LanguageChanged;bundle=JsonUtility.FromJson<Bundle>(Resources.Load<TextAsset>("HtmlReference/ui").text);font=CrispUI.Regular;
+  const float PopupFadeDuration=.18f;
+  string helpBackdrop="";
+  float popupFadeStarted,popupFadeFrom,popupFadeTo;
+  bool popupFading;
+  Action afterPopupFade;
+  internal void Build(PinPopHUD controller,IHudSession model){Initialize(controller,model);Rebuild();}
+  internal IEnumerator BuildAsync(PinPopHUD controller,IHudSession model){Initialize(controller,model);yield return RebuildRoutine(true);}
+  void Initialize(PinPopHUD controller,IHudSession model){StartupTiming.Begin("HUD initialize");owner=controller;game=model;BindActions();GameLocalization.Changed+=LanguageChanged;bundle=JsonUtility.FromJson<Bundle>(Resources.Load<TextAsset>("HtmlReference/ui").text);font=CrispUI.Regular;
    UICamera=new GameObject("HTML UI camera").AddComponent<Camera>();UICamera.depth=10;UICamera.clearFlags=CameraClearFlags.Depth;UICamera.cullingMask=1<<5;UICamera.orthographic=true;UICamera.orthographicSize=5;UICamera.nearClipPlane=.1f;UICamera.farClipPlane=10;UICamera.transform.position=new Vector3(0,0,-5);UICamera.allowHDR=false;game.Camera.cullingMask&=~(1<<5);
    var obj=new GameObject("HTML pixel layout",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));obj.layer=5;canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=UICamera;canvas.planeDistance=1;obj.GetComponent<CanvasScaler>().uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
    if(EventSystem.current==null)new GameObject("UI Event System",typeof(EventSystem),typeof(StandaloneInputModule));root=obj.GetComponent<RectTransform>();StartupTiming.End();
   }
   void LanguageChanged(){languageDirty=true;EventSystem.current?.SetSelectedGameObject(null);}
   void OnDestroy(){GameLocalization.Changed-=LanguageChanged;}
-  void Update(){if(building)return;if(languageDirty||width!=CrispUI.Width||height!=CrispUI.Height||lastSafeArea!=CrispUI.SafeArea||settingsPrivacyVisible!=(game.RewardedVideo!=null&&game.RewardedVideo.PrivacyRequired)){bool changed=languageDirty;languageDirty=false;Rebuild();if(changed){game.RefreshLanguage();game.GetComponent<AdventureHUD>()?.RefreshLanguage();}}RefreshCrispUI();if(toast!=null&&Time.unscaledTime>toastUntil)toast.text="";}
+  void Update(){if(building)return;if(languageDirty||width!=CrispUI.Width||height!=CrispUI.Height||lastSafeArea!=CrispUI.SafeArea||settingsPrivacyVisible!=(game.RewardedPrivacyRequired)){bool changed=languageDirty;languageDirty=false;Rebuild();if(changed){game.RefreshLanguage();}}UpdatePopupFade();RefreshCrispUI();if(toast!=null&&Time.unscaledTime>toastUntil)toast.text="";}
   public static Rect FitViewport(int screenWidth,int screenHeight){float w=Mathf.Min(screenWidth,screenHeight*.6f);return new Rect((screenWidth-w)/2,0,w,screenHeight);}
   void Rebuild(){var work=RebuildRoutine(false);while(work.MoveNext()){} }
   IEnumerator RebuildRoutine(bool spread){building=true;lastSafeArea=CrispUI.SafeArea;crispReady=false;int helpStep=-1;float helpElapsed=0;if(overlay=="help"&&views.TryGetValue("help",out var priorHelp)){var priorDemo=priorHelp.GetComponent<AnimatedHowTo>();if(priorDemo!=null){helpStep=priorDemo.Step;helpElapsed=priorDemo.DemoTime;}}width=CrispUI.Width;height=CrispUI.Height;var viewport=FitViewport(width,height);float referenceScale=Mathf.Max(1,Mathf.Min(viewport.width/600f,viewport.height/1000f));float referenceWidth=width/referenceScale,referenceHeight=height/referenceScale,best=float.MaxValue;foreach(var p in bundle.profiles){float aspectError=Mathf.Abs(Mathf.Log((viewport.width/viewport.height)/(p.app.w/p.app.h)));float score=aspectError*4+.1f*(Mathf.Abs(Mathf.Log(referenceWidth/p.width))+Mathf.Abs(Mathf.Log(referenceHeight/p.height)));if(score<best){best=score;profile=p;}}float appHeight=viewport.height,appWidth=viewport.width;sx=appWidth/profile.app.w;sy=appHeight/profile.app.h;ox=viewport.x-profile.app.x*sx;oy=-profile.app.y*sy;
@@ -54,17 +59,17 @@ namespace PinPop {
    StartupTiming.Begin("shop construction");BuildEconomyUI();StartupTiming.End();if(spread)yield return null;var trayFrame=Frame("Smash Match collection",views["game"]);trayFrame.gameObject.AddComponent<HtmlMatchTrayUI>().Build(game,this,font,PanelSprite());if(spread)yield return null;StartupTiming.Begin("recovery construction");BuildRecoveryUI();StartupTiming.End();BuildAdPrivacyUI();BuildCarnivalFlow();if(spread)yield return null;curtain=CreateInactiveGraphic<BowlingTransition>("Loading curtain",root);curtain.rectTransform.anchorMin=Vector2.zero;curtain.rectTransform.anchorMax=Vector2.one;curtain.rectTransform.offsetMin=curtain.rectTransform.offsetMax=Vector2.zero;curtain.Build(font);var native=BuildCrispInterfaceRoutine(spread);while(native.MoveNext())yield return native.Current;views["game"].Find("Smash Match collection").gameObject.SetActive(true);if(curtainShown)curtain.Show(transitionLevel,game.ReducedMotion,curtainStarted,quietCurtain);UpdateVisible();Refresh();if(helpStep>=0)views["help"].GetComponent<AnimatedHowTo>().RestoreProgress(helpStep,helpElapsed);if(overlay=="win"||overlay=="fail")Result(resultWin);building=false;
   }
   readonly List<Button> adPrivacyButtons=new List<Button>();
-  void BuildAdPrivacyUI(){adPrivacyButtons.Clear();foreach(string id in new[]{"settingsHome","settingsGame"}){var button=EconomyButton("AD_PRIVACY_"+id,views[id],InApp(160,id=="settingsHome"?680:735,280,44),"REKLAM TERCİHLERİ",()=>game.RewardedVideo.ShowPrivacyOptions());button.targetGraphic.color=Art.Hex("466C82");adPrivacyButtons.Add(button);}}
+  void BuildAdPrivacyUI(){adPrivacyButtons.Clear();foreach(string id in new[]{"settingsHome","settingsGame"}){var button=EconomyButton("AD_PRIVACY_"+id,views[id],InApp(160,id=="settingsHome"?680:735,280,44),"REKLAM TERCİHLERİ",()=>game.ShowRewardedPrivacy());button.targetGraphic.color=Art.Hex("466C82");adPrivacyButtons.Add(button);}}
   CarnivalPopup failurePopup;
   string recoveryMessage="";
   void BuildRecoveryUI(){
    failurePopup=CarnivalPopup.Create(views["fail"],game,CarnivalPopup.ScreenKind.Failure,null,()=>owner.PlayLevel(game.Level));
-   if(failurePopup.Secondary!=null)failurePopup.Secondary.onClick.AddListener(()=>game.RewardedVideo.Watch());
+   if(failurePopup.Secondary!=null)failurePopup.Secondary.onClick.AddListener(()=>game.WatchRewardedVideo());
   }
   public void RecoveryMessage(string text){recoveryMessage=text;RefreshRecoveryUI();}
   void RefreshRecoveryUI(){
    if(failurePopup==null)return;
-   bool busy=game.RewardedVideo!=null&&game.RewardedVideo.Busy;
+   bool busy=game.RewardedVideoBusy;
    failurePopup.Primary.interactable=!busy;
    failurePopup.Title.text=game.TrayOverflow?"TOPLAMA ALANI DOLDU":CarnivalPopup.NoMovesTitle;
    failurePopup.Body.gameObject.SetActive(game.TrayOverflow);
@@ -98,12 +103,12 @@ namespace PinPop {
     catalog.Picture("Catalog ball "+i,tile.transform,40,5,54,54,BallLooks.Icon(i,0));catalog.Copy("Ball name "+i,tile.transform,4,59,126,27,PinPopEconomy.BallNames[i],16);
     ballBuy[i]=catalog.PurchaseButton("BALL_BUY_"+i,tile.transform,8,87,118,39,PinPopEconomy.BallPrices[i],()=>{if(game.OwnsBall(id))game.EquipBall(id);else game.BuyBall(id);});
    }
-   var sheet=Frame("Swap purchase",root);views["swapBuy"]=sheet;var swap=CarnivalPopup.Custom(sheet,game,"SWAP HAKKI",492,()=>owner.Navigate(owner.CloseOverlays));swap.HideLevelHeader();swap.CloseButton.name="SWAP_BUY_CANCEL";swap.Content.name="Swap card";
+   var sheet=Frame("Swap purchase",root);views["swapBuy"]=sheet;var swap=CarnivalPopup.Custom(sheet,game,"SWAP HAKKI",492,()=>DismissPopup(owner.CloseOverlays));swap.UseExternalFade=true;swap.HideLevelHeader();swap.CloseButton.name="SWAP_BUY_CANCEL";swap.Content.name="Swap card";
    swap.Plate("Swap emblem rim",swap.Content,126,104,70,70,"D9BA77",35);swap.Plate("Swap emblem",swap.Content,129,107,64,64,"EADAF2",32);CrispUI.Icon("Swap emblem arrows",swap.Content,143,122,36,36,CrispIcon.Kind.Swap,Art.Hex("79589C"));
    swapInventory=swap.Copy("Swap current",swap.Content,24,183,274,34,"",15);
    swap.Plate("Swap offer border",swap.Content,28,229,266,54,"D9BA77",12);swap.Plate("Swap offer",swap.Content,30,231,262,50,"FFF8E5",10);swap.Copy("Swap price",swap.Content,35,232,252,48,"1 SWAP  ·  10 COIN",20);
    swapMessage=swap.Copy("Swap purchase note",swap.Content,28,284,266,30,"",13,false);
-   swapUse=swap.Button("SWAP_USE",swap.Content,37,318,248,44,"USE SWAP",()=>{owner.CloseOverlays();game.Swap();});
+   swapUse=swap.Button("SWAP_USE",swap.Content,37,318,248,44,"USE SWAP",()=>DismissPopup(()=>{owner.CloseOverlays();game.Swap();}));
    swapConfirm=swap.PurchaseFooter("SWAP_BUY_CONFIRM",44,PinPopEconomy.SwapCost,()=>game.BuySwap());
    var plus=Frame("SWAP_PLUS",views["game"],false);var hit=plus.gameObject.AddComponent<Image>();hit.color=Color.clear;hit.raycastTarget=false;swapPlus=plus.gameObject.AddComponent<Button>();swapPlus.targetGraphic=hit;plus.gameObject.SetActive(false);
   }
@@ -124,27 +129,51 @@ namespace PinPop {
   void BuildHelp(){
    var frame=Frame("How to play",root);views["help"]=frame;var blocker=frame.gameObject.AddComponent<Image>();blocker.color=FestivalArt.NightShade(.72f);
    frame.gameObject.AddComponent<CanvasGroup>();
-   frame.gameObject.AddComponent<AnimatedHowTo>().Build(game,this,font,PanelSprite(),DismissHelp);
+   frame.gameObject.AddComponent<AnimatedHowTo>().Build(game,this,font,PanelSprite(),()=>DismissPopup(owner.CloseOverlays));
   }
 
-  void DismissHelp(){
-   if(!HelpVisible||helpFadeOut!=null)return;
-   if(helpFadeIn!=null){StopCoroutine(helpFadeIn);helpFadeIn=null;}
-   if(game.ReducedMotion){owner.CloseOverlays();return;}
-   helpFadeOut=StartCoroutine(FadeHelpOut(views["help"].GetComponent<CanvasGroup>()));
+  static bool UsesLocalFade(string screen)=>screen=="help"||screen=="swapBuy";
+  static CanvasGroup GetFadeGroup(RectTransform view){
+   // In the Editor, a missing native component can still have a managed wrapper.
+   if(view.TryGetComponent<CanvasGroup>(out var group)&&group!=null)return group;
+   return view.gameObject.AddComponent<CanvasGroup>();
   }
 
-  IEnumerator FadeHelpOut(CanvasGroup group){
-   const float duration=.18f;
-   float from=group.alpha;
-   group.interactable=false;
-   for(float elapsed=0;elapsed<duration&&HelpVisible&&group!=null&&!game.ReducedMotion;elapsed+=Time.unscaledDeltaTime){
-    group.alpha=Mathf.Lerp(from,0,Mathf.SmoothStep(0,1,elapsed/duration));
-    yield return null;
+  void DismissPopup(Action close){
+   if(!UsesLocalFade(overlay)||afterPopupFade!=null)return;
+   StartPopupFade(GetFadeGroup(views[overlay]).alpha,0,close);
+  }
+
+  void StartPopupFade(float from,float to,Action completed=null){
+   popupFadeFrom=from;
+   popupFadeTo=to;
+   popupFadeStarted=Time.unscaledTime;
+   afterPopupFade=completed;
+   popupFading=true;
+   UpdatePopupFade();
+  }
+
+  void UpdatePopupFade(){
+   if(!popupFading)return;
+   float progress=game.ReducedMotion?1:Mathf.Clamp01((Time.unscaledTime-popupFadeStarted)/PopupFadeDuration);
+   var group=GetFadeGroup(views[overlay]);
+   group.alpha=Mathf.SmoothStep(popupFadeFrom,popupFadeTo,progress);
+   group.interactable=afterPopupFade==null;
+   if(progress<1)return;
+   popupFading=false;
+   var completed=afterPopupFade;
+   afterPopupFade=null;
+   completed?.Invoke();
+  }
+
+  void ResetPopupFade(){
+   if(UsesLocalFade(overlay)){
+    var group=GetFadeGroup(views[overlay]);
+    group.alpha=1;
+    group.interactable=true;
    }
-   helpFadeOut=null;
-   if(HelpVisible)owner.CloseOverlays();
-   if(group!=null){group.alpha=1;group.interactable=true;}
+   popupFading=false;
+   afterPopupFade=null;
   }
 
   void OutsideBackground(){
@@ -156,9 +185,46 @@ namespace PinPop {
   static bool FieldAllowed(string view,string id){if(view=="game")return id!="hint"&&id!="powerLabel"&&id!="powerValue"&&id!="pullInstructions"&&id!="coins";if(view=="home")return id=="homeCoins"||id=="homeSwaps";if(view=="shop")return id=="shopNote";if(view=="win"||view=="fail")return id=="resultBody"||id=="resultReward"||id=="stars";return false;}
   static bool Allowed(string view,string id){if(view=="home")return id=="play"||id=="homeShop"||id=="homeTab"||id=="homeSettings";if(view=="game")return id=="settings"||id=="gameShop"||id=="swap";if(view.StartsWith("settings"))return id=="closeSettings"||id=="sound"||id=="resume"||(view=="settingsGame"&&(id=="restart"||id=="goHome"));if(view=="shop")return id=="closeShop"||id=="shopBuy";return id=="continue"||id=="resultHome";}
   void MakeButton(string view,Transform parent,ButtonData spec){var r=Frame(Names.ContainsKey(spec.id)?Names[spec.id]:spec.id,parent,false);Place(r,spec.rect);var hit=r.gameObject.AddComponent<Image>();hit.color=Color.clear;var b=r.gameObject.AddComponent<Button>();var bg=ImageAt("CSS button",r,new RectData{x=0,y=0,w=spec.rect.w+16,h=spec.rect.h+16},null);bg.rectTransform.anchorMin=bg.rectTransform.anchorMax=new Vector2(.5f,.5f);bg.rectTransform.anchoredPosition=Vector2.zero;bg.rectTransform.sizeDelta=new Vector2((spec.rect.w+16)*sx,(spec.rect.h+16)*sy);b.targetGraphic=bg;b.transition=Selectable.Transition.SpriteSwap;b.spriteState=new SpriteState{disabledSprite=null};b.onClick.AddListener(()=>Act(spec.id));buttons[view+"/"+spec.id]=b;buttonImages[view+"/"+spec.id]=bg;buttonSpecs[view+"/"+spec.id]=spec;b.gameObject.AddComponent<HtmlButtonFeedback>().Artwork=bg.rectTransform;if(view=="win"&&spec.id=="continue"){bg.sprite=PanelSprite(true);bg.type=Image.Type.Sliced;bg.color=Art.Hex("70935E");var o=new GameObject("Campaign continue label",typeof(RectTransform),typeof(CanvasRenderer),typeof(CrispText));o.layer=5;o.transform.SetParent(bg.transform,false);var lr=o.GetComponent<RectTransform>();lr.anchorMin=Vector2.zero;lr.anchorMax=Vector2.one;lr.offsetMin=lr.offsetMax=Vector2.zero;var label=o.GetComponent<Text>();label.font=font;label.fontSize=Mathf.Max(12,Mathf.RoundToInt(22*sx));label.fontStyle=FontStyle.Bold;label.color=Art.Hex("FFF1CE");label.alignment=TextAnchor.MiddleCenter;label.raycastTarget=false;label.text="SONRAKİ BÖLÜM";fields[view+"/continue"]=label;}}
-  void Act(string id){if(PinPopSplash.Visible||owner.NavigationBusy)return;if(id=="goHome"||id=="resultHome"){owner.NavigateHome();return;}if(id=="homeTab"||id=="homeShop"||id=="gameShop"){owner.Navigate(()=>ActImmediate(id));return;}ActImmediate(id);}
-  void ActImmediate(string id){if(PinPopSplash.Visible)return;switch(id){case "play":owner.PlayLevel(AdventureRules.ClampLevel(game.HighestLevel));break;case "homeTab":game.GetComponent<AdventureHUD>().ShowMap();break;case "homeShop":case "gameShop":owner.ShowShop();break;case "homeSettings":case "settings":owner.ShowSettings();break;case "closeSettings":case "closeShop":case "resume":owner.CloseOverlays();break;case "sound":game.ToggleSound();break;case "restart":ShowCarnivalRestart();break;case "goHome":case "resultHome":owner.ReturnHome();break;case "swap":if(game.SwapCredits>0)game.Swap();else owner.ShowSwapShop();break;case "continue":if(game.Won&&AdventureRules.FinalLevel(game.Level)){owner.ReturnHome();game.GetComponent<AdventureHUD>().ShowMap();}else owner.PlayLevel(game.Won?game.Level+1:game.Level);break;}}
-  public void Refresh(){if(profile==null)return;foreach(var privacy in adPrivacyButtons)privacy.gameObject.SetActive(game.RewardedVideo!=null&&game.RewardedVideo.PrivacyRequired);if(game.ReducedMotion)foreach(var view in views.Values){var group=view.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;}Set("game/level",GameLocalization.Format("BÖLÜM {0}",game.Level+1));Set("game/moves",game.Moves.ToString());SetCoin("game/coins",game.Coins);SetCoin("home/homeCoins",game.Coins);SetCoin("shop/shopCoins",game.Coins);Set("shop/shopSwaps",GameLocalization.Format("Swap: <b>{0}</b>",game.SwapCredits));ReflowShop();Set("shop/shopNote",game.Coins<10?"Her zafer 30 coin kazandırır. Bir swap hakkı 10 coin.":"Haklar oyunu kapatsan da seninle kalır.");Set("game/swapCount",GameLocalization.Format("{0} hak",game.SwapCredits));fields["game/moves"].color=game.Moves<=2?Art.Hex("FFDB61"):Parse(FindField("game","moves").color);
+  void BindActions()
+  {
+   actions.Add("play",()=>owner.PlayLevel(AdventureRules.ClampLevel(game.HighestLevel)));
+   actions.Add("homeTab",()=>owner.Navigate(()=>game.ShowMap()));
+   Action openShop=()=>owner.Navigate(owner.ShowShop);
+   actions.Add("homeShop",openShop);
+   actions.Add("gameShop",openShop);
+   actions.Add("homeSettings",owner.ShowSettings);
+   actions.Add("settings",owner.ShowSettings);
+   actions.Add("closeSettings",owner.CloseOverlays);
+   actions.Add("closeShop",owner.CloseOverlays);
+   actions.Add("resume",owner.CloseOverlays);
+   actions.Add("sound",game.ToggleSound);
+   actions.Add("restart",ShowCarnivalRestart);
+   actions.Add("goHome",owner.NavigateHome);
+   actions.Add("resultHome",owner.NavigateHome);
+   actions.Add("swap",UseSwap);
+   actions.Add("continue",ContinueGame);
+  }
+
+  void Act(string id)
+  {
+   if(!PinPopSplash.Visible&&!owner.NavigationBusy&&actions.TryGetValue(id,out var action))action();
+  }
+
+  void UseSwap()
+  {
+   if(game.SwapCredits>0)game.Swap();
+   else owner.ShowSwapShop();
+  }
+
+  void ContinueGame()
+  {
+   if(game.Won&&AdventureRules.FinalLevel(game.Level)){
+    owner.ReturnHome();
+    game.ShowMap();
+   }
+   else owner.PlayLevel(game.Won?game.Level+1:game.Level);
+  }
+  public void Refresh(){if(profile==null)return;foreach(var privacy in adPrivacyButtons)privacy.gameObject.SetActive(game.RewardedPrivacyRequired);if(game.ReducedMotion)foreach(var view in views.Values){var group=view.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;}Set("game/level",GameLocalization.Format("BÖLÜM {0}",game.Level+1));Set("game/moves",game.Moves.ToString());SetCoin("game/coins",game.Coins);SetCoin("home/homeCoins",game.Coins);SetCoin("shop/shopCoins",game.Coins);Set("shop/shopSwaps",GameLocalization.Format("Swap: <b>{0}</b>",game.SwapCredits));ReflowShop();Set("shop/shopNote",game.Coins<10?"Her zafer 30 coin kazandırır. Bir swap hakkı 10 coin.":"Haklar oyunu kapatsan da seninle kalır.");Set("game/swapCount",GameLocalization.Format("{0} hak",game.SwapCredits));fields["game/moves"].color=game.Moves<=2?Art.Hex("FFDB61"):Parse(FindField("game","moves").color);
    foreach(var kv in buttons){string id=kv.Value.name;bool active=true;if(id=="BUY_SWAP"||id=="SHOP_BUY")active=!game.IsPulling&&!game.Busy&&!game.Finished&&!game.Transitioning&&game.Coins>=10;if(id=="SWAP")active=!game.IsPulling&&!game.Busy&&!game.Finished&&!game.Transitioning&&game.Moves>0;if(id=="GAME_SHOP")active=!game.Busy&&!game.Finished;kv.Value.interactable=active;var spec=buttonSpecs[kv.Key];if(!crispReady&&spec.id=="sound"){bool on=!game.Muted;buttonImages[kv.Key].sprite=SpriteFor(on&&!string.IsNullOrEmpty(spec.alt)?spec.alt:spec.normal);}}
    int nextOffset=game.Busy?0:1;
    for(int i=0;i<NextBalls.Length;i++){
@@ -173,18 +239,36 @@ namespace PinPop {
    RefreshEconomyUI();RefreshRecoveryUI();SetPower(game.PullPower);RefreshCrispUI();
   }
   public void SetPower(float value){if(instructions==null)return;instructions.text="";}
-  public void Home(bool value){home=value;if(toast!=null)toast.text="";overlay="";UpdateVisible();Refresh();}public void Overlay(string value){overlay=value;UpdateVisible();Refresh();if(!string.IsNullOrEmpty(value)&&value!="settingsHome"&&value!="settingsGame")FadeOverlay(views[value]);}
+  public void Home(bool value){home=value;if(toast!=null)toast.text="";Overlay("");}
+  public void Overlay(string value,string backdrop=""){
+   ResetPopupFade();
+   overlay=value;
+   helpBackdrop=backdrop;
+   UpdateVisible();
+   Refresh();
+   if(UsesLocalFade(value))StartPopupFade(0,1);
+   else if(!string.IsNullOrEmpty(value)&&value!="settingsHome"&&value!="settingsGame")FadeOverlay(views[value]);
+  }
   void HelpHeader(Transform parent,bool visible,params string[] names){if(parent==null)return;foreach(var name in names){var item=parent.Find(name);if(item!=null)item.gameObject.SetActive(visible);}}
   void UpdateVisible(){
    bool settings=overlay=="settingsHome"||overlay=="settingsGame";
-   game.Camera.GetComponent<HtmlLook>().ModalBlur=string.IsNullOrEmpty(overlay)?0:settings?.5f:1.5f;
-   foreach(var pair in views)pair.Value.gameObject.SetActive(pair.Key==(home?"home":"game")||pair.Key==overlay);
+   game.SetModalBlur(string.IsNullOrEmpty(overlay)?0:settings?.5f:1.5f);
+   foreach(var pair in views){
+    bool behindHelp=overlay=="help"&&pair.Key==helpBackdrop;
+    bool current=pair.Key==overlay;
+    pair.Value.gameObject.SetActive(pair.Key==(home?"home":"game")||current||behindHelp);
+    if((current||behindHelp)&&(pair.Key=="settingsHome"||pair.Key=="settingsGame")){
+     var group=GetFadeGroup(pair.Value);
+     group.interactable=!behindHelp;
+     group.blocksRaycasts=!behindHelp;
+    }
+   }
    bool showHeader=overlay!="help";
    HelpHeader(nativeGame,showHeader,"level","Coin plate","Coin","coins");
    HelpHeader(nativeHome,showHeader,"Home bowling stand/Current level rim","Home bowling stand/Current level surface","Home bowling stand/Home current level","Home coin plate","Home coin","homeCoins");
    if(!string.IsNullOrEmpty(overlay)&&views.ContainsKey(overlay))views[overlay].SetAsLastSibling();
   }
-  public void Result(bool won){recoveryMessage="";resultWin=won;if(won)victoryWalletAmount=game.Finished&&game.Won?game.CoinsBeforeVictory:game.Coins;overlay=won?"win":"fail";UpdateVisible();Set(overlay+"/continue",won&&AdventureRules.FinalLevel(game.Level)?"HARİTAYA DÖN":won?"SONRAKİ BÖLÜM":"TEKRAR DENE");RefreshRecoveryUI();int earned=won?(game.BonusMoves>=2?3:game.BonusMoves==1?2:1):0;if(stars.TryGetValue(overlay,out var list))for(int i=0;i<3;i++){list[i].text=i<earned?"★":"☆";StartCoroutine(StarReveal(list[i].transform,i));}FadeOverlay(views[overlay]);if(won){NativeResult();fireworks.Restart();}}
+  public void Result(bool won){ResetPopupFade();recoveryMessage="";resultWin=won;if(won)victoryWalletAmount=game.Finished&&game.Won?game.CoinsBeforeVictory:game.Coins;overlay=won?"win":"fail";UpdateVisible();Set(overlay+"/continue",won&&AdventureRules.FinalLevel(game.Level)?"HARİTAYA DÖN":won?"SONRAKİ BÖLÜM":"TEKRAR DENE");RefreshRecoveryUI();int earned=won?(game.BonusMoves>=2?3:game.BonusMoves==1?2:1):0;if(stars.TryGetValue(overlay,out var list))for(int i=0;i<3;i++){list[i].text=i<earned?"★":"☆";StartCoroutine(StarReveal(list[i].transform,i));}FadeOverlay(views[overlay]);if(won){NativeResult();fireworks.Restart();}}
   public void HideResult(){if(overlay=="win"||overlay=="fail"||overlay=="featureProgress")overlay="";UpdateVisible();}public void Toast(string text,float seconds){toast.text=text;toastUntil=Time.unscaledTime+seconds;}public void Banner(string text){if(game.ReducedMotion)return;banner.text=text;StartCoroutine(ClearBanner());}IEnumerator ClearBanner(){yield return new WaitForSecondsRealtime(.7f);banner.text="";}
   public System.Collections.IEnumerator FinishCurtain(){if(curtain!=null)yield return curtain.Finish();curtainShown=false;if(curtain!=null)curtain.gameObject.SetActive(false);}
   public void Curtain(bool show,int level=-1,bool quietEntry=false){if(show&&!curtainShown){curtainStarted=Time.unscaledTime;quietCurtain=quietEntry;}curtainShown=show;if(level>=0)transitionLevel=level;if(show)curtain.Show(transitionLevel,game.ReducedMotion,curtainStarted,quietCurtain);else curtain.gameObject.SetActive(false);}public void PopQueue(){if(game.ReducedMotion)return;foreach(var b in NextBalls)if(b.gameObject.activeSelf)StartCoroutine(Pop(b.transform));}IEnumerator Pop(Transform t){for(float x=0;x<.18f;x+=Time.unscaledDeltaTime){if(t==null)yield break;if(game.ReducedMotion)break;t.localScale=Vector3.one*(1+Mathf.Sin(x/.18f*Mathf.PI)*.12f);yield return null;}if(t!=null)t.localScale=Vector3.one;}
@@ -202,11 +286,7 @@ namespace PinPop {
   void DisplayCoin(string id,Text label,int value){coinDisplayed[id]=value;label.text=id=="shop/shopCoins"?GameLocalization.Format("Coin: <b>{0}</b>",PinPopEconomy.Compact(value)):PinPopEconomy.Compact(value);if(id=="shop/shopCoins")ReflowShop();else LayoutWallet(id,value);}
   void SetCoin(string id,int target){if(!fields.TryGetValue(id,out var label))return;if(!coinDisplayed.ContainsKey(id)){coinTargets[id]=target;DisplayCoin(id,label,target);return;}if(coinTargets.TryGetValue(id,out int previous)&&previous==target)return;coinTargets[id]=target;if(coinAnimations.TryGetValue(id,out var old)&&old!=null)StopCoroutine(old);if(game.ReducedMotion){DisplayCoin(id,label,target);return;}coinDisplayed.TryGetValue(id,out int from);coinAnimations[id]=StartCoroutine(Counter(id,label,from,target));}
   IEnumerator Counter(string id,Text label,int from,int target){for(float t=0;t<.45f;t+=Time.unscaledDeltaTime){if(label==null)yield break;if(game.ReducedMotion)break;DisplayCoin(id,label,Mathf.RoundToInt(Mathf.Lerp(from,target,1-Mathf.Pow(1-t/.45f,3))));yield return null;}if(label!=null)DisplayCoin(id,label,target);}
-  void FadeOverlay(RectTransform view){
-   var group=view.GetComponent<CanvasGroup>()??view.gameObject.AddComponent<CanvasGroup>();
-   var animation=StartCoroutine(Fade(group));
-   if(view==views["help"])helpFadeIn=animation;
-  }
+  void FadeOverlay(RectTransform view)=>StartCoroutine(Fade(GetFadeGroup(view)));
   IEnumerator Fade(CanvasGroup group){if(!game.ReducedMotion)for(float t=0;t<.18f;t+=Time.unscaledDeltaTime){if(group==null)yield break;if(game.ReducedMotion)break;group.alpha=t/.18f;yield return null;}if(group!=null)group.alpha=1;}
   IEnumerator StarReveal(Transform star,int index){if(game.ReducedMotion){star.localScale=Vector3.one;yield break;}star.localScale=Vector3.zero;yield return new WaitForSecondsRealtime(.15f+index*.15f);for(float t=0;t<.5f;t+=Time.unscaledDeltaTime){if(star==null)yield break;if(game.ReducedMotion)break;float p=t/.5f;star.localScale=Vector3.one*(1+2.18f*Mathf.Pow(p-1,3)+1.18f*Mathf.Pow(p-1,2));yield return null;}if(star!=null)star.localScale=Vector3.one;}
   public void RescueEffect(){if(!game.ReducedMotion&&fields.TryGetValue("game/moves",out var moves))StartCoroutine(Pop(moves.transform));Banner("+3 HAMLE!");}

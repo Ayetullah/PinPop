@@ -285,7 +285,7 @@ namespace PinPop {
    return best;
   }
 
-  float CampaignExitScore(PinPopGame.RollPrediction prediction,float ballHeight,bool rainbow){
+  float CampaignExitScore(RollPrediction prediction,float ballHeight,bool rainbow){
    var pin=prediction.FirstPin;
    var point=prediction.Point;
    point.y=ballHeight;

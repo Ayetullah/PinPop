@@ -25,7 +25,7 @@ namespace PinPop {
   Button NButton(string name,Transform p,float x,float y,float w,float h,string label,UnityEngine.Events.UnityAction click,string hex="517D65",CrispIcon.Kind? icon=null){NPanel(name+" shadow",p,x,y+3,w,h,"203E4A",10);var art=NPanel(name,p,x,y,w,h,hex,10);art.raycastTarget=true;GameObject hit=art.gameObject;{float hw=Mathf.Max(54,w),hh=Mathf.Max(54,h);var hr=NRect(name,p,x-(hw-w)/2,y-(hh-h)/2,hw,hh);hit=hr.gameObject;var image=hit.AddComponent<Image>();image.color=Color.clear;image.raycastTarget=true;art.name=name+" artwork";art.transform.SetParent(hr,false);art.rectTransform.anchoredPosition=new Vector2((hw-w)/2,-(hh-h)/2)*unit;}var b=hit.AddComponent<Button>();b.targetGraphic=art;var colors=b.colors;colors.highlightedColor=Color.white;colors.pressedColor=new Color(.78f,.88f,.9f);colors.disabledColor=new Color(.65f,.7f,.74f,1);b.colors=colors;b.onClick.AddListener(click);if(icon.HasValue)NIcon(name+" icon",art.transform,8,(h-26)/2,26,icon.Value);var t=NText(name+" label",art.transform,icon.HasValue?38:5,0,w-(icon.HasValue?43:10),h,label,17);b.gameObject.AddComponent<HtmlButtonFeedback>().Artwork=art.rectTransform;return b;}
   Button ReplaceButton(string view,string id,Transform p,float x,float y,float w,float h,string label,string hex="517D65",CrispIcon.Kind? icon=null){string key=view+"/"+id;if(buttons.TryGetValue(key,out var old))old.gameObject.SetActive(false);var b=NButton(Names.ContainsKey(id)?Names[id]:id,p,x,y,w,h,label,()=>Act(id),hex,icon);buttons[key]=b;buttonImages[key]=(Image)b.targetGraphic;if(!buttonSpecs.ContainsKey(key))buttonSpecs[key]=new ButtonData{id=id,rect=new RectData()};fields[key]=b.GetComponentInChildren<Text>();return b;}
   System.Collections.IEnumerator BuildCrispInterfaceRoutine(bool spread){
-   settingsPrivacyVisible=game.RewardedVideo!=null&&game.RewardedVideo.PrivacyRequired;shownSwapStock=-1;for(int i=0;i<4;i++)shownStock[i]=-1;unit=AppRect.width/390f;logicalHeight=AppRect.height/unit;safeTop=Mathf.Max(12,(CrispUI.Height-CrispUI.SafeArea.yMax)/unit);safeBottom=Mathf.Max(12,CrispUI.SafeArea.yMin/unit);controlTop=logicalHeight-safeBottom-76;
+   settingsPrivacyVisible=game.RewardedPrivacyRequired;shownSwapStock=-1;for(int i=0;i<4;i++)shownStock[i]=-1;unit=AppRect.width/390f;logicalHeight=AppRect.height/unit;safeTop=Mathf.Max(12,(CrispUI.Height-CrispUI.SafeArea.yMax)/unit);safeBottom=Mathf.Max(12,CrispUI.SafeArea.yMin/unit);controlTop=logicalHeight-safeBottom-76;
    foreach(string id in new[]{"home","game","win","settingsHome","settingsGame"})HideOld(id);
    nativeHome=NativeRoot("Crisp home",views["home"]);nativeGame=NativeRoot("Crisp game",views["game"]);
    nativeHome.gameObject.AddComponent<RectMask2D>();
@@ -173,7 +173,7 @@ namespace PinPop {
     int id=i;
     var button=NButton("BOOSTER_"+id,helperRail,5,id*step+5,44,44,"",()=>{
      SetHelperMenu(false);
-     game.GetComponent<AdventureHUD>().ShowBooster(id);
+     game.ShowBooster(id);
     },"35556A");
     boosterButtons[id]=button;
     var artwork=button.targetGraphic.transform;
@@ -210,10 +210,11 @@ namespace PinPop {
    fireworks=CreateResultFX(views["win"],new Rect(40,305,520,480));
   }
   void BuildNativeSettings(string id){
-   var popup=CarnivalPopup.Create(views[id],game,CarnivalPopup.ScreenKind.Settings,owner.CloseOverlays);settingsPopups[id]=popup;popup.CloseButton.name="CLOSE_SETTINGS";RegisterCarnivalButton(id,"closeSettings",popup.CloseButton);
+   GetFadeGroup(views[id]);
+   var popup=CarnivalPopup.CreateSettings(views[id],game,game,owner.CloseOverlays,owner.ShowHelp);settingsPopups[id]=popup;popup.CloseButton.name="CLOSE_SETTINGS";RegisterCarnivalButton(id,"closeSettings",popup.CloseButton);
    RegisterCarnivalButton(id,"sound",popup.Sound);
-   bool playing=id=="settingsGame";popup.Restart.gameObject.SetActive(playing);popup.Restart.onClick.AddListener(ShowCarnivalRestart);if(playing){popup.Help.gameObject.SetActive(false);popup.Home=popup.Choice("GO_HOME",popup.Content,23,304,140,44,"MAIN MENU",owner.NavigateHome);popup.Home.GetComponentInChildren<Text>().fontSize=11;RegisterCarnivalButton(id,"goHome",popup.Home);}if(!playing){popup.Help.gameObject.SetActive(false);popup.Help=popup.Choice("HELP_SETTINGS",popup.Content,23,304,276,44,"NASIL OYNANIR?",()=>owner.Navigate(owner.ShowHelp));popup.Help.GetComponentInChildren<Text>().fontSize=13;}
-   int privacyIndex=adPrivacyButtons.FindIndex(b=>b.name=="AD_PRIVACY_"+id);if(privacyIndex>=0){adPrivacyButtons[privacyIndex].gameObject.SetActive(false);adPrivacyButtons[privacyIndex]=popup.Choice("AD_PRIVACY_"+id,popup.Stage,72,680,246,44,"REKLAM TERCİHLERİ",()=>game.RewardedVideo.ShowPrivacyOptions());}
+   bool playing=id=="settingsGame";popup.Restart.gameObject.SetActive(playing);popup.Restart.onClick.AddListener(ShowCarnivalRestart);if(playing){popup.Help.gameObject.SetActive(false);popup.Home=popup.Choice("GO_HOME",popup.Content,23,304,140,44,"MAIN MENU",owner.NavigateHome);popup.Home.GetComponentInChildren<Text>().fontSize=11;RegisterCarnivalButton(id,"goHome",popup.Home);}if(!playing){popup.Help.gameObject.SetActive(false);popup.Help=popup.Choice("HELP_SETTINGS",popup.Content,23,304,276,44,"NASIL OYNANIR?",owner.ShowHelp);popup.Help.GetComponentInChildren<Text>().fontSize=13;}
+   int privacyIndex=adPrivacyButtons.FindIndex(b=>b.name=="AD_PRIVACY_"+id);if(privacyIndex>=0){adPrivacyButtons[privacyIndex].gameObject.SetActive(false);adPrivacyButtons[privacyIndex]=popup.Choice("AD_PRIVACY_"+id,popup.Stage,72,680,246,44,"REKLAM TERCİHLERİ",()=>game.ShowRewardedPrivacy());}
 
   }
   void RefreshCrispUI(){if(!crispReady)return;
@@ -230,8 +231,8 @@ namespace PinPop {
    helperToggle.interactable=!game.IsPulling;
    bool canUse=showHelpers&&!game.Busy&&!game.IsPulling;
    for(int i=0;i<boosterButtons.Length;i++){
-    if(game.Adventure!=null&&shownStock[i]!=game.Adventure.Data.stock[i]){
-     shownStock[i]=game.Adventure.Data.stock[i];
+    if(game.HelpersReady&&shownStock[i]!=game.BoosterStock(i)){
+     shownStock[i]=game.BoosterStock(i);
      boosterCounts[i].text="×"+shownStock[i];
     }
     boosterButtons[i].interactable=canUse;
@@ -273,14 +274,14 @@ namespace PinPop {
   void NativeResult(){if(!crispReady||!resultWin||victoryPopup==null)return;
    int earned=game.BonusMoves>=2?3:game.BonusMoves==1?2:1;for(int i=0;i<3;i++)victoryPopup.Stars[i].color=i<earned?Color.white:new Color(.45f,.39f,.5f,1);
    bool final=AdventureRules.FinalLevel(game.Level);
-   bool chest=game.Adventure!=null&&game.Adventure.LastChest>0;
-   victoryPopup.SetVictoryPresentation(final,game.LastReward>0,game.Level+1,!final&&!chest&&game.Level<6&&(game.Adventure.Data.lessons&(1<<7))==0);
+   bool chest=game.LastChest>0;
+   victoryPopup.SetVictoryPresentation(final,game.LastReward>0,game.Level+1,!final&&!chest&&game.Level<6&&!game.LinkedTrioIntroduced);
    victoryPopup.Reward.text="+"+PinPopEconomy.Compact(game.LastReward);
    victoryPopup.SetWalletDisplay(victoryWalletAmount);
    winChest.gameObject.SetActive(chest);
    if(chest){
     string[] names={"Color Picker","Rainbow Roll","Tray Pocket","Extra Moves"};
-    winChest.text="Chest reward: +"+game.Adventure.LastChestCoins+" coins\n1 "+names[(game.Adventure.LastChest-1)%4]+" booster";
+    winChest.text="Chest reward: +"+game.LastChestCoins+" coins\n1 "+names[(game.LastChest-1)%4]+" booster";
    }
   }
  }

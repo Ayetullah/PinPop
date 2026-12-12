@@ -62,18 +62,22 @@ namespace PinPop
             if(pinMesh!=null)return pinMesh;
             pinMesh=Resources.Load<Mesh>("Prepared/pin-mesh");if(pinMesh!=null)return pinMesh;
 #if UNITY_EDITOR
-            return GeneratePinMesh();
+            return pinMesh=GeneratePinMesh();
 #else
             throw new System.InvalidOperationException("Prepared pin mesh is missing");
 #endif
         }
 #if UNITY_EDITOR
-        static Mesh GeneratePinMesh()
+        public const int PinMeshSides = 32, PinMeshRings = 48;
+
+        public static Mesh GeneratePinMesh()
         {
-            if (pinMesh != null) return pinMesh;
             // Smooth regulation-style silhouette: weighted belly, narrow neck, rounded crown.
             Vector2[] profile = { new Vector2(.15f,0),new Vector2(.185f,.04f),new Vector2(.23f,.14f),new Vector2(.265f,.30f),new Vector2(.27f,.45f),new Vector2(.245f,.60f),new Vector2(.19f,.75f),new Vector2(.13f,.90f),new Vector2(.105f,1.02f),new Vector2(.12f,1.11f),new Vector2(.17f,1.20f),new Vector2(.19f,1.30f),new Vector2(.165f,1.40f),new Vector2(.10f,1.49f),new Vector2(.045f,1.523f),new Vector2(0,1.53f) };
-            var vertices = new List<Vector3>(); var uv = new List<Vector2>(); var triangles = new List<int>(); const int sides = 64, rings = 96;
+            const int sides = PinMeshSides, rings = PinMeshRings;
+            var vertices = new List<Vector3>((sides+1)*(rings+1));
+            var uv = new List<Vector2>(vertices.Capacity);
+            var triangles = new List<int>(sides*rings*6);
             for (int y = 0; y <= rings; y++)
             {
                 float t = y * (profile.Length - 1f) / rings; int k = Mathf.Min(Mathf.FloorToInt(t), profile.Length - 2); float f = t - k;
@@ -84,10 +88,28 @@ namespace PinPop
                 {
                     float angle = i * Mathf.PI * 2 / sides; vertices.Add(new Vector3(Mathf.Cos(angle)*radius,height,Mathf.Sin(angle)*radius));
                     uv.Add(new Vector2(i/(float)sides-.25f,height/1.53f));
-                    if (y < rings && i < sides) { int n = y*(sides+1)+i; triangles.AddRange(new [] {n,n+sides+1,n+1,n+1,n+sides+1,n+sides+2}); }
+                    if (y < rings && i < sides)
+                    {
+                        int n = y*(sides+1)+i;
+                        triangles.Add(n); triangles.Add(n+sides+1); triangles.Add(n+1);
+                        if (y == rings-1) continue; // The two crown vertices occupy the same point.
+                        triangles.Add(n+1); triangles.Add(n+sides+1); triangles.Add(n+sides+2);
+                    }
                 }
             }
-            pinMesh = new Mesh { name = "Printed bowling pin / smooth lathe", vertices = vertices.ToArray(), triangles = triangles.ToArray(), uv = uv.ToArray() }; pinMesh.RecalculateNormals(); pinMesh.RecalculateBounds(); return pinMesh;
+            var mesh = new Mesh { name = "Printed bowling pin / smooth lathe", vertices = vertices.ToArray(), triangles = triangles.ToArray(), uv = uv.ToArray() };
+            mesh.RecalculateNormals();
+            var normals = mesh.normals;
+            for (int row = 0; row < rings; row++)
+            {
+                int seam = row*(sides+1);
+                var smooth = (normals[seam]+normals[seam+sides]).normalized;
+                normals[seam]=normals[seam+sides]=smooth;
+            }
+            for (int i = 0; i <= sides; i++) normals[rings*(sides+1)+i]=Vector3.up;
+            mesh.normals=normals;
+            mesh.RecalculateBounds();
+            return mesh;
         }
 #endif
         static readonly Material[] pinCoats = new Material[PinPopPalette.Count];
@@ -103,7 +125,16 @@ namespace PinPop
         {
             var g = Shape("Polished bowling ball", PrimitiveType.Sphere, Vector3.zero, Vector3.one * radius * 2, BallLooks.Material(style,color), parent);
             Vector3[] holes = { new Vector3(-.20f, .70f, -.66f), new Vector3(.20f, .70f, -.66f), new Vector3(0, .42f, -.90f) };
-            foreach (var p in holes) Shape("Finger hole", PrimitiveType.Sphere, p.normalized * .48f, Vector3.one * .105f, Mat(Hex("263051")), g.transform);
+            var holeMaterial = Mat(Hex("263051"));
+            foreach (var p in holes)
+            {
+                var hole = new GameObject("Finger hole");
+                hole.transform.SetParent(g.transform,false);
+                hole.transform.localPosition = p.normalized*.48f;
+                hole.transform.localScale = Vector3.one*.105f;
+                hole.AddComponent<MeshFilter>().sharedMesh = BowlingDetailMeshes.FingerHole;
+                hole.AddComponent<MeshRenderer>().sharedMaterial = holeMaterial;
+            }
             return g;
         }
         public static void LandingRing(Transform parent, string name, float inner, float outer, Material material, float y)

@@ -13,7 +13,7 @@ public sealed class ProductionAssets : IPreprocessBuildWithReport {
  [MenuItem("PinPop/Prepare production assets")]
  public static void Prepare(){
   Directory.CreateDirectory(Root);AssetDatabase.Refresh();
-  string hash=AssetDatabase.GetAssetDependencyHash("Assets/Resources/HtmlReference/scene.json").ToString();
+  string hash=AssetDatabase.GetAssetDependencyHash("Assets/Resources/HtmlReference/scene.json") + ":cart-lathe-v4-compact-meshes";
   string stamp=Root+"/world-version.txt";
   if(!File.Exists(Root+"/World.prefab")||!File.Exists(stamp)||File.ReadAllText(stamp)!=hash){
    var obj=new GameObject("Prepared carnival world");
@@ -24,7 +24,10 @@ public sealed class ProductionAssets : IPreprocessBuildWithReport {
     Object.DestroyImmediate(source);PrefabUtility.SaveAsPrefabAsset(obj,Root+"/World.prefab");File.WriteAllText(stamp,hash);
    } finally {Object.DestroyImmediate(obj);}
   }
-  if(!File.Exists(Root+"/pin-mesh.asset"))Save(Art.PinMesh(),"pin-mesh");
+  var pinMesh=AssetDatabase.LoadAssetAtPath<Mesh>(Root+"/pin-mesh.asset");
+  int pinTriangles=Art.PinMeshSides*(2*Art.PinMeshRings-1);
+  if(pinMesh==null||pinMesh.GetIndexCount(0)!=pinTriangles*3)Save(Art.GeneratePinMesh(),"pin-mesh");
+  PrepareWorldTextures();
   Directory.CreateDirectory(Root+"/Balls");
   for(int style=0;style<4;style++)for(int color=0;color<PinPopPalette.Count;color++){
    string icon=Root+"/Balls/icon-"+style+"-"+color+".png";
@@ -42,5 +45,31 @@ public sealed class ProductionAssets : IPreprocessBuildWithReport {
   }
   LocalizationAssets.Prepare();SplashArtworkPreparation.Prepare();AssetDatabase.SaveAssets();Debug.Log("PINPOP: production assets prepared (world geometry and 32 ball icons).");
  }
- static Object Save(Object value,string name){string path=Root+"/"+name+".asset";var prior=AssetDatabase.LoadAssetAtPath<Object>(path);if(prior!=null){EditorUtility.CopySerialized(value,prior);return prior;}AssetDatabase.CreateAsset(value,path);return value;}
+ static void PrepareWorldTextures(){
+  // The fifth texture contains the editable sign and must retain readable, exact pixels.
+  for(int index=0;index<4;index++){
+   var texture=(TextureImporter)AssetImporter.GetAtPath($"Assets/Resources/HtmlReference/texture-{index}.png");
+   // Use smaller blocks on illustrations and larger blocks on the low-contrast wood grain.
+   var format=index==0?TextureImporterFormat.ASTC_8x8:TextureImporterFormat.ASTC_6x6;
+   foreach(string platform in new[]{"iPhone","Android"}){
+    var settings=texture.GetPlatformTextureSettings(platform);
+    if(settings.overridden&&settings.format==format&&settings.compressionQuality==100)continue;
+    settings.overridden=true;
+    settings.format=format;
+    settings.compressionQuality=100;
+    texture.SetPlatformTextureSettings(settings);
+    texture.SaveAndReimport();
+   }
+  }
+ }
+ static Object Save(Object value,string name){
+  string path=Root+"/"+name+".asset";
+  var prior=AssetDatabase.LoadAssetAtPath<Object>(path);
+  // Runtime theme rules inspect material names, so an incremental bake must not
+  // change the identity of materials already referenced by the prepared world.
+  if(value is Material)value.name=prior!=null?prior.name:name;
+  if(prior!=null){EditorUtility.CopySerialized(value,prior);return prior;}
+  AssetDatabase.CreateAsset(value,path);
+  return value;
+ }
 }

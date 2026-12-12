@@ -28,6 +28,11 @@ namespace PinPop {
    }
    CrispUI.ReviewReducedMotion=true;
   }
+  IEnumerator WaitForPopupFade(System.Func<bool> complete){
+   float deadline=Time.unscaledTime+2;
+   while(!complete()&&Time.unscaledTime<deadline)yield return null;
+   yield return null;
+  }
   IEnumerator FestivalNavigationChecks(){
    CrispUI.ReviewReducedMotion=false;
    new PinPopEconomy(new EconomySave{coins=300,swaps=3,highestLevel=3}).Save();game.ReloadEconomy();
@@ -69,13 +74,13 @@ namespace PinPop {
     yield return FinishNavigation();
     Check(!game.Paused&&game.Hud.HomeVisible,"A navigation action without a panel change restores play");
     Click("HOME_SHOP");int duplicate=0;Check(!game.Hud.Navigate(()=>duplicate++)&&duplicate==0,"Repeated navigation cannot stack actions");
-    yield return ReviewNavigationWipe("shop-enter-"+size.x);
+    yield return ReviewNavigationFade("shop-enter-"+size.x);
     yield return FinishNavigation();Check(game.Hud.ShopVisible&&game.Paused,"Shop navigation preserves modal pause");
-    Click("CLOSE_SHOP");yield return ReviewNavigationWipe("shop-exit-"+size.x);
+    Click("CLOSE_SHOP");yield return ReviewNavigationFade("shop-exit-"+size.x);
     yield return FinishNavigation();Check(!game.Hud.ShopVisible&&!game.Paused,"Shop cross resumes home");
-    Click("HOME_TAB");yield return ReviewNavigationWipe("map-enter-"+size.x);yield return FinishNavigation();
+    Click("HOME_TAB");yield return ReviewNavigationFade("map-enter-"+size.x);yield return FinishNavigation();
     var adventure=game.GetComponent<AdventureHUD>();Check(adventure.ModalVisible&&game.Paused,"Map opens through shared navigation");Capture("map-"+size.x);
-    Click("ADVENTURE_CLOSE");yield return ReviewNavigationWipe("map-exit-"+size.x);yield return FinishNavigation();Check(!adventure.ModalVisible&&!game.Paused,"Map cross returns through shared transition");
+    Click("ADVENTURE_CLOSE");yield return ReviewNavigationFade("map-exit-"+size.x);yield return FinishNavigation();Check(!adventure.ModalVisible&&!game.Paused,"Map cross returns through shared transition");
     Click("PLAY");Check(game.Transitioning&&!game.Hud.NavigationBusy&&!adventure.ModalVisible,"Play starts the chapter transition without a separate navigation wipe");
     var curtain=FindFirstObjectByType<BowlingTransition>();Check(curtain!=null&&curtain.GetComponent<CanvasRenderer>()!=null&&curtain.raycastTarget,"Level curtain remains a valid input blocker");
     Check(GameObject.Find("Splash bowling table")!=null&&GameObject.Find("Transition prompt").GetComponent<Text>().text=="READY TO ROLL","Chapter transition uses the shared bowling scene");
@@ -117,32 +122,64 @@ namespace PinPop {
       "Queue number fits centered beneath its ball: "+i);
     }
     Check(game.Coins==coins&&game.SwapCredits==swaps,"Navigation does not spend coins or swap stock");for(int i=0;i<4;i++)Check(game.Adventure.Data.stock[i]==inventory[i],"Navigation preserves helper inventory "+i);
-    game.Hud.ShowSwapShop();yield return null;Click("SWAP_BUY_CANCEL");yield return ReviewNavigationWipe("swap-exit-"+size.x);yield return FinishNavigation();
-    Check(!game.Hud.SwapShopVisible&&!game.Paused,"Swap close resumes gameplay");
+    game.Hud.ShowSwapShop();
+    var swapGroup=GameObject.Find("Swap purchase").GetComponent<CanvasGroup>();
+    Check(swapGroup.alpha==0&&game.Paused&&!game.Hud.NavigationBusy,"Swap opens with a local fade while gameplay is paused");
+    yield return WaitForPopupFade(()=>swapGroup.alpha==1);
+    Check(swapGroup.alpha==1,"Swap opening fade completes");
+    Click("SWAP_BUY_CANCEL");
+    Check(game.Hud.SwapShopVisible&&!swapGroup.interactable&&game.Paused&&!game.Hud.NavigationBusy,"Swap starts a local close fade and blocks repeat actions");
+    yield return WaitForPopupFade(()=>!game.Hud.SwapShopVisible);
+    Check(!game.Hud.SwapShopVisible&&!game.Paused&&game.SwapCredits==swaps,"Swap close resumes gameplay without spending a swap");
+    if(size.x==390){
+     int moves=game.Moves;
+     int first=game.Queue[0];
+     game.Hud.ShowSwapShop();
+     yield return WaitForPopupFade(()=>swapGroup.alpha==1);
+     Click("SWAP_USE");
+     Check(game.Paused&&game.SwapCredits==swaps,"Use Swap waits for the local fade before updating the queue");
+     yield return WaitForPopupFade(()=>!game.Hud.SwapShopVisible);
+     Check(!game.Paused&&game.SwapCredits==swaps-1&&game.Moves==moves&&game.Queue[game.Queue.Count-1]==first,"Use Swap rotates the queue once after closing");
+     new PinPopEconomy(new EconomySave{coins=coins,swaps=swaps,highestLevel=3}).Save();
+     game.ReloadEconomy();
+    }
     adventure.ShowBooster(1);yield return null;
     Check(GameObject.Find("Adventure fullscreen shade").GetComponent<Image>().color==FestivalArt.NightShade(.65f),"Helper and map share the purple fullscreen shade");
     adventure.Close();
     Click("SETTINGS");yield return FinishNavigation();Check(game.Hud.SettingsVisible&&game.Paused,"Gameplay settings opens normally");
     Check(GameObject.Find("HELP_SETTINGS")==null&&GameObject.Find("GO_HOME")!=null,"Gameplay settings replaces How to Play with Main Menu");
     Check(GameObject.Find("GO_HOME").GetComponentInChildren<Text>().text=="MAIN MENU"&&GameObject.Find("RESTART")!=null,"Main Menu label and Restart action are both present");Capture("settings-main-menu-"+size.x);
-    Click("GO_HOME");yield return ReviewNavigationWipe("main-menu-"+size.x,quiet:true);yield return FinishNavigation();Check(game.InMenu&&game.Hud.HomeVisible&&!game.Hud.SettingsVisible&&!game.Paused,"Main Menu button returns home and clears the pause");
+    Click("GO_HOME");yield return ReviewNavigationFade("main-menu-"+size.x);yield return FinishNavigation();Check(game.InMenu&&game.Hud.HomeVisible&&!game.Hud.SettingsVisible&&!game.Paused,"Main Menu button returns home and clears the pause");
     Check(game.Coins==coins&&game.SwapCredits==swaps&&game.Level==3,"Main Menu action preserves currency, swap stock and selected level");
     Click("HOME_SETTINGS");yield return FinishNavigation();
-    Click("HELP_SETTINGS");yield return ReviewNavigationWipe("help-enter-"+size.x);yield return FinishNavigation();
-    var help=GameObject.Find("How to play").GetComponentInChildren<CarnivalPopup>();
+    var settings=GameObject.Find("Carnival Settings");
+    var settingsRoot=settings.transform.parent;
+    var settingsGroup=settingsRoot.GetComponent<CanvasGroup>();
+    Check(settingsGroup!=null,"Settings is built with its own CanvasGroup");
+    if(size.x==320&&settingsGroup!=null)DestroyImmediate(settingsGroup);
+    Click("HELP_SETTINGS");
+    var helpRoot=GameObject.Find("How to play");
+    var helpGroup=helpRoot.GetComponent<CanvasGroup>();
+    Check(helpGroup.alpha==0&&game.Paused&&!game.Hud.NavigationBusy,"How to Play opens with a local fade");
+    settingsGroup=settingsRoot.GetComponent<CanvasGroup>();
+    Check(settings.activeInHierarchy&&settingsGroup!=null&&!settingsGroup.interactable&&!settingsGroup.blocksRaycasts,"Settings stays visible beneath the tutorial with input disabled");
+    yield return WaitForPopupFade(()=>helpGroup.alpha==1);
+    Check(helpGroup.alpha==1,"How to Play opening fade completes");
+    var help=helpRoot.GetComponentInChildren<CarnivalPopup>();
     Check(game.Hud.HelpVisible&&help!=null&&!help.Stage.Find("Level chip").gameObject.activeSelf&&!help.Stage.Find("Balance chip").gameObject.activeSelf,"How to Play opens from home settings and hides its level and balance");
     Check(GameObject.Find("How to play").GetComponent<Image>().color==FestivalArt.NightShade(.72f),"How to Play uses the festival purple shade");
     Capture("help-"+size.x);Click("HELP_CLOSE");
-    Check(!game.Hud.NavigationBusy&&game.Hud.HelpVisible&&game.Paused,"How to Play starts a local fade while input remains paused");
-    yield return new WaitForSecondsRealtime(.25f);
+    Check(!game.Hud.NavigationBusy&&game.Hud.HelpVisible&&!helpGroup.interactable&&game.Paused,"How to Play starts a local close fade while input remains paused");
+    yield return WaitForPopupFade(()=>!game.Hud.HelpVisible);
     Check(!game.Hud.HelpVisible&&game.Hud.SettingsVisible&&game.Paused,"How to Play fades back to paused settings without a page transition");
+    Check(settingsGroup!=null&&settingsGroup.interactable&&settingsGroup.blocksRaycasts,"Returning from How to Play restores Settings input");
     Click("CLOSE_SETTINGS");yield return FinishNavigation();
    }
    Size(new Vector2Int(390,844));
    yield return new WaitForSecondsRealtime(.3f);
    new PinPopEconomy(new EconomySave{coins=300,swaps=3,highestLevel=39}).Save();game.ReloadEconomy();
    game.GetComponent<AdventureHUD>().ShowMap();yield return null;
-   Click("MAP_REGION_0");yield return ReviewNavigationWipe("map-region-switch");yield return FinishNavigation();
+   Click("MAP_REGION_0");yield return ReviewNavigationFade("map-region-switch");yield return FinishNavigation();
    Check(FindFirstObjectByType<CarnivalMapView>()?.FocusedLevel==19,"Region switch reaches the first region");
    Board(39);
    typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);
@@ -151,7 +188,7 @@ namespace PinPop {
    Click("CONTINUE");
    float rewardDeadline=Time.unscaledTime+HtmlReferenceHUD.VictoryRewardDuration+.5f;
    while(!game.Hud.NavigationBusy&&Time.unscaledTime<rewardDeadline)yield return null;
-   yield return ReviewNavigationWipe("campaign-to-map");yield return FinishNavigation();
+   yield return ReviewNavigationFade("campaign-to-map");yield return FinishNavigation();
    Check(FindFirstObjectByType<CarnivalMapView>()?.FocusedLevel==39,"Campaign result opens the final map stop");
    game.GetComponent<AdventureHUD>().Close();
    CrispUI.ReviewReducedMotion=true;
@@ -160,17 +197,18 @@ namespace PinPop {
    Color32 expected=target;
    return colors!=null&&System.Array.Exists(colors,c=>c.r==expected.r&&c.g==expected.g&&c.b==expected.b);
   }
-  IEnumerator ReviewNavigationWipe(string captureName,bool quiet=false){
+  IEnumerator ReviewNavigationFade(string captureName){
    var navigation=game.GetComponent<FestivalNavigation>();
    while(navigation.Busy&&navigation.Progress<.20f)yield return null;
    Canvas.ForceUpdateCanvases();
-   var wipe=GameObject.Find("Festival navigation blocker")?.GetComponent<FestivalWipe>();
-   var colors=wipe?.canvasRenderer.GetMesh()?.colors32;
-   bool colored=HasTransitionColor(colors,FestivalArt.NightPurple)&&
-    (quiet||HasTransitionColor(colors,FestivalArt.DuskPlum)&&HasTransitionColor(colors,Art.Hex("F5C368")));
-   Check(wipe!=null&&wipe.raycastTarget&&wipe.Quiet==quiet&&colored,
-    "Navigation renders the festival palette: "+captureName);
+   var fade=GameObject.Find("Festival navigation blocker")?.GetComponent<Image>();
+   Check(fade!=null&&fade.raycastTarget&&fade.color.a>0&&fade.color.a<1&&
+    fade.color==FestivalArt.NightShade(fade.color.a)&&fade.rectTransform.anchorMin==Vector2.zero&&
+    fade.rectTransform.anchorMax==Vector2.one&&GameObject.Find("Festival navigation ball")==null,
+    "Navigation fades across the full screen without a rolling ball: "+captureName);
    Capture(captureName);
+   while(navigation.Busy&&navigation.Progress<.48f)yield return null;
+   Check(fade!=null&&Mathf.Approximately(fade.color.a,1),"Navigation covers the screen at handoff: "+captureName);
   }
  }
 }

@@ -6,11 +6,11 @@ using GoogleMobileAds.Ump.Api;
 
 namespace PinPop {
  // Official Google Mobile Ads 11.7.0 API. Only Android/iOS initialize the network.
- public sealed class AdMobRewardedProvider:MonoBehaviour {
+ public sealed class AdMobRewardedProvider:MonoBehaviour,IRewardedAd {
   [Serializable] sealed class Config {public bool useTestAds=true;public string androidRewardedUnit="",iosRewardedUnit="";}
   RewardedAd ad,activeAd;Config config;bool initialized,initializing,consentUpdating,loading,showing;float loadedAt;int generation;
   public bool Ready=>ad!=null&&ad.CanShowAd()&&Time.realtimeSinceStartup-loadedAt<3300;
-  public static bool PrivacyRequired=>ConsentInformation.PrivacyOptionsRequirementStatus==PrivacyOptionsRequirementStatus.Required;
+  public bool PrivacyRequired=>ConsentInformation.PrivacyOptionsRequirementStatus==PrivacyOptionsRequirementStatus.Required;
   public void Initialize(){
    if(initialized||initializing||consentUpdating)return;consentUpdating=true;
    var asset=Resources.Load<TextAsset>("AdMobConfig");config=asset==null?new Config():JsonUtility.FromJson<Config>(asset.text);

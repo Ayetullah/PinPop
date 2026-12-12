@@ -25,12 +25,19 @@ namespace PinPop {
   internal RectTransform VictoryRewardSource=>rewardCoin.gameObject.activeSelf?rewardCoin.rectTransform:Chest.rectTransform;
   int? walletDisplayOverride;
   public readonly Image[] Stars=new Image[3];
+  internal bool UseExternalFade {get;set;}
   public readonly RectTransform[] Pins=new RectTransform[3];
 
-  PinPopGame game;RectTransform viewport,card,emblem,hero,progressMask;readonly List<RectTransform> colorPins=new List<RectTransform>();Image soundTrack,musicTrack,vibrationTrack;RectTransform soundKnob,musicKnob,vibrationKnob,fill;Text soundState,musicState,vibrationState;CanvasGroup entrance;float began,progressTarget;bool soundOn;int shownLevel=-1,shownCoins=-1;Text level,coins,completedLevel,inlineFeature; CrispIcon rewardCoin; Image trophy,ribbonArt; RectTransform inlineProgress;readonly List<Image> bulbs=new List<Image>();readonly List<Vector2> pinOrigins=new List<Vector2>();static readonly Dictionary<string,Sprite> art=new Dictionary<string,Sprite>();
-  public static CarnivalPopup Create(Transform parent,PinPopGame owner,ScreenKind kind,UnityAction close,UnityAction action=null){
+  IPopupPresentation game;IAudioSettings audioSettings;UnityAction showHelp;RectTransform viewport,card,emblem,hero,progressMask;readonly List<RectTransform> colorPins=new List<RectTransform>();Image soundTrack,musicTrack,vibrationTrack;RectTransform soundKnob,musicKnob,vibrationKnob,fill;Text soundState,musicState,vibrationState;CanvasGroup entrance;float began,progressTarget;bool soundOn;int shownLevel=-1,shownCoins=-1;Text level,coins,completedLevel,inlineFeature; CrispIcon rewardCoin; Image trophy,ribbonArt; RectTransform inlineProgress;readonly List<Image> bulbs=new List<Image>();readonly List<Vector2> pinOrigins=new List<Vector2>();static readonly Dictionary<string,Sprite> art=new Dictionary<string,Sprite>();
+  public static CarnivalPopup Create(Transform parent,IPopupPresentation owner,ScreenKind kind,UnityAction close,UnityAction action=null){
+   return CreatePopup(parent,owner,kind,close,action,null,null);
+  }
+  public static CarnivalPopup CreateSettings(Transform parent,IPopupPresentation owner,IAudioSettings settings,UnityAction close,UnityAction help){
+   return CreatePopup(parent,owner,ScreenKind.Settings,close,null,settings,help);
+  }
+  static CarnivalPopup CreatePopup(Transform parent,IPopupPresentation owner,ScreenKind kind,UnityAction close,UnityAction action,IAudioSettings settings,UnityAction help){
    var r=CrispUI.Rect("Carnival "+kind,parent,0,0,1,1);r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;
-   var result=r.gameObject.AddComponent<CarnivalPopup>();result.Build(owner,kind,close,action);return result;
+   var result=r.gameObject.AddComponent<CarnivalPopup>();result.audioSettings=settings;result.showHelp=help;result.Build(owner,kind,close,action);return result;
   }
   static Sprite ArtSprite(string name){if(!art.TryGetValue(name,out var sprite)){sprite=Resources.Load<Sprite>("CarnivalUI/"+name);if(sprite==null)throw new InvalidOperationException("Missing CarnivalUI sprite: "+name);art[name]=sprite;}return sprite;}
   RectTransform R(string name,Transform p,float x,float y,float w,float h)=>CrispUI.Rect(name,p,x,y,w,h);
@@ -40,7 +47,7 @@ namespace PinPop {
   Text Heading(string name,Transform p,float x,float y,float w,float h,string value,float size,string color="FFF4DB"){
    var text=Text(name,p,x,y,w,h,value,size,color);var shadow=text.gameObject.AddComponent<Shadow>();shadow.effectColor=p==card?new Color(1,.98f,.88f,.75f):new Color(.15f,.05f,.2f,.8f);shadow.effectDistance=new Vector2(0,p==card?-1:-2);return text;
   }
-  void Build(PinPopGame owner,ScreenKind kind,UnityAction close,UnityAction action){
+  void Build(IPopupPresentation owner,ScreenKind kind,UnityAction close,UnityAction action){
    game=owner;Kind=kind;var blocker=gameObject.AddComponent<Image>();blocker.color=kind==ScreenKind.Settings?FestivalArt.NightShade(.56f):Art.Hex("302443");blocker.raycastTarget=true;
    var backdrop=Image("Bowling backdrop",transform,0,0,1,1,"backdrop-bowling");
    backdrop.color=Art.Hex("BA91B4");
@@ -135,10 +142,10 @@ namespace PinPop {
   void BuildSettings(){
    HideLevelHeader();HideBalanceHeader();
    Title=Text("Settings title",card,30,28,262,45,"AYARLAR",25,"79583E");
-   Sound=Switch("SOUND",card,27,87,"Ses efektleri",CrispIcon.Kind.Speaker,()=>game.ToggleSound(),out soundTrack,out soundKnob,out soundState);
-   Music=Switch("MUSIC",card,27,154,"Müzik",CrispIcon.Kind.Music,()=>game.ToggleMusic(),out musicTrack,out musicKnob,out musicState);
-   Vibration=Switch("VIBRATION",card,27,221,"Titreşim",CrispIcon.Kind.Vibration,()=>game.ToggleVibration(),out vibrationTrack,out vibrationKnob,out vibrationState);
-   Help=Button("HELP_SETTINGS",card,23,304,140,44,"NASIL OYNANIR?",()=>game.Hud.Navigate(game.Hud.ShowHelp),false,true);Help.GetComponentInChildren<Text>().color=Art.Hex("897050");Help.GetComponentInChildren<Text>().fontSize=11;
+   Sound=Switch("SOUND",card,27,87,"Ses efektleri",CrispIcon.Kind.Speaker,()=>audioSettings.ToggleSound(),out soundTrack,out soundKnob,out soundState);
+   Music=Switch("MUSIC",card,27,154,"Müzik",CrispIcon.Kind.Music,()=>audioSettings.ToggleMusic(),out musicTrack,out musicKnob,out musicState);
+   Vibration=Switch("VIBRATION",card,27,221,"Titreşim",CrispIcon.Kind.Vibration,()=>audioSettings.ToggleVibration(),out vibrationTrack,out vibrationKnob,out vibrationState);
+   Help=Button("HELP_SETTINGS",card,23,304,140,44,"NASIL OYNANIR?",showHelp,false,true);Help.GetComponentInChildren<Text>().color=Art.Hex("897050");Help.GetComponentInChildren<Text>().fontSize=11;
    Restart=Button("RESTART",card,164,304,140,44,"YENİDEN BAŞLAT",null,false,true);Restart.GetComponentInChildren<Text>().color=Art.Hex("897050");Restart.GetComponentInChildren<Text>().fontSize=11;
    RefreshSettings();
   }
@@ -168,7 +175,7 @@ namespace PinPop {
    if(progress){Body.rectTransform.anchoredPosition=new Vector2(31,-356);Body.rectTransform.sizeDelta=new Vector2(260,32);}
    if(progress)Primary=Button("FEATURE_CONTINUE",entrance.transform,79,661,232,61,"CONTINUE",action);
   }
-  public static CarnivalPopup Custom(Transform parent,PinPopGame owner,string title,float height,UnityAction close,bool cream=true){
+  public static CarnivalPopup Custom(Transform parent,IPopupPresentation owner,string title,float height,UnityAction close,bool cream=true){
    var popup=Create(parent,owner,ScreenKind.Custom,close);popup.ConfigureCustom(title,height,cream);return popup;
   }
   public void HideLevelHeader(){level.gameObject.SetActive(false);Stage.Find("Level chip").gameObject.SetActive(false);}
@@ -187,7 +194,7 @@ namespace PinPop {
    screenWalletCoins.text=PinPopEconomy.Compact(amount);
   }
   public const float PurchasePanelHeight=420;
-  public static CarnivalPopup Purchase(Transform parent,PinPopGame owner,string title,UnityAction close)=>Custom(parent,owner,title,PurchasePanelHeight,close);
+  public static CarnivalPopup Purchase(Transform parent,IPopupPresentation owner,string title,UnityAction close)=>Custom(parent,owner,title,PurchasePanelHeight,close);
   void ConfigureCustom(string title,float height,bool cream){
    CustomCream=cream;float top=Mathf.Clamp(440-height/2,180,241);card.anchoredPosition=new Vector2(34,-top);card.sizeDelta=new Vector2(322,height);var image=card.GetComponent<Image>();image.sprite=SlicedArt(cream?"panel-settings":"panel");image.type=UnityEngine.UI.Image.Type.Sliced;
    int glowIndex=0;foreach(var glow in card.GetComponentsInChildren<CrispShape>())if(glow.name=="Light glow"){var point=glow.rectTransform.anchoredPosition;point.y=-(23+(glowIndex++%11)*(height-54)/10);glow.rectTransform.anchoredPosition=point;}
@@ -221,11 +228,12 @@ namespace PinPop {
   public void Settle(){began=Time.unscaledTime-1;if(entrance!=null)entrance.alpha=1;}
   public void SetProgress(float value){progressTarget=Mathf.Clamp01(value);began=Time.unscaledTime;}
   public void SetFeatureCopy(string title,string body){Title.text=title;Body.text=body;}
-  public void RefreshSettings(){if(Sound==null)return;soundOn=!game.Muted;UpdateSwitch(soundTrack,soundKnob,soundState,soundOn);UpdateSwitch(musicTrack,musicKnob,musicState,game.MusicEnabled);UpdateSwitch(vibrationTrack,vibrationKnob,vibrationState,game.VibrationEnabled);}
+  public void RefreshSettings(){if(Sound==null)return;soundOn=!audioSettings.Muted;UpdateSwitch(soundTrack,soundKnob,soundState,soundOn);UpdateSwitch(musicTrack,musicKnob,musicState,audioSettings.MusicEnabled);UpdateSwitch(vibrationTrack,vibrationKnob,vibrationState,audioSettings.VibrationEnabled);}
   void UpdateSwitch(Image track,RectTransform knob,Text state,bool on){track.color=Art.Hex(on?"89CA49":"AA9E80");knob.anchoredPosition=new Vector2(on?36:3,-3);state.rectTransform.anchoredPosition=new Vector2(on?3:29,0);state.text=on?"AÇIK":"KAPALI";}
   void Fit(){
-   if(game==null||game.Hud==null)return;var view=game.GetComponent<HtmlReferenceHUD>();if(view==null)return;
-   Rect app=view.AppRect,safe=CrispUI.SafeArea;
+   if(game==null)return;
+   Rect app=game.PopupViewport,safe=CrispUI.SafeArea;
+   if(app.width<=0||app.height<=0)return;
    float left=Mathf.Max(app.xMin,safe.xMin),right=Mathf.Min(app.xMax,safe.xMax);
    float bottom=Mathf.Max(app.yMin,safe.yMin),top=Mathf.Min(app.yMax,safe.yMax);
    float w=Mathf.Max(1,right-left),h=Mathf.Max(1,top-bottom);
@@ -247,8 +255,8 @@ namespace PinPop {
    coins.text=amount;
    if(screenWalletCoins!=null&&!walletDisplayOverride.HasValue)screenWalletCoins.text=amount;
   }
-  void OnEnable(){began=Time.unscaledTime;if(entrance!=null)entrance.alpha=game!=null&&game.ReducedMotion?1:0;}
-  void LateUpdate(){if(game==null||Stage==null)return;Fit();RefreshHeader();if(Sound!=null)RefreshSettings();float age=Time.unscaledTime-began;bool still=game.ReducedMotion;bool settings=Kind==ScreenKind.Settings;float p=still?1:Mathf.Clamp01(age/(settings?.19f:.65f));float ease=1-Mathf.Pow(1-p,3);
+  void OnEnable(){began=Time.unscaledTime;if(entrance!=null)entrance.alpha=UseExternalFade||game!=null&&game.ReducedMotion?1:0;}
+  void LateUpdate(){if(game==null||Stage==null)return;Fit();RefreshHeader();if(Sound!=null)RefreshSettings();float age=Time.unscaledTime-began;bool still=game.ReducedMotion;bool settings=Kind==ScreenKind.Settings;float p=still||UseExternalFade?1:Mathf.Clamp01(age/(settings?.19f:.65f));float ease=1-Mathf.Pow(1-p,3);
    bool result=Kind==ScreenKind.Success||Kind==ScreenKind.Failure;
    entrance.alpha=settings||result?ease:p;
    entrance.transform.localScale=Vector3.one*Mathf.Lerp(settings?.98f:.94f,1,ease);entrance.GetComponent<RectTransform>().anchoredPosition=new Vector2(0,settings?0:-19*(1-ease));

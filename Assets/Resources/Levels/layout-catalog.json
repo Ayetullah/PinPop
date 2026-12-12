@@ -1,0 +1,11 @@
+{
+  "openLaneLevels": [9, 10, 11, 12, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+  "staggeredLaneLevels": [25, 26, 28, 29, 30, 32, 33, 34, 35, 36],
+  "patterns": [
+    { "xOddRow": 0.12, "zOddGroup": 0.16 },
+    { "xCenteredRow": 0.07, "zFromCenter": 0.12 },
+    { "xEvenRow": -0.13, "xOddRow": 0.13, "zColumn": 0.15 },
+    { "rowSpread": 0.12, "zOddGroup": 0.22 },
+    { "xBandCenteredRow": 0.12, "zEvenGroup": 0.14, "zOddGroup": -0.14 }
+  ]
+}

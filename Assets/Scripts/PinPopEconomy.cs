@@ -35,12 +35,18 @@ namespace PinPop
             else if(best>row.bestMoves){bonus=(best-row.bestMoves)*MoveBonus;row.bestMoves=best;}
             int paid=Mathf.Min(basis+bonus,MaxCoins-Data.coins);basePaid=Mathf.Min(basis,paid);bonusPaid=paid-basePaid;Data.coins+=paid;return paid;
         }
-        public static PinPopEconomy Load(){
-            EconomySave data=null;if(PlayerPrefs.HasKey(SaveKey))try{data=JsonUtility.FromJson<EconomySave>(PlayerPrefs.GetString(SaveKey));}catch(ArgumentException){}
-            if(data==null||data.version!=2)data=new EconomySave{coins=PlayerPrefs.GetInt("Coins",0),swaps=PlayerPrefs.GetInt("SwapCredits",3),legacyRewardedBefore=Mathf.Max(0,PlayerPrefs.GetInt("Level",0)),highestLevel=Mathf.Max(0,PlayerPrefs.GetInt("Level",0))};
-            data.highestLevel=Mathf.Max(data.highestLevel,PlayerPrefs.GetInt("Level",0));var economy=new PinPopEconomy(data);economy.Save();return economy;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // Existing edit-mode and development reviews may seed the device-compatible save.
+        public static PinPopEconomy Load()
+        {
+            var store = new PlayerEconomyStore();
+            var economy = new PinPopEconomy(store.Load());
+            store.Save(economy.Data);
+            return economy;
         }
-        public void Save(){PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(Data));PlayerPrefs.SetInt("Coins",Data.coins);PlayerPrefs.SetInt("SwapCredits",Data.swaps);PlayerPrefs.Save();}
+
+        public void Save() => new PlayerEconomyStore().Save(Data);
+#endif
         public static string Format(int value)=>value.ToString("N0",GameLocalization.Culture);
         public static string Compact(int value){var culture=System.Globalization.CultureInfo.InvariantCulture;if(value<1000)return value.ToString(culture);if(value<1000000)return((decimal)(value/100)/10m).ToString("0.#",culture)+"k";return((decimal)(value/100000)/10m).ToString("0.#",culture)+"m";}
     }

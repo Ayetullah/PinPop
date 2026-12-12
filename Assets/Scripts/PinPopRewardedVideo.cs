@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.IO;
 using System.Collections.Generic;
@@ -7,20 +8,26 @@ using UnityEngine.Video;
 
 namespace PinPop {
  public sealed class PinPopRewardedVideo:MonoBehaviour {
-  CarnivalPopup popup;PinPopGame game;AdMobRewardedProvider provider;Canvas canvas;VideoPlayer player;RawImage picture;Text status,title,loadingLabel;Image progress;Button cancel;bool started,focused=true,applicationPaused,pendingReward;string completionMessage="";int attempt,request,layoutWidth,layoutHeight;readonly Dictionary<Text,int> textSizes=new Dictionary<Text,int>();
+  CarnivalPopup popup;IRewardContinuation game;IPopupPresentation presentation;Func<IRewardedAd> createProvider;IRewardedAd provider;Canvas canvas;VideoPlayer player;RawImage picture;Text status,title,loadingLabel;Image progress;Button cancel;bool started,focused=true,applicationPaused,pendingReward;string completionMessage="";int attempt,request,layoutWidth,layoutHeight;readonly Dictionary<Text,int> textSizes=new Dictionary<Text,int>();
   bool CanPlayLocalVideo=>focused&&!applicationPaused;
   public bool Busy {get;private set;}
-  public bool PrivacyRequired=>provider!=null&&AdMobRewardedProvider.PrivacyRequired;
+  public bool PrivacyRequired=>provider!=null&&provider.PrivacyRequired;
   public void SyncSound(){if(provider!=null)provider.SetMuted(game.Muted);}
   public void ShowPrivacyOptions(){if(provider!=null&&!Busy)provider.PrivacyOptions();}
   public bool Playing=>Busy&&player!=null&&player.isPlaying;
   public double VideoTime=>player==null?0:player.time;
-  public void Build(PinPopGame model){game=model;focused=Application.isFocused;}
+  public void Build(IRewardContinuation model,IPopupPresentation popupPresentation,Func<IRewardedAd> providerFactory)
+  {
+   game=model;
+   presentation=popupPresentation;
+   createProvider=providerFactory;
+   focused=Application.isFocused;
+  }
   // Keep SDK startup out of the splash/home handoff. Ad IDs and reward rules are unchanged.
   void PrepareProvider(){
-#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
-   if(provider==null){provider=gameObject.AddComponent<AdMobRewardedProvider>();provider.SetMuted(game.Muted);}
-#endif
+   if(provider!=null)return;
+   provider=createProvider?.Invoke();
+   provider?.SetMuted(game.Muted);
   }
   public void Watch(){
    if(Busy||canvas!=null&&canvas.gameObject.activeSelf||!game.CanWatchForMoves)return;
@@ -28,7 +35,7 @@ namespace PinPop {
    int token=++request;BuildPanel();
    title.text="ÖDÜLLÜ VİDEO";status.text=loadingLabel.text="Video hazırlanıyor…";
    canvas.gameObject.SetActive(true);layoutWidth=0;FitVideoUI();picture.gameObject.SetActive(provider==null);loadingLabel.gameObject.SetActive(true);
-   game.Hud.Refresh();StartCoroutine(Begin(token));
+   game.RefreshRecovery();StartCoroutine(Begin(token));
   }
   IEnumerator Begin(int token){
    yield return new WaitForEndOfFrame();if(token!=request)yield break;PrepareProvider();
@@ -48,21 +55,21 @@ namespace PinPop {
   void FitVideoUI(){if(canvas==null||layoutWidth==CrispUI.Width&&layoutHeight==CrispUI.Height)return;layoutWidth=CrispUI.Width;layoutHeight=CrispUI.Height;Canvas.ForceUpdateCanvases();}
   void Update(){if(Busy)FitVideoUI();if(!Busy||provider!=null||!started||player==null)return;if(player.texture!=null){picture.texture=player.texture;picture.color=Color.white;loadingLabel.gameObject.SetActive(false);}float fraction=player.length>0?(float)(player.time/player.length):0;progress.fillAmount=fraction;status.text=!CanPlayLocalVideo?"Video duraklatıldı":GameLocalization.Format("{0} sn · Bitince +3 hamle",Mathf.Max(0,Mathf.CeilToInt((float)(player.length-player.time))));}
   public void Cancel(){if(!Busy)return;bool earned=pendingReward&&attempt==game.AttemptId;string message=completionMessage;Busy=false;pendingReward=false;request++;StopAllCoroutines();StopPlayer();if(canvas!=null)canvas.gameObject.SetActive(false);
-   if(earned&&game.ClaimVideoMoves(attempt))return;if(attempt==game.AttemptId){game.Hud.RecoveryMessage(string.IsNullOrEmpty(message)?"Video tamamlanmadı. Hamle eklenmedi.":message);game.Hud.Refresh();}
+   if(earned&&game.ClaimVideoMoves(attempt))return;if(attempt==game.AttemptId){game.ShowRecoveryMessage(string.IsNullOrEmpty(message)?"Video tamamlanmadı. Hamle eklenmedi.":message);game.RefreshRecovery();}
   }
   void StopPlayer(){if(player!=null){player.Stop();Destroy(player);player=null;}started=false;}
   void Finish(bool earned,string message){if(!Busy)return;request++;StopAllCoroutines();StopPlayer();pendingReward=earned&&attempt==game.AttemptId;completionMessage=message;cancel.interactable=true;
    picture.gameObject.SetActive(false);loadingLabel.gameObject.SetActive(true);loadingLabel.text=pendingReward?"Video tamamlandı":"Video tamamlanmadı";title.text="ÖDÜLLÜ VİDEO";status.text=pendingReward?"Ödül hazır · +3 hamle":message;progress.fillAmount=pendingReward?1:0;
    // Completion/errors remain visible. Only the cross dismisses this owned window.
-   game.Hud.Refresh();
+   game.RefreshRecovery();
   }
   void OnApplicationFocus(bool value){focused=value;SyncLocalPlayback();}
   void OnApplicationPause(bool value){applicationPaused=value;SyncLocalPlayback();}
   void SyncLocalPlayback(){if(Busy&&started&&player!=null){if(CanPlayLocalVideo)player.Play();else player.Pause();}}
   void OnDestroy(){if(player!=null)player.Stop();if(canvas!=null)Destroy(canvas.gameObject);}
   void BuildPanel(){if(canvas!=null){cancel.interactable=true;progress.fillAmount=0;picture.texture=null;picture.color=Art.Hex("2D203D");return;}
-   var obj=new GameObject("Rewarded video screen",typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));obj.layer=5;canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=game.Hud.UICamera;canvas.planeDistance=.4f;canvas.sortingOrder=100;
-   popup=CarnivalPopup.Custom(obj.transform,game,"ÖDÜLLÜ VİDEO",520,Cancel);popup.CloseButton.name="Cancel rewarded video";cancel=popup.CloseButton;title=popup.Title;title.fontSize=21;popup.Body.text="Tamamla, +3 hamleyle devam et";popup.Body.fontSize=15;popup.Body.rectTransform.sizeDelta=new Vector2(274,32);
+   var obj=new GameObject("Rewarded video screen",typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));obj.layer=5;canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=game.UICamera;canvas.planeDistance=.4f;canvas.sortingOrder=100;
+   popup=CarnivalPopup.Custom(obj.transform,presentation,"ÖDÜLLÜ VİDEO",520,Cancel);popup.CloseButton.name="Cancel rewarded video";cancel=popup.CloseButton;title=popup.Title;title.fontSize=21;popup.Body.text="Tamamla, +3 hamleyle devam et";popup.Body.fontSize=15;popup.Body.rectTransform.sizeDelta=new Vector2(274,32);
    popup.Plate("Video picture rim",popup.Content,62,129,198,326,"D9BA77",14);var viewport=popup.Plate("Video viewport",popup.Content,65,132,192,320,"2D203D",10);viewport.gameObject.AddComponent<Mask>().showMaskGraphic=true;var pic=CrispUI.Rect("Video picture",viewport.transform,0,0,192,320);picture=pic.gameObject.AddComponent<RawImage>();picture.color=Art.Hex("2D203D");picture.raycastTarget=false;
    loadingLabel=popup.Copy("Video loading",popup.Content,75,258,172,66,"Video hazırlanıyor…",17);loadingLabel.color=Art.Hex("FFF4DB");
    popup.Plate("Video progress track",popup.Content,43,465,236,7,"DCCCA6",4);progress=popup.Plate("Video progress",popup.Content,43,465,236,7,"96AF5D",4);progress.sprite=HelpDemoArt.Disc;progress.type=Image.Type.Filled;progress.fillMethod=Image.FillMethod.Horizontal;progress.fillAmount=0;

@@ -30,7 +30,7 @@ namespace PinPop {
    AdvanceAfterResult();
   }
   void AdvanceAfterResult(){
-   if(resultWin&&AdventureRules.FinalLevel(game.Level)){owner.Navigate(()=>{owner.ReturnHome();game.GetComponent<AdventureHUD>().ShowMap();});return;}
+   if(resultWin&&AdventureRules.FinalLevel(game.Level)){owner.Navigate(()=>{owner.ReturnHome();game.ShowMap();});return;}
    owner.PlayLevel(resultWin?game.Level+1:game.Level);
   }
   IEnumerator PlayVictoryReward(){

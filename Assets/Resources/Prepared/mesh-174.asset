@@ -6,7 +6,7 @@ Mesh:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: mesh-174
+  m_Name: HTML geometry 174
   serializedVersion: 12
   m_SubMeshes:
   - serializedVersion: 2
@@ -20,7 +20,7 @@ Mesh:
       m_Center: {x: 2.29, y: 0, z: 0}
       m_Extent: {x: 0, y: 0.0125, z: 0.015}
   - serializedVersion: 2
-    firstByte: 24
+    firstByte: 12
     indexCount: 6
     topology: 0
     baseVertex: 0
@@ -30,7 +30,7 @@ Mesh:
       m_Center: {x: -2.29, y: 0, z: 0}
       m_Extent: {x: 0, y: 0.0125, z: 0.015}
   - serializedVersion: 2
-    firstByte: 48
+    firstByte: 24
     indexCount: 6
     topology: 0
     baseVertex: 0
@@ -40,7 +40,7 @@ Mesh:
       m_Center: {x: 0, y: 0.0125, z: 0}
       m_Extent: {x: 2.29, y: 0, z: 0.015}
   - serializedVersion: 2
-    firstByte: 72
+    firstByte: 36
     indexCount: 6
     topology: 0
     baseVertex: 0
@@ -50,7 +50,7 @@ Mesh:
       m_Center: {x: 0, y: -0.0125, z: 0}
       m_Extent: {x: 2.29, y: 0, z: 0.015}
   - serializedVersion: 2
-    firstByte: 96
+    firstByte: 48
     indexCount: 6
     topology: 0
     baseVertex: 0
@@ -60,7 +60,7 @@ Mesh:
       m_Center: {x: 0, y: 0, z: -0.015}
       m_Extent: {x: 2.29, y: 0.0125, z: 0}
   - serializedVersion: 2
-    firstByte: 120
+    firstByte: 60
     indexCount: 6
     topology: 0
     baseVertex: 0
@@ -82,10 +82,10 @@ Mesh:
     m_Data: 
   m_MeshCompression: 0
   m_IsReadable: 1
-  m_KeepVertices: 0
-  m_KeepIndices: 0
-  m_IndexFormat: 1
-  m_IndexBuffer: 00000000010000000200000002000000010000000300000004000000050000000600000006000000050000000700000008000000090000000a0000000a000000090000000b0000000c0000000d0000000e0000000e0000000d0000000f000000100000001100000012000000120000001100000013000000140000001500000016000000160000001500000017000000
+  m_KeepVertices: 1
+  m_KeepIndices: 1
+  m_IndexFormat: 0
+  m_IndexBuffer: 000001000200020001000300040005000600060005000700080009000a000a0009000b000c000d000e000e000d000f00100011001200120011001300140015001600160015001700
   m_VertexData:
     serializedVersion: 3
     m_VertexCount: 24

@@ -10,8 +10,8 @@ namespace PinPop {
   [Serializable] class TextureInfo{public string name;public float[] repeat,offset;}
   [Serializable] class Surface{public string name;public float[] color;public float roughness,metalness;public int texture;public bool transparent,unlit,doubleSided,vertexColors,plaque;}
   [Serializable] class Node{public string name;public int parent,geometry;public int[] materials;public float[] position,rotation,scale;public bool castShadow,receiveShadow;}
-  public PinPopGame Model;public Transform Table {get;private set;} public Transform Cart {get;private set;}
-  Transform wheel;readonly System.Collections.Generic.List<Transform> cabins=new System.Collections.Generic.List<Transform>(); float clock;Texture2D plaqueTexture,plaqueOriginal;Color32[] plaqueBase; Material plaque; int level=-1;string plaqueLanguage;
+  public Func<bool> ReducedMotion;public Transform Table {get;private set;} public Transform Cart {get;private set;}
+  Transform wheel;readonly System.Collections.Generic.List<Transform> cabins=new System.Collections.Generic.List<Transform>(); float clock;Texture2D plaqueTexture,plaqueOriginal;Color32[] plaquePixels; Material plaque; int level=-1;string plaqueLanguage;
   readonly System.Collections.Generic.Dictionary<Material,Material> duskTerrain=new System.Collections.Generic.Dictionary<Material,Material>();
   public void Build(){
    var asset=Resources.Load<GameObject>("Prepared/World");
@@ -54,7 +54,10 @@ namespace PinPop {
     if(g.uv.Length>0){var uv=new Vector2[v.Length];for(int j=0;j<uv.Length;j++)uv[j]=new Vector2(g.uv[j*2],g.uv[j*2+1]);mesh.uv=uv;}
     if(g.colors.Length>0){var colors=new Color[v.Length];for(int j=0;j<colors.Length;j++)colors[j]=new Color(g.colors[j*3],g.colors[j*3+1],g.colors[j*3+2]);mesh.colors=colors;}
     var groups=g.groups.Length==0?new[]{new Group{start=0,count=g.indices.Length,material=0}}:g.groups;mesh.subMeshCount=groups.Length;
-    for(int k=0;k<groups.Length;k++){var group=groups[k];var tris=new int[group.count];for(int j=0;j<tris.Length;j+=3){tris[j]=g.indices[group.start+j];tris[j+1]=g.indices[group.start+j+2];tris[j+2]=g.indices[group.start+j+1];}mesh.SetTriangles(tris,k);}mesh.RecalculateBounds();meshes[i]=mesh;
+    for(int k=0;k<groups.Length;k++){var group=groups[k];var tris=new int[group.count];for(int j=0;j<tris.Length;j+=3){tris[j]=g.indices[group.start+j];tris[j+1]=g.indices[group.start+j+2];tris[j+2]=g.indices[group.start+j+1];}mesh.SetTriangles(tris,k);}
+    WorldMeshBake.CompactCartPin(mesh);
+    WorldMeshBake.PackIndices(mesh);
+    mesh.RecalculateBounds();meshes[i]=mesh;
    }
    transform.localPosition=Vector3.down*1.25f;var objects=new Transform[data.nodes.Length];
    for(int i=0;i<objects.Length;i++){var d=data.nodes[i];var o=new GameObject(d.name).transform;o.SetParent(d.parent<0?transform:objects[d.parent],false);o.localPosition=new Vector3(d.position[0],d.position[1],-d.position[2]);o.localRotation=new Quaternion(-d.rotation[0],-d.rotation[1],d.rotation[2],d.rotation[3]);o.localScale=new Vector3(d.scale[0],d.scale[1],d.scale[2]);objects[i]=o;
@@ -67,12 +70,40 @@ namespace PinPop {
   }
 #endif
   public void SetHome(bool home){Table.gameObject.SetActive(!home);Cart.gameObject.SetActive(home);}
-  public void SetLevel(int value){if(plaque==null||level==value&&plaqueLanguage==GameLocalization.LanguageCode)return;level=value;
-   if(plaqueBase==null||plaqueLanguage!=GameLocalization.LanguageCode){plaqueLanguage=GameLocalization.LanguageCode;plaqueBase=(plaqueOriginal??(Texture2D)plaque.mainTexture).GetPixels32();for(int y=0;y<160;y++)for(int x=0;x<512;x++)plaqueBase[y*512+x]=new Color32(0,0,0,0);if(!GameLocalization.Turkish){var heading=Resources.Load<Texture2D>("Localization/plaque-en");if(heading==null)throw new InvalidOperationException("Prepared English plaque is missing");var strip=heading.GetPixels32();System.Array.Copy(strip,0,plaqueBase,160*512,strip.Length);}}
-   if(plaqueTexture==null){plaqueTexture=new Texture2D(512,256,TextureFormat.RGBA32,false);plaqueTexture.wrapMode=TextureWrapMode.Clamp;plaque.mainTexture=plaqueTexture;}
-   var pixels=(Color32[])plaqueBase.Clone();string text=(value+1).ToString();int left=Mathf.RoundToInt(256-text.Length*75.08f/2);
-   foreach(char c in text){var glyph=Resources.Load<Texture2D>("HtmlReference/plaque-digit-"+c);var data=glyph.GetPixels32();for(int y=0;y<160;y++)for(int x=0;x<110;x++){int dx=left+x,dy=y+25;if(dx>=0&&dx<512&&dy<160&&data[y*110+x].a>0)pixels[dy*512+dx]=data[y*110+x];}left+=75;}
-   plaqueTexture.SetPixels32(pixels);plaqueTexture.Apply();}
-  void Update(){if(Model!=null&&Model.ReducedMotion){if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,.12f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.identity;return;}clock+=Time.unscaledDeltaTime;if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,clock*.035f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.Euler(0,-Mathf.Sin(clock*.22f)*.018f*Mathf.Rad2Deg,0);}
+  public void SetLevel(int value){
+   string language=GameLocalization.LanguageCode;
+   if(plaque==null||(level==value&&plaqueLanguage==language))return;
+   if(plaquePixels==null||plaqueLanguage!=language){
+    plaquePixels=(plaqueOriginal??(Texture2D)plaque.mainTexture).GetPixels32();
+    if(!GameLocalization.Turkish){
+     var heading=Resources.Load<Texture2D>("Localization/plaque-en");
+     if(heading==null)throw new InvalidOperationException("Prepared English plaque is missing");
+     var strip=heading.GetPixels32();
+     Array.Copy(strip,0,plaquePixels,160*512,strip.Length);
+    }
+   }
+   Array.Clear(plaquePixels,0,160*512);
+   if(plaqueTexture==null){
+    plaqueTexture=new Texture2D(512,256,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+    plaque.mainTexture=plaqueTexture;
+   }
+   string text=(value+1).ToString();
+   int left=Mathf.RoundToInt(256-text.Length*75.08f/2);
+   foreach(char c in text){
+    var glyph=Resources.Load<Texture2D>("HtmlReference/plaque-digit-"+c);
+    var data=glyph.GetPixels32();
+    for(int y=0;y<135;y++)
+    for(int x=Mathf.Max(0,-left);x<Mathf.Min(110,512-left);x++){
+     var pixel=data[y*110+x];
+     if(pixel.a>0)plaquePixels[(y+25)*512+left+x]=pixel;
+    }
+    left+=75;
+   }
+   plaqueTexture.SetPixels32(plaquePixels);
+   plaqueTexture.Apply();
+   level=value;
+   plaqueLanguage=language;
+  }
+  void Update(){if(ReducedMotion?.Invoke()==true){if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,.12f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.identity;return;}clock+=Time.unscaledDeltaTime;if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,clock*.035f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.Euler(0,-Mathf.Sin(clock*.22f)*.018f*Mathf.Rad2Deg,0);}
  }
 }

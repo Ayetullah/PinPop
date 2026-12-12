@@ -36,8 +36,8 @@ namespace PinPop {
    foreach(var unit in presentations)if(!unit.Visible&&used+unit.Wells<=Capacity){unit.Visible=true;used+=unit.Wells;}
    int slot=0;foreach(var unit in presentations){for(int i=0;i<unit.Items.Count;i++){var item=unit.Items[i];item.Presented=unit.Visible;if(!unit.Visible||item.MergeAge>=0)continue;int target=slot+i;if(item.SlotTarget!=target||Mathf.Abs(item.SlotGoal-target)>.001f){item.SlotFrom=item.VisualSlot;item.SlotTarget=target;item.SlotGoal=target;item.SlotAge=0;}}if(unit.Visible)slot+=unit.Wells;}
   }
-  PinPopGame game;int nextId,nextGroup;float clock,lastMatch=-100;
-  public void Build(PinPopGame owner){game=owner;}
+  IMatchTrayState game;int nextId,nextGroup;float clock,lastMatch=-100;
+  public void Build(IMatchTrayState owner){game=owner;}
   public void Clear(){Version++;Items.Clear();nextId=nextGroup=MatchCount=Combo=0;clock=0;lastMatch=-100;Changed?.Invoke();}
   public void Extract(Item item){if(item==null||item.Matched)return;Items.Remove(item);Version++;Changed?.Invoke();}
   public Item Collect(int color,Vector2 source){

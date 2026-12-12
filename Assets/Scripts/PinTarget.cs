@@ -16,13 +16,13 @@ namespace PinPop
         static Material iceMaterial,aimOutlineMaterial;
         static Material IceMaterial {get{if(iceMaterial==null)iceMaterial=new Material(Shader.Find("Sprites/Default")){name="Shared pin ice",color=new Color(.45f,.88f,1,.38f)};return iceMaterial;}}
         static Material AimOutlineMaterial {get{if(aimOutlineMaterial==null)aimOutlineMaterial=new Material(Resources.Load<Shader>("PinAimOutline")){name="Shared pin aim outline"};return aimOutlineMaterial;}}
-        PinPopGame game;
+        IPinEvents game;
         Coroutine flash;Transform blob;
         MeshRenderer aimOutlineRenderer;
         MaterialPropertyBlock aimOutlineProperties;
         Color aimOutlineColor;
         public bool IsLocked => !Cleared && Body.isKinematic;
-        public void Setup(PinPopGame owner, int color)
+        public void Setup(IPinEvents owner, int color)
         {
             StartupTiming.Begin("pin setup");game = owner; ColorId = color;
             Visual=new GameObject("Printed pin visual").transform;Visual.SetParent(transform,false);Visual.gameObject.AddComponent<MeshFilter>().sharedMesh=Art.PinMesh();SkinRenderer=Visual.gameObject.AddComponent<MeshRenderer>();SkinRenderer.sharedMaterial=Art.PinCoat(color);
@@ -48,7 +48,7 @@ namespace PinPop
             if(band&&bandVisual==null)bandVisual=Art.Shape("Gold binding band",PrimitiveType.Cylinder,new Vector3(0,.44f,0),new Vector3(.62f,.07f,.62f),Art.Mat(Art.Hex("F3CA62")),Visual).transform;
         }
         public void ReleaseBand(){Banded=false;releasedThisShot=true;if(bandVisual!=null){Art.Burst(transform.position+Vector3.up*.5f,Art.Hex("F3CA62"),10);Destroy(bandVisual.gameObject);}}
-        public bool BreakProtection(int color){if(Cleared||(color>=0&&color!=ColorId))return false;if(Iced){Iced=false;releasedThisShot=true;if(iceVisual!=null)Destroy(iceVisual.gameObject);Art.Burst(transform.position+Vector3.up,Art.Hex("9DE7F8"),14);game.Hud.Toast("BUZ KIRILDI · SONRAKİ ATIŞTA SERBEST",2);return true;}if(Banded){game.Adventure.BreakBand();return true;}return releasedThisShot;}
+        public bool BreakProtection(int color){if(Cleared||(color>=0&&color!=ColorId))return false;if(Iced){Iced=false;releasedThisShot=true;if(iceVisual!=null)Destroy(iceVisual.gameObject);Art.Burst(transform.position+Vector3.up,Art.Hex("9DE7F8"),14);game.OnIceBroken();return true;}if(Banded){game.OnBandBroken();return true;}return releasedThisShot;}
         public void BlockFlash() { if (flash != null) StopCoroutine(flash); flash = StartCoroutine(Flash()); }
         public void SetAimHighlighted(bool highlighted)
         {
@@ -75,7 +75,7 @@ namespace PinPop
         }
         void Update()
         {
-            if(blob!=null){bool onTable=PinPopGame.OnTable(transform.position);blob.position=new Vector3(transform.position.x,onTable?.008f:-1.26f,transform.position.z);blob.localScale=Vector3.one*Mathf.Max(.05f,Visual.localScale.x);}
+            if(blob!=null){bool onTable=BowlingLane.Contains(transform.position);blob.position=new Vector3(transform.position.x,onTable?.008f:-1.26f,transform.position.z);blob.localScale=Vector3.one*Mathf.Max(.05f,Visual.localScale.x);}
             if(aimOutlineRenderer!=null&&aimOutlineRenderer.gameObject.activeSelf){var color=aimOutlineColor;color.a=.96f+.04f*Mathf.Sin(Time.unscaledTime*5f);aimOutlineProperties.SetColor("_Color",color);aimOutlineRenderer.SetPropertyBlock(aimOutlineProperties);}
             if(Cleared||IsLocked||game.TrayOverflow)return;
             if(Body.worldCenterOfMass.y<PinPopMatchTray.CollectHeight){

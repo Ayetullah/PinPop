@@ -7,13 +7,13 @@ namespace PinPop {
   public const float WidthFraction=1.18f,WorldCenterX=.22f,SizeScale=.9f;
   const float BoardHeight=100.8f,IconHeight=82.8f,IconAspect=92f/244f;
   readonly List<Sprite> croppedPinIcons=new List<Sprite>();
-  PinPopGame game;HtmlReferenceHUD hud;Font font;Sprite rounded,ring;Image panel,shadow;int version=-1;float visualClock,matchPulse,trayTop;float trayLeft=30,trayWidth=540,trayScale=1;
+  ITrayPresentation game;HtmlReferenceHUD hud;Font font;Sprite rounded,ring;Image panel,shadow;int version=-1;float visualClock,matchPulse,trayTop;float trayLeft=30,trayWidth=540,trayScale=1;
   readonly Sprite[] pinIcons=new Sprite[PinPopPalette.Count];
   readonly List<Sprite> surfaces=new List<Sprite>();readonly Image[] wells=new Image[10],dots=new Image[10];readonly float[] landPulse=new float[10];
   readonly Dictionary<int,RectTransform> tiles=new Dictionary<int,RectTransform>();
   Effect comboEffect;readonly List<Effect> effects=new List<Effect>();readonly int[] colorCounts=new int[PinPopPalette.Count];readonly HashSet<int> ids=new HashSet<int>();readonly List<int> remove=new List<int>();
   sealed class Effect {public RectTransform Rect;public Graphic Graphic;public float Age,Life;public Vector2 Origin,Velocity;public bool Ring;}
-  public void Build(PinPopGame model,HtmlReferenceHUD view,Font typeface,Sprite shape){game=model;hud=view;font=typeface;rounded=shape;for(int color=0;color<PinPopPalette.Count;color++){var source=Resources.Load<Sprite>("PinIcons/pin-"+color);var r=new UnityEngine.Rect(0,0,source.texture.width,source.texture.height);var icon=Sprite.Create(source.texture,new UnityEngine.Rect(r.x+r.width*50/192f,r.y+r.height*2/256f,r.width*92/192f,r.height*244/256f),Vector2.one*.5f,source.pixelsPerUnit,0,SpriteMeshType.FullRect);icon.name="Close-cropped tray pin "+color;croppedPinIcons.Add(icon);pinIcons[color]=icon;}
+  public void Build(ITrayPresentation model,HtmlReferenceHUD view,Font typeface,Sprite shape){game=model;hud=view;font=typeface;rounded=shape;for(int color=0;color<PinPopPalette.Count;color++){var source=Resources.Load<Sprite>("PinIcons/pin-"+color);var r=new UnityEngine.Rect(0,0,source.texture.width,source.texture.height);var icon=Sprite.Create(source.texture,new UnityEngine.Rect(r.x+r.width*50/192f,r.y+r.height*2/256f,r.width*92/192f,r.height*244/256f),Vector2.one*.5f,source.pixelsPerUnit,0,SpriteMeshType.FullRect);icon.name="Close-cropped tray pin "+color;croppedPinIcons.Add(icon);pinIcons[color]=icon;}
    trayTop=hud.CollectionTop;var frame=Surface("604659","382B43","D2A67B",false);var well=Surface("251F36","402C48","926778",false);
    shadow=Image("Collection base shadow",30,trayTop+5,540,69,new Color(.08f,.18f,.23f,.35f));
    panel=Image("Collection tray",30,trayTop,540,69,Color.white);panel.sprite=frame;
