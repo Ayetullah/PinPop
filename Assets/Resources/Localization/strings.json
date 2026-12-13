@@ -285,18 +285,6 @@
       "en": "Preparing the colors…"
     },
     {
-      "source": "AYNI RENK. TAM İSABET.",
-      "en": "SAME COLOR. PERFECT HIT."
-    },
-    {
-      "source": "MASAYI TEMİZLE!",
-      "en": "CLEAR THE TABLE!"
-    },
-    {
-      "source": "İLK TOP EN SONA GİTTİ · −1 SWAP",
-      "en": "FIRST BALL MOVED TO THE END · −1 SWAP"
-    },
-    {
       "source": "+1 SWAP ALINDI · −10 COIN",
       "en": "+1 SWAP ADDED · −10 COINS"
     },
@@ -373,16 +361,8 @@
       "en": "Match three of a color"
     },
     {
-      "source": "BAĞ KOPTU · SONRAKİ ATIŞTA SERBEST",
-      "en": "LINK BROKEN · FREE ON THE NEXT SHOT"
-    },
-    {
       "source": "{0} kullanıldı",
       "en": "{0} used"
-    },
-    {
-      "source": "CEPTEKİ DUBA ÜÇLÜYÜ TAMAMLADI",
-      "en": "POCKET PIN COMPLETED THE TRIO"
     },
     {
       "source": "{0} AÇILDI",
@@ -1081,10 +1061,6 @@
     {
       "source": "{0} x{1}",
       "en": "{0} x{1}"
-    },
-    {
-      "source": "BUZ KIRILDI · SONRAKİ ATIŞTA SERBEST",
-      "en": "ICE BROKEN · FREE ON THE NEXT SHOT"
     },
     {
       "source": "Aynı renkle eşleştir, doğru anda yuvarla.",

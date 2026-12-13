@@ -8,7 +8,6 @@ namespace PinPop
     {
         bool TrayOverflow { get; }
         void OnPinCleared(PinTarget pin);
-        void OnIceBroken();
         void OnBandBroken();
     }
 

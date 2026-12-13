@@ -87,7 +87,6 @@ namespace PinPop
         void IRewardContinuation.RefreshRecovery() => Hud.Refresh();
         void IRewardContinuation.ShowRecoveryMessage(string message) => Hud.RecoveryMessage(message);
 
-        void IPinEvents.OnIceBroken() => Hud.Toast("BUZ KIRILDI · SONRAKİ ATIŞTA SERBEST", 2);
         void IPinEvents.OnBandBroken() => Adventure.BreakBand();
         public int MapStars(int level)=>wallet.MapStars(level);
         public int SelectedBall=>wallet.SelectedBall;
@@ -233,7 +232,7 @@ namespace PinPop
             Aim = new Vector3(-2.45f, .55f, .2f); SpawnReadyBall(); Hud.Refresh(); Hud.HideResult();
             pinRack.SetVisible(!InMenu); if (readyBall != null) readyBall.gameObject.SetActive(!InMenu);
             arena.SetLevel(Level);
-            Hud.Toast(Level == 0 ? "AYNI RENK. TAM İSABET." : "MASAYI TEMİZLE!", 2f);
+            Hud.Toast("", 0);
         }
         void ClearReadyBall()
         {
@@ -533,7 +532,11 @@ namespace PinPop
             Vector3 origin=pull.Active?pull.Origin:LaunchPosition;
             float power=pull.Active?PullPower:keyboardPower;
             PreviewRoll=PredictRoll(Aim,power,origin);
-            aimGuide.Show(origin,power,Queue[0],PreviewRoll.Point,PreviewRoll.FirstPin,ReducedMotion);
+            int color = Queue[0];
+            int shotColor = Adventure.RainbowArmed ? -1 : color;
+            var firstPin = PreviewRoll.FirstPin;
+            bool canMove = firstPin != null && firstPin.CanMoveOnShot(shotColor);
+            aimGuide.Show(origin,power,color,PreviewRoll.Point,firstPin,canMove,ReducedMotion);
         }
         void PointerDown(Vector2 pos,int id){
             if(pull.Active||InMenu||Transitioning||Paused||Busy||Finished||Moves<=0||Cleared>=Total)return;

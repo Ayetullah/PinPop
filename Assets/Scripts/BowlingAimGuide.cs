@@ -37,10 +37,10 @@ namespace PinPop
             if (highlightedPin == pin) SetHighlight(null);
         }
 
-        public void Show(Vector3 origin,float power,int colorId,Vector3 contactPoint,PinTarget firstPin,bool reducedMotion)
+        public void Show(Vector3 origin,float power,int colorId,Vector3 contactPoint,PinTarget firstPin,bool canMoveFirstPin,bool reducedMotion)
         {
             reticle.SetActive(true);
-            SetHighlight(firstPin);
+            SetHighlight(firstPin, canMoveFirstPin);
             Color color=Art.Colors[colorId];
             PowerRing.SetProgress(power,reducedMotion);
             reticle.transform.position=origin;reticle.transform.localScale=Vector3.one;
@@ -71,12 +71,12 @@ namespace PinPop
             }
         }
 
-        void SetHighlight(PinTarget pin)
+        void SetHighlight(PinTarget pin, bool canMove = false)
         {
-            if (highlightedPin == pin) return;
-            if (highlightedPin != null) highlightedPin.SetAimHighlighted(false);
+            if (highlightedPin != null && highlightedPin != pin)
+                highlightedPin.SetAimHighlighted(false, false);
             highlightedPin=pin;
-            if (highlightedPin != null) highlightedPin.SetAimHighlighted(true);
+            if (highlightedPin != null) highlightedPin.SetAimHighlighted(true, canMove);
         }
     }
 }

@@ -60,7 +60,7 @@ namespace PinPop {
   void FixedUpdate(){if(board==null||board.InMenu||board.Paused||board.Transitioning||board.Finished)return;if(moving!=null){phase+=Time.fixedDeltaTime;moving.MovePosition(new Vector3(Mathf.Sin(phase*.85f)*2.35f,.42f,PinPopGame.MovingBarrierZ));}}
   void LateUpdate(){if(world!=null)world.gameObject.SetActive(!board.InMenu);}
   public void BeginShot(){ShotRainbow=RainbowArmed;RainbowArmed=false;}
-  public void BreakBand(){foreach(var p in band)if(p!=null&&!p.Cleared)p.ReleaseBand();toast("BAĞ KOPTU · SONRAKİ ATIŞTA SERBEST",2);}
+  public void BreakBand(){foreach(var p in band)if(p!=null&&!p.Cleared)p.ReleaseBand();}
   bool Available=>!board.InMenu&&!board.Transitioning&&!board.Busy&&!board.IsPulling&&!board.Paused&&!board.Finished;
   public bool Buy(int id){if(id<0||id>3||board.Busy||board.Transitioning||board.Finished||Data.stock[id]>=999||!wallet.SpendCoins(AdventureRules.Prices[id]))return false;Data.stock[id]++;Save();return true;}
   public bool Use(int id,int color=-1,int itemId=-1){if(id<0||id>3||!Available||Data.stock[id]<=0)return false;
@@ -70,7 +70,7 @@ namespace PinPop {
    if(id==3)board.AddBoosterMoves();
    Data.stock[id]--;Save();toast(GameLocalization.Format("{0} kullanıldı",AdventureRules.Boosters[id]),1.5f);return true;
   }
-  void ReturnPocket(){if(PocketColor<0)return;int color=PocketColor;if(board.MatchTray.Items.FindAll(x=>x.Color==color&&!x.Matched).Count<2)return;PocketColor=-1;board.MatchTray.Collect(color,new Vector2(.5f,.18f));toast("CEPTEKİ DUBA ÜÇLÜYÜ TAMAMLADI",2);}
+  void ReturnPocket(){if(PocketColor<0)return;int color=PocketColor;if(board.MatchTray.Items.FindAll(x=>x.Color==color&&!x.Matched).Count<2)return;PocketColor=-1;board.MatchTray.Collect(color,new Vector2(.5f,.18f));}
   public bool ClaimChest(int region){if(region<0||region>=AdventureRules.MapPageCount||(Data.chests&(1<<region))!=0||wallet.HighestLevel<(region+1)*AdventureRules.MapPageSize)return false;Data.chests|=1<<region;LastChest=region+1;LastChestCoins=new[]{25,40,60,100}[region%4];Data.stock[region%4]=Mathf.Min(999,Data.stock[region%4]+1);Save();wallet.GrantCoins(LastChestCoins);return true;}
   public void Complete(){if((board.Level+1)%AdventureRules.MapPageSize==0&&board.Level<AdventureRules.Chapters)ClaimChest(board.Level/AdventureRules.MapPageSize);}
   public string Lesson(){int bit=-1;string text="";int c=PinPopLayouts.ColorCount(board.Level);if(c>3&&((Data.lessons>>(c-4))&1)==0){bit=c-4;text=GameLocalization.Format("{0} AÇILDI",Art.Names[c-1])+"\n"+GameLocalization.Format("{0} dubalarını aynı renk topla eşleştir.\nToplanan üç aynı figür birleşip silinir.",CharacterName(c-1));}
