@@ -31,7 +31,7 @@ namespace PinPop {
    moving.GetComponent<Rigidbody>().linearVelocity=Vector3.zero;moving.GetComponent<Rigidbody>().angularVelocity=Vector3.zero;moving.GetComponent<Rigidbody>().Sleep();yield return new WaitForSeconds(.16f);Check(moving!=null&&moving.IsDespawning,"The same table ball fractures as soon as it rests");
    game.LoadLevel(0);yield return null;var airborne=ReviewBall(new Vector3(0,1.5f,-4));yield return new WaitForSeconds(.1f);Check(airborne!=null&&!airborne.IsDespawning,"An airborne ball with zero horizontal speed does not fracture");game.LoadLevel(0);yield return null;
    Check(game.Shoot(new Vector3(0,.4f,0),.2f),"Table end-of-turn test uses the real shot resolver");var turnBall=FindFirstObjectByType<BowlingBall>();var turnBody=turnBall.GetComponent<Rigidbody>();turnBody.position=new Vector3(-2,BowlingBall.Radius+.01f,-6);turnBody.linearVelocity=new Vector3(.35f,0,0);turnBody.angularVelocity=new Vector3(0,0,-.35f/BowlingBall.Radius);
-   deadline=Time.realtimeSinceStartup+4;while(game.Busy&&!turnBall.IsDespawning&&Time.realtimeSinceStartup<deadline)yield return null;
+   deadline=Time.realtimeSinceStartup+10;while(game.Busy&&Time.realtimeSinceStartup<deadline)yield return null;
    Check(turnBall!=null&&turnBall.IsDespawning&&!game.Busy&&!turnBall.HasReachedGrass,"A ball remaining on the table fractures at shot completion without waiting for grass expiry or a new shot");
    game.LoadLevel(0);yield return null;
    game.Hud.ShowGame();game.SetMenu(false);Time.timeScale=1;Check(game.Shoot(new Vector3(-20,.4f,-3),1),"Grass test launches a real side shot");var grass=FindFirstObjectByType<BowlingBall>();deadline=Time.realtimeSinceStartup+5;

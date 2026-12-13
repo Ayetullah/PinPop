@@ -47,6 +47,6 @@ if(game.Level!=0||game.InMenu||game.Transitioning||game.Finished||preferences.Tu
   public void RescueEffect(){view.RescueEffect();}
   public void RecoveryMessage(string text){view.RecoveryMessage(text);}
   public void CountEffect(){view.CountEffect();}public void PurchaseEffect(){view.PurchaseEffect();}
-  public void ShowResult(bool won){view.Result(won);}public void HideResult(){view.HideResult();}public void AnimateQueue(){view.PopQueue();}public void ShatterQueueColor(int color){view.ShatterQueueColor(color);}public void ResetQueueEffects(){view.ResetQueueEffects();}public void Combo(string text){view.Banner(text);}public void Toast(string text,float duration=1.5f){view.Toast(text,duration);}
+  public void ShowResult(bool won){view.Result(won);}public void HideResult(){view.HideResult();}public void AnimateQueue(){view.PopQueue();}internal void AdvanceQueue(){view.AdvanceQueue();}public void ShatterQueueColor(int color){view.ShatterQueueColor(color);}public void ResetQueueEffects(){view.ResetQueueEffects();}public void Combo(string text){view.Banner(text);}public void Toast(string text,float duration=1.5f){view.Toast(text,duration);}
  }
 }

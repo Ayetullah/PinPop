@@ -203,10 +203,6 @@
       "en": "You can hold up to 999 swaps."
     },
     {
-      "source": "{0} coin eksik. Yeni bölümleri tamamla.",
-      "en": "You need {0} more coins. Complete new levels."
-    },
-    {
       "source": "Bakiye: {0} → {1} coin",
       "en": "Balance: {0} → {1} coins"
     },

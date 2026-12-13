@@ -14,6 +14,13 @@ namespace PinPop
             nextIndex = 0;
         }
 
+        public void Rotate()
+        {
+            int first = Colors[0];
+            Colors.RemoveAt(0);
+            Colors.Add(first);
+        }
+
         public void Fill(int level, int moves, Predicate<int> colorRemains)
         {
             if (moves <= 0 || Colors.Count > moves) return;

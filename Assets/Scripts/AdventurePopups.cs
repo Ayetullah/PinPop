@@ -34,21 +34,33 @@ namespace PinPop {
    }else if(id==2&&game.Adventure.PocketColor<0){
     foreach(var item in game.MatchTray.Items)if(item.Arrived&&!item.Matched)waiting.Add(item);
    }
+   int stock=game.Adventure.Data.stock[id];
+   bool hasStock=stock>0;
    int count=id==0?colors.Count:waiting.Count;
    bool choosing=id==0||id==2;
    int rows=Mathf.Max(1,Mathf.CeilToInt(count/4f));
-   float actionY=choosing?178+rows*63:258;
-   const float buyHeight=46,footerHeight=176;
+   float actionY=!hasStock?179:choosing?178+rows*63:258;
+   const float buyHeight=46,footerHeight=109;
    var popup=OpenPolished(names[id],actionY+footerHeight);
    popup.HideLevelHeader();
    popup.Title.rectTransform.anchoredPosition=new Vector2(21,-32);
    popup.Body.rectTransform.anchoredPosition=new Vector2(24,-83);
    popup.Body.rectTransform.sizeDelta=new Vector2(274,54);
    popup.Body.text=descriptions[id];
-   popup.Copy("Helper inventory",popup.Content,25,138,272,30,"INVENTORY "+game.Adventure.Data.stock[id],12);
+   popup.Copy("Helper inventory",popup.Content,25,138,272,30,"INVENTORY "+stock,12);
+
+   if(!hasStock){
+    int price=AdventureRules.Prices[id];
+    var buy=popup.PurchaseFooter("BOOSTER_BUY",buyHeight,price,()=>{
+     if(game.Adventure.Buy(id)){ShowPolishedBooster(id);game.Hud.Toast(GameLocalization.Format("Envantere +1 {0}",AdventureRules.Boosters[id]),2);}
+    });
+    buy.interactable=game.Coins>=price;
+    return;
+   }
 
    int selected=-1,token=-1;
    Button use=null;
+   Text useLabel=null;
    var labels=new System.Collections.Generic.List<Text>();
    var buttons=new System.Collections.Generic.List<Button>();
    if(choosing){
@@ -57,7 +69,7 @@ namespace PinPop {
      int item=id==2?waiting[n].Id:-1;
      int index=n;
      var choice=popup.Choice(id==0?"COLOR_CHOICE_"+color:"POCKET_CHOICE_"+item,popup.Content,19+n%4*72,173+n/4*63,67,59,"",()=>{
-      selected=color;token=item;use.interactable=game.Adventure.Data.stock[id]>0;
+      selected=color;token=item;use.interactable=true;useLabel.text="USE";
       for(int i=0;i<buttons.Count;i++)buttons[i].targetGraphic.color=Art.Hex(i==index?"986581":"D9BA77");
       for(int i=0;i<labels.Count;i++)labels[i].color=Art.Hex(i==index?"553351":"705036");
      });
@@ -68,24 +80,21 @@ namespace PinPop {
      label.rectTransform.anchoredPosition=new Vector2(1,-37);label.rectTransform.sizeDelta=new Vector2(65,18);
      labels.Add(label);buttons.Add(choice);
     }
-    if(count==0)popup.Copy("Pocket availability",popup.Content,28,182,266,40,game.Adventure.PocketColor>=0?"Your pocket is full.":"Collect a pin in the tray first.",12);
+    if(count==0){
+     string availability=id==0?"No pin colors are available.":game.Adventure.PocketColor>=0?"Your pocket is full.":"Collect a pin in the tray first.";
+     popup.Copy("Helper availability",popup.Content,28,182,266,40,availability,12);
+    }
    }else{
     popup.Plate("Helper symbol surface",popup.Content,126,179,70,70,"FFF8E5",35);
     CrispUI.Icon("Helper symbol",popup.Content,140,193,42,42,(CrispIcon.Kind)id,Art.Hex("785477"));
    }
 
-   use=popup.Button("BOOSTER_USE",popup.Content,37,actionY,248,46,"USE",()=>{
+   string prompt=choosing&&count>0?(id==0?"SELECT A COLOR":"SELECT A PIN"):"USE";
+   use=popup.Button("BOOSTER_USE",popup.Content,37,actionY,248,46,prompt,()=>{
     if(!choosing||selected>=0)ApplyHelper(id,selected,token);
    });
-   use.interactable=!choosing&&game.Adventure.Data.stock[id]>0&&(id!=1||!game.Adventure.RainbowArmed);
-   int price=AdventureRules.Prices[id];
-   var buy=popup.PurchaseFooter("BOOSTER_BUY",buyHeight,price,()=>{
-    if(game.Adventure.Buy(id)){ShowPolishedBooster(id);game.Hud.Toast(GameLocalization.Format("Envantere +1 {0}",AdventureRules.Boosters[id]),2);}
-   });
-   bool full=game.Adventure.Data.stock[id]>=999;
-   buy.interactable=!full&&game.Coins>=price;
-   if(full)buy.GetComponent<CarnivalPurchaseButton>().SetOffer(price,"LİMİTE ULAŞILDI");
-   else if(game.Coins<price)popup.Copy("Helper coin shortage",popup.Content,25,actionY+128,272,17,"Need "+(price-game.Coins)+" more coins",10);
+   useLabel=use.GetComponentInChildren<Text>();
+   use.interactable=!choosing&&(id!=1||!game.Adventure.RainbowArmed);
   }
  }
 }

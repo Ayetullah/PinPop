@@ -75,9 +75,8 @@ namespace PinPop
             swapInventory.text = "SWAPS " + PinPopEconomy.Compact(credits);
             swapUse.interactable = canAct && credits > 0 && queuedBalls > 1;
             swapConfirm.interactable = canAct && !full && coins >= cost;
-            swapMessage.text = full ? "En fazla 999 hak biriktirebilirsin."
-                : coins < cost ? GameLocalization.Format("{0} coin eksik. Yeni bölümleri tamamla.",cost-coins)
-                : GameLocalization.Text("Satın alma hamle harcamaz.");
+            swapMessage.gameObject.SetActive(full || coins >= cost);
+            swapMessage.text = GameLocalization.Text(full ? "En fazla 999 hak biriktirebilirsin." : "Satın alma hamle harcamaz.");
             swapOffer.SetOffer(cost,full ? "LİMİTE ULAŞILDI" : null);
         }
 

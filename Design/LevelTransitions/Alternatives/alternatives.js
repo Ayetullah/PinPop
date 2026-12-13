@@ -131,7 +131,15 @@ async function preview(){
   }
   scene.add(ball);
 
+  const deliveredPinScale=.88,cargoPinScale=.47*deliveredPinScale;
   const cart=new THREE.Group();
+  const chassis=new THREE.Group();
+  const canopy=new THREE.Group();
+  canopy.position.y=1.68;
+  chassis.add(canopy);
+  cart.add(chassis);
+  const trayPoint=new THREE.Vector3();
+  const trayShift=new THREE.Vector3();
   const wheels=[];
   const cartColors=['#a64b5d','#ffd38c','#f4e5bd','#794658','#e98681','#428d8a'].map(color=>new THREE.MeshStandardMaterial({color,roughness:.49}));
   function box(parent,dimensions,material,position){
@@ -141,12 +149,12 @@ async function preview(){
     parent.add(mesh);
     return mesh;
   }
-  box(cart,[2.37,.14,.93],1,[0,.36,0]);
-  box(cart,[2.13,.43,.80],0,[0,.59,0]);
-  box(cart,[2.14,.07,.86],2,[0,.82,0]);
+  box(chassis,[2.37,.14,.93],1,[0,.36,0]);
+  box(chassis,[2.13,.43,.80],0,[0,.59,0]);
+  box(chassis,[2.14,.07,.86],2,[0,.82,0]);
   for(const side of [-1,1]) {
-    box(cart,[.085,.99,.085],1,[side*.99,1.28,-.29]);
-    box(cart,[.085,.99,.085],1,[side*.99,1.28,.29]);
+    box(chassis,[.085,.99,.085],1,[side*.99,1.28,-.29]);
+    box(chassis,[.085,.99,.085],1,[side*.99,1.28,.29]);
     for(const face of [-1,1]){
       const wheel=new THREE.Group();
       const tire=new THREE.Mesh(new THREE.CylinderGeometry(.235,.235,.12,18),cartColors[3]);
@@ -161,16 +169,16 @@ async function preview(){
     }
   }
   for(let i=0;i<7;i++){
-    const panel=box(cart,[.344,.055,1.08],i%2===0?4:2,[(i-3)*.344,1.77,0]);
+    const panel=box(canopy,[.344,.055,1.08],i%2===0?4:2,[(i-3)*.344,.09,0]);
     panel.rotation.x=-.16;
-    box(cart,[.343,.18,.075],i%2===0?4:2,[(i-3)*.344,1.68,.51]);
+    box(canopy,[.343,.18,.075],i%2===0?4:2,[(i-3)*.344,0,.51]);
   }
   const cargo=[0,1,2].map((color,i)=>{
     const model=new THREE.Mesh(lathe,coats[color]);
     model.position.set((i-1)*.57,.85,.16);
     model.rotation.y=Math.PI;
-    model.scale.setScalar(.47);
-    cart.add(model);
+    model.scale.setScalar(cargoPinScale);
+    chassis.add(model);
     return model;
   });
   scene.add(cart);
@@ -217,13 +225,17 @@ async function preview(){
   const ballLandingZ=cartZ+1.16;
   const ballLeavesTray=.302;
   const ballLands=.38;
-  const cartBallScale=.86;
+  const cartBallScale=.76;
   const cartBallRadius=.34*cartBallScale;
   const cartStop=.23;
   const departureTimes=[.60,.66,.72];
   const deliveryDuration=.21;
   const departureFor=(pin,index)=>departureTimes[pin.color]+(index%3)*.011;
   const cartXAt=t=>mix(-6.8,parkedX,ease(range(t,.02,cartStop)));
+  function brakeRock(t,start,duration){
+    const phase=range(t,start,start+duration);
+    return Math.sin(phase*Math.PI*2)*(1-phase)**2;
+  }
   const dropAt=t=>range(t,ballLeavesTray,ballLands);
   function ballZAt(t){
     if(t<ballLeavesTray)return mix(trayZ,trayEdgeZ,range(t,.27,ballLeavesTray));
@@ -255,13 +267,13 @@ async function preview(){
   const dustTexture=new THREE.CanvasTexture(dustCanvas);
   dustTexture.colorSpace=THREE.SRGBColorSpace;
 
-  function dustPuff({at,x,z,dx,dz,width,life,opacity,rotation,lift=.20}){
+  function dustPuff({at,x,z,dx,dz,width,life,opacity,rotation,lift=.20,grain=false}){
     const material=new THREE.SpriteMaterial({
-      map:dustTexture, color:'#fff7ea', transparent:true, opacity:0, depthWrite:false, toneMapped:false,
+      map:dustTexture, color:grain?'#b77a41':'#fff7ea', transparent:true, opacity:0, depthWrite:false, toneMapped:false,
     });
     const sprite=new THREE.Sprite(material);
     scene.add(sprite);
-    return {sprite,at,x,z,dx,dz,width,life,opacity,rotation,lift};
+    return {sprite,at,x,z,dx,dz,width,life,opacity,rotation,lift,grain};
   }
 
   const trailDust=Array.from({length:20},(_,i)=>{
@@ -295,14 +307,21 @@ async function preview(){
     });
   }).filter(Boolean);
 
-  const brakeDust=Array.from({length:16},(_,i)=>{
-    const angle=i*Math.PI/8;
-    const dx=Math.cos(angle),dz=Math.sin(angle);
-    return dustPuff({
-      at:cartStop+(i%4)*.004,x:parkedX+dx*.90,z:cartZ+dz*.47,dx:dx*(.60+i%3*.11),dz:dz*.53,
-      width:1.02+i%3*.12,life:.163+i%4*.012,opacity:.78,rotation:angle,lift:.36+i%4*.065,
-    });
-  });
+  const brakeDust=[];
+  for(let i=0;i<16;i++){
+    const side=i%2===0?-1:1;
+    const depth=Math.floor(i/2)%2===0?.43:-.43;
+    const x=parkedX+side*.78,z=cartZ+depth;
+    const dx=side*(.62+i%3*.16),dz=depth*(.6+i%5*.30);
+    brakeDust.push(dustPuff({
+      at:cartStop+(i%4)*.004,x,z,dx,dz,width:1.02+i%3*.12,
+      life:.163+i%4*.012,opacity:.78,rotation:i*1.57,lift:.26,
+    }));
+    if(i<8)brakeDust.push(dustPuff({
+      at:cartStop+.014+i*.004,x,z,dx:dx*1.48,dz:dz*1.48,width:.17+i%3*.025,
+      life:.27+i%3*.024,opacity:.94,rotation:i*1.57,lift:.44+i%4*.09,grain:true,
+    }));
+  }
 
   function updateDust(puffs,t){
     for(const p of puffs){
@@ -310,7 +329,8 @@ async function preview(){
       p.sprite.visible=mode==='cart'&&t<1&&age>=0&&age<1;
       if(!p.sprite.visible)continue;
       const spread=glide(age);
-      p.sprite.position.set(p.x+p.dx*spread,deck+.07+p.lift*spread,p.z+p.dz*spread);
+      const rise=p.grain?Math.sin(age*Math.PI)*Math.sqrt(age):spread;
+      p.sprite.position.set(p.x+p.dx*spread,deck+.07+p.lift*rise,p.z+p.dz*spread);
       const size=p.width*mix(.49,1.32,spread);
       p.sprite.scale.set(size,size*.60,1);
       p.sprite.material.opacity=p.opacity*range(age,0,.10)*Math.pow(1-age,1.35)*(1-range(t,.973,1));
@@ -393,6 +413,10 @@ async function preview(){
       const x=cartXAt(t);
       cart.position.set(x,deck,cartZ);
       wheels.forEach(wheel=>wheel.rotation.z=-x/.23);
+      const bodyRock=brakeRock(t,cartStop,.135);
+      chassis.position.y=-.055*Math.max(0,bodyRock);
+      chassis.rotation.z=-11*bodyRock*Math.PI/180;
+      canopy.rotation.z=-8*brakeRock(t,cartStop+.025,.16)*Math.PI/180;
 
       const z=ballZAt(t);
       const drop=dropAt(t);
@@ -400,6 +424,9 @@ async function preview(){
       ball.visible=true;
       ball.scale.setScalar(cartBallScale);
       ball.position.set(ballXAt(z,x),deck+cartBallRadius+height,z);
+      trayPoint.set(trayBallX,cartBallRadius+trayHeight,z-cartZ);
+      trayShift.copy(trayPoint).applyQuaternion(chassis.quaternion).add(chassis.position).sub(trayPoint);
+      ball.position.addScaledVector(trayShift,1-ease(range(t,.27,ballLeavesTray)));
       ball.rotation.set(-.48+(z-readyZ)/cartBallRadius,.24,.12);
 
       cargo.forEach((model,color)=>model.visible=t<=departureTimes[color]);
@@ -409,7 +436,7 @@ async function preview(){
         const fly=ease(delivery);
         const fromX=parkedX+(pin.color-1)*.57;
         posePin(pin,.85*(1-fly)+Math.sin(fly*Math.PI)*.75,(fromX-pin.x)*(1-fly),(cartZ+.16-pin.z)*(1-fly),
-          Math.sin(fly*Math.PI)*.18,mix(.47,1,fly));
+          Math.sin(fly*Math.PI)*.18,mix(cargoPinScale,deliveredPinScale,fly));
         pin.mesh.visible=delivery>0;
       });
     }

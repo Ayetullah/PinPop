@@ -12,7 +12,8 @@ namespace PinPop
         public const int LayerMask = 1 << 28;
 
         const float CartZ = 3.65f, ParkedX = -.15f, CartStop = .23f;
-        const float BallRadius = .34f * .86f, CargoHeight = .855f, BallX = .86f;
+        const float BallRadius = .34f * .57f, CargoHeight = .855f, BallX = .86f;
+        const float DeliveredPinScale = .495f, CargoPinScale = .47f * DeliveredPinScale;
         const float BallStart = .27f, BallDrop = .302f, BallLand = .38f, BallStop = .55f;
         const float TrayZ = CartZ - .34f, EdgeZ = CartZ - .46f, BallLandZ = CartZ - 1.16f, ReadyZ = -3.04f;
         const float DeliveryTime = .21f;
@@ -26,7 +27,7 @@ namespace PinPop
 
         readonly Transform[] wheels = new Transform[4], cargo = new Transform[3], pins = new Transform[9];
         readonly List<Puff> puffs = new();
-        Transform stage, cart, ball;
+        Transform stage, cart, chassis, canopy, ball;
         Camera shot;
         RawImage image;
         RenderTexture target;
@@ -91,19 +92,21 @@ namespace PinPop
         void BuildCart()
         {
             cart = Group("Festival cart",stage,Vector3.zero);
+            chassis = Group("Suspended cart body",cart,Vector3.zero);
+            canopy = Group("Cart canopy",chassis,Vector3.up*1.68f);
             var rose = Art.Mat(Art.Hex("A64B5D"));
             var gold = Art.Mat(Art.Hex("FFD38C"));
             var cream = Art.Mat(Art.Hex("F4E5BD"));
             var tire = Art.Mat(Art.Hex("794658"));
             var coral = Art.Mat(Art.Hex("E98681"));
-            Box(cart,"Chassis",new Vector3(0,.36f,0),new Vector3(2.37f,.14f,.93f),gold);
-            Box(cart,"Cart body",new Vector3(0,.59f,0),new Vector3(2.13f,.43f,.80f),rose);
-            Box(cart,"Cargo tray",new Vector3(0,.82f,0),new Vector3(2.14f,.07f,.86f),cream);
+            Box(chassis,"Chassis",new Vector3(0,.36f,0),new Vector3(2.37f,.14f,.93f),gold);
+            Box(chassis,"Cart body",new Vector3(0,.59f,0),new Vector3(2.13f,.43f,.80f),rose);
+            Box(chassis,"Cargo tray",new Vector3(0,.82f,0),new Vector3(2.14f,.07f,.86f),cream);
             for (int i = 0; i < wheels.Length; i++)
             {
                 float side = i % 2 == 0 ? -1 : 1;
                 float face = i < 2 ? -1 : 1;
-                Box(cart,"Canopy post",new Vector3(side*.99f,1.28f,face*.29f),new Vector3(.085f,.99f,.085f),gold);
+                Box(chassis,"Canopy post",new Vector3(side*.99f,1.28f,face*.29f),new Vector3(.085f,.99f,.085f),gold);
                 var wheel = wheels[i] = Group("Cart wheel",cart,new Vector3(side*.78f,.24f,face*.43f));
                 var tread = Art.Shape("Wheel tire",PrimitiveType.Cylinder,Vector3.zero,new Vector3(.47f,.06f,.47f),tire,wheel);
                 tread.transform.localRotation = Quaternion.Euler(90,0,0);
@@ -116,15 +119,15 @@ namespace PinPop
             {
                 float x = (i-3)*.344f;
                 var stripe = i % 2 == 0 ? coral : cream;
-                Box(cart,"Canopy stripe",new Vector3(x,1.77f,0),new Vector3(.344f,.055f,1.08f),stripe)
+                Box(canopy,"Canopy stripe",new Vector3(x,.09f,0),new Vector3(.344f,.055f,1.08f),stripe)
                     .localRotation = Quaternion.Euler(9,0,0);
-                Box(cart,"Canopy valance",new Vector3(x,1.68f,-.51f),new Vector3(.344f,.18f,.075f),stripe);
+                Box(canopy,"Canopy valance",new Vector3(x,0,-.51f),new Vector3(.344f,.18f,.075f),stripe);
             }
             for (int i = 0; i < cargo.Length; i++)
             {
-                cargo[i] = Pin("Cargo pin",cart,i);
+                cargo[i] = Pin("Cargo pin",chassis,i);
                 cargo[i].localPosition = CargoPoint(i);
-                cargo[i].localScale = Vector3.one * .47f;
+                cargo[i].localScale = Vector3.one * CargoPinScale;
             }
         }
 
@@ -137,9 +140,17 @@ namespace PinPop
             cart.localPosition = new Vector3(x,0,CartZ);
             foreach (var wheel in wheels) wheel.localRotation = Quaternion.Euler(0,0,-x/.235f*Mathf.Rad2Deg);
 
+            float bodyRock = BrakeRock(t,CartStop,.135f);
+            chassis.localPosition = Vector3.down*(.055f*Mathf.Max(0,bodyRock));
+            chassis.localRotation = Quaternion.Euler(0,0,-11*bodyRock);
+            canopy.localRotation = Quaternion.Euler(0,0,-8*BrakeRock(t,CartStop+.025f,.16f));
+
             float z = BallZ(t);
             float drop = Mathf.InverseLerp(BallDrop,BallLand,t);
-            ball.localPosition = new Vector3(BallLaneX(z,x),BallRadius+CargoHeight*(1-drop*drop),z);
+            var lanePoint = new Vector3(BallLaneX(z,x),BallRadius+CargoHeight*(1-drop*drop),z);
+            Vector3 trayPoint = new Vector3(BallX,BallRadius+CargoHeight,z-CartZ);
+            Vector3 trayShift = chassis.localPosition+chassis.localRotation*trayPoint-trayPoint;
+            ball.localPosition = lanePoint+trayShift*(1-Smooth(Mathf.InverseLerp(BallStart,BallDrop,t)));
             ball.localRotation = Quaternion.Euler(-28+(z-ReadyZ)/BallRadius*Mathf.Rad2Deg,14,7);
 
             for (int i = 0; i < cargo.Length; i++) cargo[i].gameObject.SetActive(t <= Departures[i]);
@@ -152,7 +163,7 @@ namespace PinPop
                 var destination = new Vector3(PinPositions[i].x,0,PinPositions[i].y);
                 pins[i].localPosition = Vector3.Lerp(CargoPoint(i/3)+Vector3.forward*CartZ+Vector3.right*ParkedX,destination,travel)
                     + Vector3.up*(arc*.75f);
-                pins[i].localScale = Vector3.one*Mathf.Lerp(.47f,1,travel);
+                pins[i].localScale = Vector3.one*Mathf.Lerp(CargoPinScale,DeliveredPinScale,travel);
                 pins[i].localRotation = Quaternion.Euler(0,0,arc*10);
             }
             SampleDust(t);
@@ -200,6 +211,13 @@ namespace PinPop
             if (dustTexture != null) Destroy(dustTexture);
         }
 
+        static float BrakeRock(float t,float start,float duration)
+        {
+            float phase = Mathf.InverseLerp(start,start+duration,t);
+            float rest = 1-phase;
+            return Mathf.Sin(phase*Mathf.PI*2)*rest*rest;
+        }
+
         static float Smooth(float t) => Mathf.SmoothStep(0,1,t);
         static float Departure(int pin) => Departures[pin/3]+pin%3*.011f;
         static float CartX(float t) => Mathf.Lerp(-6.8f,ParkedX,Smooth(Mathf.InverseLerp(.02f,CartStop,t)));
@@ -237,12 +255,14 @@ namespace PinPop
         {
             public readonly float At, Life, Width, Lift;
             public readonly Vector2 Origin, Drift;
-            public Puff(float at,Vector2 origin,Vector2 drift,float width,float life,float lift)
+            public readonly bool Grain;
+            public Puff(float at,Vector2 origin,Vector2 drift,float width,float life,float lift,bool grain=false)
             {
                 At = at;
                 Life = life;
                 Width = width;
                 Lift = lift;
+                Grain = grain;
                 Origin = origin;
                 Drift = drift;
             }
@@ -256,7 +276,16 @@ namespace PinPop
                 float x = CartX(at)+(i%2==0 ? -.78f : .78f)-.13f;
                 if (Mathf.Abs(x) <= 4.10f) puffs.Add(new Puff(at,new Vector2(x,CartZ-.43f),new Vector2(-.53f,-.26f),.88f,.16f,.22f));
             }
-            AddDustBurst(new Vector2(ParkedX,CartZ),CartStop,16,.9f,.68f,1.28f,.20f,.46f);
+            for (int i = 0; i < 16; i++)
+            {
+                float side = i%2==0 ? -1 : 1;
+                float depth = (i/2)%2==0 ? -.43f : .43f;
+                var contact = new Vector2(ParkedX+side*.78f,CartZ+depth);
+                var drift = new Vector2(side*(.62f+i%3*.16f),depth*(.6f+i%5*.30f));
+                puffs.Add(new Puff(CartStop+i%4*.004f,contact,drift,1.02f+i%3*.12f,.163f+i%4*.012f,.26f));
+                if (i < 8)
+                    puffs.Add(new Puff(CartStop+.014f+i*.004f,contact,drift*1.48f,.17f+i%3*.025f,.27f+i%3*.024f,.44f+i%4*.09f,true));
+            }
             for (int i = 0; i < 20; i++)
             {
                 float at = Mathf.Lerp(BallLand,.543f,i/19f);
@@ -314,7 +343,8 @@ namespace PinPop
                 float spread = 1-Mathf.Pow(1-age,3);
                 float opacity = Mathf.Clamp01(age*10)*Mathf.Pow(1-age,1.35f)*(1-Mathf.InverseLerp(.973f,1,t));
                 Vector2 point = puff.Origin+puff.Drift*spread;
-                var center = new Vector3(point.x,.09f+puff.Lift*spread,point.y);
+                float rise = puff.Grain ? Mathf.Sin(age*Mathf.PI)*Mathf.Sqrt(age) : spread;
+                var center = new Vector3(point.x,.09f+puff.Lift*rise,point.y);
                 float halfWidth = .5f*puff.Width*Mathf.Lerp(.49f,1.32f,spread);
                 Vector3 h = right*halfWidth, v = up*(halfWidth*.63f);
                 int vertex = i*4;
@@ -322,7 +352,9 @@ namespace PinPop
                 dustVertices[vertex+1] = center+h-v;
                 dustVertices[vertex+2] = center+h+v;
                 dustVertices[vertex+3] = center-h+v;
-                var tint = new Color32(255,229,182,(byte)(opacity*212));
+                var tint = puff.Grain
+                    ? new Color32(170,112,60,(byte)(opacity*255))
+                    : new Color32(255,229,182,(byte)(opacity*212));
                 for (int j = 0; j < 4; j++) dustColors[vertex+j] = tint;
             }
             dust.SetVertices(dustVertices,0,dustVertices.Length,MeshUpdateFlags.DontRecalculateBounds);

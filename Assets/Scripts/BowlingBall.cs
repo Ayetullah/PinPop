@@ -26,6 +26,7 @@ namespace PinPop
         float grassAge,tableRest;bool tableContact;
         public float GrassAge=>grassAge;
         public bool IsDespawning {get;private set;}
+        internal event System.Action<BowlingBall> Fractured;
         void Update(){if(IsDespawning)return;if(HasReachedGrass){grassAge+=Time.deltaTime;if(grassAge>=GrassLifetime)Despawn();}}
         public bool Despawn(){
             if(IsDespawning)return false;IsDespawning=true;
@@ -35,7 +36,9 @@ namespace PinPop
             transform.position=at;
             var trail=GetComponent<TrailRenderer>();if(trail!=null)trail.emitting=false;
             var rainbow=GetComponent<RainbowBallFX>();if(rainbow!=null)rainbow.enabled=false;
-            gameObject.AddComponent<BallDespawnFX>().Build(transform.Find("Polished bowling ball"),Art.Colors[ColorId],Rainbow);return true;
+            gameObject.AddComponent<BallDespawnFX>().Build(transform.Find("Polished bowling ball"),Art.Colors[ColorId],Rainbow);
+            Fractured?.Invoke(this);
+            return true;
         }
         void LimitHorizontalSpeed(float limit){var v=body.linearVelocity;var h=Vector3.ClampMagnitude(new Vector3(v.x,0,v.z),limit);body.linearVelocity=new Vector3(h.x,v.y,h.z);body.angularVelocity=new Vector3(h.z,0,-h.x)/Radius;}
         readonly System.Collections.Generic.HashSet<PinTarget> hit = new System.Collections.Generic.HashSet<PinTarget>();

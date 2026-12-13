@@ -103,6 +103,7 @@ namespace PinPop
     {
         IReadOnlyList<int> Queue { get; }
         int Moves { get; }
+        int QueuePreviewMoves { get; }
         bool Busy { get; }
         bool IsPulling { get; }
         float PullPower { get; }

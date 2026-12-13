@@ -211,10 +211,9 @@ namespace PinPop {
   }
   public void Refresh(){if(profile==null)return;foreach(var privacy in adPrivacyButtons)privacy.gameObject.SetActive(rewardedVideo.RewardedPrivacyRequired);if(game.ReducedMotion)foreach(var view in views.Values){var group=view.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;}Set("game/level",GameLocalization.Format("BÖLÜM {0}",game.Level+1));Set("game/moves",game.Moves.ToString());SetCoin("game/coins",game.Coins);SetCoin("home/homeCoins",game.Coins);SetCoin("shop/shopCoins",game.Coins);Set("shop/shopSwaps",GameLocalization.Format("Swap: <b>{0}</b>",purchases.SwapCredits));ReflowShop();Set("shop/shopNote",game.Coins<10?"Her zafer 30 coin kazandırır. Bir swap hakkı 10 coin.":"Haklar oyunu kapatsan da seninle kalır.");Set("game/swapCount",GameLocalization.Format("{0} hak",purchases.SwapCredits));fields["game/moves"].color=game.Moves<=2?Art.Hex("FFDB61"):Parse(FindField("game","moves").color);
    foreach(var kv in buttons){string id=kv.Value.name;bool active=true;if(id=="BUY_SWAP"||id=="SHOP_BUY")active=!game.IsPulling&&!game.Busy&&!game.Finished&&!game.Transitioning&&game.Coins>=10;if(id=="SWAP")active=!game.IsPulling&&!game.Busy&&!game.Finished&&!game.Transitioning&&game.Moves>0;if(id=="GAME_SHOP")active=!game.Busy&&!game.Finished;kv.Value.interactable=active;var spec=buttonSpecs[kv.Key];if(!crispReady&&spec.id=="sound"){bool on=!audioSettings.Muted;buttonImages[kv.Key].sprite=SpriteFor(on&&!string.IsNullOrEmpty(spec.alt)?spec.alt:spec.normal);}}
-   int nextOffset=game.Busy?0:1;
    for(int i=0;i<NextBalls.Length;i++){
-    int index=i+nextOffset;
-    bool queued=game.Moves>index&&game.Queue.Count>index&&!game.Finished;
+    int index=i+1;
+    bool queued=game.QueuePreviewMoves>index&&game.Queue.Count>index&&!game.Finished;
     if(queued){
      NextColors[i]=game.Queue[index];
      NextBalls[i].sprite=BallLooks.Icon(purchases.SelectedBall,NextColors[i],Mathf.CeilToInt(NextBalls[i].rectTransform.rect.width));

@@ -205,7 +205,7 @@ const catalog=[['Classic',0],['Marble',90],['Orbit',180],['Galaxy',300]];
 function renderStore() {
   const cards=catalog.map(([name,price],i)=>{
     const own=owned.has(name), enough=coins>=price;
-    return '<div class="item">'+ball(i%3,name.toLowerCase(),'width:13cqw',false)+'<strong>'+name+'</strong><small>'+(!price?'Free':price+' coins')+'</small>'+btn(own?(equipped===name?'SELECTED':'SELECT'):coin()+'BUY · '+price,'buy-ball-'+i,own?'quiet':'buy',equipped===name||(!own&&!enough)?'disabled':'')+(!own&&!enough?'<small>Need '+(price-coins)+' more</small>':'')+'</div>';
+    return '<div class="item">'+ball(i%3,name.toLowerCase(),'width:13cqw',false)+'<strong>'+name+'</strong><small>'+(!price?'Free':price+' coins')+'</small>'+btn(own?(equipped===name?'SELECTED':'SELECT'):coin()+'BUY · '+price,'buy-ball-'+i,own?'quiet':'buy',equipped===name||(!own&&!enough)?'disabled':'')+'</div>';
   }).join('');
   return '<div class="view overlay">'+sheet('BALL SHOP','<p>One roll, four looks.</p><p class="inventory">BALANCE '+coin()+' '+coins+'</p><div class="shop-grid">'+cards+'</div>')+'</div>';
 }
@@ -214,7 +214,7 @@ function renderHelper() {
   const ids=helper===2?[...new Set(g.tray)]:[...new Set(g.pins.filter(p=>!p.gone).map(p=>p.color))];
   const choices=(helper===0||helper===2)?'<div class="choices">'+ids.map(i=>'<button class="choice '+(selected===i?'selected':'')+'" data-do="choice-'+i+'" aria-pressed="'+(selected===i)+'">'+(helper===2?'<img src="'+pinFiles[i]+'" alt="">':ball(i))+'<span>'+colors[i].mark+' '+colors[i].name+'</span></button>').join('')+'</div>':'';
   const canUse=stock>0 && ((helper!==0&&helper!==2)||ids.includes(selected)) && (helper!==2||g.pocket===null);
-  return '<div class="view overlay">'+sheet(t.name.toUpperCase(),'<p>'+t.about+'</p><span class="inventory">INVENTORY '+stock+' · BALANCE '+coins+'</span>'+choices+(helper===2&&!ids.length?'<p>Your tray is empty.</p>':'')+btn('USE '+t.short.toUpperCase(),'use-helper','primary',canUse?'':'disabled')+btn(coin()+'BUY · '+t.cost,'buy-helper','buy',coins>=t.cost?'':'disabled')+(coins<t.cost?'<small>Need '+(t.cost-coins)+' more coins</small>':''))+'</div>';
+  return '<div class="view overlay">'+sheet(t.name.toUpperCase(),'<p>'+t.about+'</p><span class="inventory">INVENTORY '+stock+' · BALANCE '+coins+'</span>'+choices+(helper===2&&!ids.length?'<p>Your tray is empty.</p>':'')+btn('USE '+t.short.toUpperCase(),'use-helper','primary',canUse?'':'disabled')+btn(coin()+'BUY · '+t.cost,'buy-helper','buy',coins>=t.cost?'':'disabled'))+'</div>';
 }
 function featureLine(pct) {
   return '<div class="feature"><small><span>LINKED TRIO</span><span>'+pct+'%</span></small><div class="meter"><b style="--progress:'+pct+'%"></b></div></div>';

@@ -101,15 +101,23 @@ namespace PinPop
                 var cartStage=GameObject.Find("Festival cart set").transform;
                 var cart=cartStage.Find("Festival cart");
                 var ball=cartStage.Find("Delivery ball");
-                Check(art.GetComponentInChildren<FestivalCartTransition>()!=null&&cart.Find("Cargo tray")!=null
+                Check(art.GetComponentInChildren<FestivalCartTransition>()!=null&&cart.Find("Suspended cart body/Cargo tray")!=null
                     && GameObject.Find("Delivered pin")==null,
                     "Level-to-level travel starts with cargo and an empty tabletop");
-                while(art.Progress<.28f)yield return null;
+                var chassis=cart.Find("Suspended cart body");
+                var canopy=chassis.Find("Cart canopy");
+                while(art.Progress<.268f)yield return null;
                 Vector3 parkedPosition=cart.localPosition;
+                Check(Quaternion.Angle(chassis.localRotation,Quaternion.identity)>.5f
+                    && Quaternion.Angle(canopy.localRotation,Quaternion.identity)>1,
+                    "Parked cart body rocks forward and the canopy follows");
                 Check(GameObject.Find("Festival cart dust")!=null,"The parked cart has a dust effect");
                 Capture("transition-cart-stops.png",390,844);
                 while(art.Progress<.49f)yield return null;
-                Check(ball.localPosition.y<.30f&&ball.localPosition.z<0&&cart.localPosition==parkedPosition,
+                Check(Quaternion.Angle(chassis.localRotation,Quaternion.identity)<.01f
+                    && Quaternion.Angle(canopy.localRotation,Quaternion.identity)<.01f,"Cart and canopy settle before the ball stops");
+                float radius=ball.Find("Polished bowling ball").localScale.y*.5f;
+                Check(Mathf.Abs(ball.localPosition.y-radius)<.01f&&ball.localPosition.z<0&&cart.localPosition==parkedPosition,
                     "The ball drops from the parked cart and rolls in contact with the deck");
                 Capture("transition-cart-rolls.png",390,844);
                 float beforeResize=art.Progress;Screen.SetResolution(320,740,false);yield return new WaitForSecondsRealtime(.2f);
@@ -683,6 +691,44 @@ namespace PinPop
             yield return new WaitForSecondsRealtime(.4f);
             Check(!game.Busy&&effect==null&&middle.gameObject.activeSelf&&game.Hud.GetPreviewColor(1)!=retiredColor,"The valid replacement appears only after the fracture is gone");
             game.AddBoosterMoves();Check(game.Queue.Count==game.Moves+1&&game.Queue.TrueForAll(color=>color!=retiredColor),"Extra moves add only colors still on the table");
+
+            game.LoadLevel(0);yield return null;
+            var original=game.Queue.ToArray();
+            int beforeSwapMoves=game.Moves,beforeSwapCredits=game.SwapCredits;
+            bool swapped=game.Swap();
+            bool rotation=swapped&&game.Queue.Count==original.Length;
+            for(int i=0;i<original.Length&&rotation;i++)rotation=game.Queue[i]==original[(i+1)%original.Length];
+            Check(rotation&&game.Moves==beforeSwapMoves&&game.SwapCredits==beforeSwapCredits-1,
+                "Swap moves the first queued ball to the table and sends the current ball to the tail");
+
+            var order=game.Queue.ToArray();
+            var previewColors=new[]{game.Hud.GetPreviewColor(0),game.Hud.GetPreviewColor(1),game.Hud.GetPreviewColor(2)};
+            Check(game.Shoot(new Vector3(-24,.4f,0),1),"Queue timing check launches a real shot to the grass");
+            var rolling=FindFirstObjectByType<BowlingBall>();
+            Check(order.Length==game.Queue.Count&&game.Queue[0]==rolling.ColorId&&game.Moves==beforeSwapMoves-1,
+                "Launching spends a move and keeps the current queue entry until the ball breaks");
+            int lastPinColor=order[1];
+            foreach(var pin in game.Pins.FindAll(pin=>pin.ColorId==lastPinColor))setter.Invoke(pin,new object[]{true});
+            game.OnPinCleared(game.Pins.Find(pin=>pin.ColorId==lastPinColor));
+            float deadline=Time.realtimeSinceStartup+5;
+            while(rolling!=null&&!rolling.HasReachedGrass&&Time.realtimeSinceStartup<deadline)yield return null;
+            Check(rolling!=null&&rolling.HasReachedGrass,"The queued shot reaches the real grass collider");
+            yield return new WaitForSeconds(1.55f);
+            bool stable=game.Queue.Count==order.Length;
+            for(int i=0;i<order.Length&&stable;i++)stable=game.Queue[i]==order[i];
+            for(int i=0;i<previewColors.Length&&stable;i++)stable=game.Hud.GetPreviewColor(i)==previewColors[i];
+            Check(rolling!=null&&!rolling.IsDespawning&&game.Busy&&stable&&FindFirstObjectByType<QueueBallShatterFX>()==null,
+                "The queue and previews stay fixed in flight and on grass even when a pin color finishes");
+            while(rolling!=null&&!rolling.IsDespawning&&Time.realtimeSinceStartup<deadline)yield return null;
+            int nextColor=order[Array.FindIndex(order,1,color=>color!=lastPinColor)];
+            var afterFracture=game.Queue.ToArray();
+            Check(rolling!=null&&rolling.IsDespawning&&game.Queue[0]==nextColor&&!game.Queue.Contains(lastPinColor)
+                &&FindFirstObjectByType<QueueBallShatterFX>()!=null,
+                "The real fracture consumes the shot and starts the retired-color icon effect together");
+            while(game.Busy&&Time.realtimeSinceStartup<deadline)yield return null;
+            Check(!game.Busy&&!game.Finished&&GameObject.Find("Next bowling ball")!=null
+                &&game.Queue.Count==afterFracture.Length&&game.Queue[0]==nextColor&&game.Moves==beforeSwapMoves-1,
+                "The next available ball becomes ready without consuming another queue entry");
         }
         IEnumerator PowerMatchPolishChecks(){
             game.LoadLevel(0);game.SetMenu(false);game.Hud.ShowGame();

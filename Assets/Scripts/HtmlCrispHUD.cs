@@ -6,6 +6,8 @@ namespace PinPop {
   bool crispReady;bool settingsPrivacyVisible;readonly int[] shownStock={-1,-1,-1,-1};float unit,logicalHeight,safeTop,safeBottom,controlTop;
   RectTransform nativeGame,nativeHome;Text homeLevelLabel;int shownHomeLevel=-1;Text winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];RectTransform firstQueueFrame;CrispShape swapStockBadge;Text swapStockLabel;int shownSwapStock=-1;
   readonly RectTransform[] queueEffectSlots=new RectTransform[3];
+  Coroutine queueAdvance;
+  readonly Vector2[] queueIconPositions=new Vector2[3];
   readonly QueueBallShatterFX[] queueFractures=new QueueBallShatterFX[3];
   RectTransform helperTools,helperRail;
   Button helperToggle;
@@ -137,7 +139,7 @@ namespace PinPop {
     queueEffectSlots[i]=NRect("Queue fracture clip "+i,queueEffectLayer,x-3,0,39,66);
     queueEffectSlots[i].gameObject.AddComponent<RectMask2D>();
     var plate=NPanel("Next ball socket "+i,panel.transform,x,8,33,34,i==0?"E7C977":"FFF3D9",16);if(i==0)firstQueueFrame=plate.rectTransform;
-    var image=NRect("Next bowling ball preview "+i,plate.transform,1,1,31,31).gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;NextBalls[i]=image;
+    var image=NRect("Next bowling ball preview "+i,plate.transform,1,1,31,31).gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;NextBalls[i]=image;queueIconPositions[i]=image.rectTransform.anchoredPosition;
     NText("Queue position "+i,plate.transform,0,36,33,16,(i+1).ToString(),13,"51344C");
    }
    queueEffectLayer.SetAsLastSibling();
@@ -261,7 +263,31 @@ namespace PinPop {
    queueFractures[slot]=null;
    Refresh();
   }
+  internal void AdvanceQueue(){
+   if(NextBalls==null||game.ReducedMotion)return;
+   StopQueueAdvance();
+   queueAdvance=StartCoroutine(SlideQueue());
+  }
+  System.Collections.IEnumerator SlideQueue(){
+   const float duration=.17f;
+   for(float age=0;age<duration;age+=Time.unscaledDeltaTime){
+    float remaining=1-Mathf.SmoothStep(0,1,age/duration);
+    for(int i=0;i<NextBalls.Length;i++)
+     NextBalls[i].rectTransform.anchoredPosition=queueIconPositions[i]+Vector2.right*unit*remaining*(i<NextBalls.Length-1?39:18);
+    yield return null;
+   }
+   queueAdvance=null;
+   StopQueueAdvance();
+  }
+  void StopQueueAdvance(){
+   if(queueAdvance!=null)StopCoroutine(queueAdvance);
+   queueAdvance=null;
+   if(NextBalls==null)return;
+   for(int i=0;i<NextBalls.Length;i++)
+    if(NextBalls[i]!=null)NextBalls[i].rectTransform.anchoredPosition=queueIconPositions[i];
+  }
   public void ResetQueueEffects(){
+   StopQueueAdvance();
    for(int i=0;i<queueFractures.Length;i++){
     var effect=queueFractures[i];
     queueFractures[i]=null;

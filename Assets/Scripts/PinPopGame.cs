@@ -14,6 +14,9 @@ namespace PinPop
         public List<PinTarget> Pins => pinRack.Pins;
         readonly BoardBallQueue boardQueue = new BoardBallQueue();
         public List<int> Queue => boardQueue.Colors;
+        BowlingBall activeShot;
+        bool ShotAwaitingFracture => activeShot is not null;
+        int IHudBoard.QueuePreviewMoves => Moves + (ShotAwaitingFracture ? 1 : 0);
         public int Level { get; private set; }
         public int Moves { get; private set; }
         public int Cleared { get; private set; }
@@ -220,6 +223,7 @@ namespace PinPop
             foreach(var ring in FindObjectsByType<HtmlImpactRing>(FindObjectsSortMode.None))Destroy(ring.gameObject);foreach(var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))Destroy(ps.gameObject);
             if (readyBall != null) Destroy(readyBall.gameObject);
             launchX=0;pull.Reset();Level = AdventureRules.ClampLevel(level); Cleared = LastReward = LastBaseReward = LastMoveReward = 0; LastShotPower = 0; keyboardAim = false; Finished = Won = Busy = false;
+            activeShot = null;
             boardQueue.Reset();
             var rackBuild=pinRack.Build(transform,Level,this,spreadWork);
             while(rackBuild.MoveNext())yield return rackBuild.Current;
@@ -234,15 +238,17 @@ namespace PinPop
         void SpawnReadyBall()
         {
             if (readyBall != null) Destroy(readyBall.gameObject);
-            if (Moves <= 0 || Finished || Cleared>=Total) return;
+            if (Moves <= 0 || Finished || Cleared>=Total || Queue.Count==0) return;
             readyBall = new GameObject("Next bowling ball").transform; readyBall.position = LaunchPosition;
             Art.BallVisual(readyBall, Queue[0], BowlingBall.Radius,SelectedBall).transform.localRotation=Quaternion.Euler(5.72958f,-8.59437f,0);if(Adventure!=null&&Adventure.RainbowArmed)ShowRainbowReady();readyBall.gameObject.SetActive(!InMenu);
         }
         public bool Swap()
         {
             if (pull.Active || InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || Queue.Count < 2 || SwapCredits <= 0) return false;
-            if(!wallet.UseSwap())return false;int first = Queue[0]; Queue.RemoveAt(0); Queue.Add(first); Hud.Refresh();
-            SpawnReadyBall(); Hud.Refresh(); Hud.AnimateQueue(); sound.Tone(510,.12f); return true;
+            if(!wallet.UseSwap())return false;
+            boardQueue.Rotate();
+            SpawnReadyBall();
+            Hud.Refresh(); Hud.AdvanceQueue(); sound.Tone(510,.12f); return true;
         }
         public bool BuySwap()
         {
@@ -275,7 +281,7 @@ namespace PinPop
         }
         void RemoveFinishedColorFromQueue(int color)
         {
-            if(Pins.Exists(p=>p!=null&&!p.Cleared&&p.ColorId==color)||!Queue.Contains(color))return;
+            if(ShotAwaitingFracture||!Queue.Contains(color)||Pins.Exists(p=>p!=null&&!p.Cleared&&p.ColorId==color))return;
             bool retireReady=!Busy&&readyBall!=null&&Queue.Count>0&&Queue[0]==color;
             Hud.ShatterQueueColor(color);
             Queue.RemoveAll(queued=>queued==color);
@@ -301,15 +307,19 @@ namespace PinPop
         public bool Shoot(Vector3 target, float power = 1) => ShootFrom(target, power, LaunchPosition);
         public bool ShootFrom(Vector3 target, float power, Vector3 origin)
         {
-            if (InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || !Finite(target.x)||!Finite(target.z)||!Finite(origin.x)||!Finite(origin.y)||!Finite(origin.z)||float.IsNaN(power) || float.IsInfinity(power) || power <= 0) return false;
+            if (InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || Queue.Count==0 || !Finite(target.x)||!Finite(target.z)||!Finite(origin.x)||!Finite(origin.y)||!Finite(origin.z)||float.IsNaN(power) || float.IsInfinity(power) || power <= 0) return false;
             target.x = Mathf.Clamp(target.x, -100, 100); target.z = Mathf.Clamp(target.z, -100, 100); power = Mathf.Clamp01(power);
             origin=LaunchPosition;
             if(new Vector2(target.x-origin.x,target.z-origin.z).sqrMagnitude<.01f)return false;
             Vector3 velocity = ShotVelocity(target, power, origin);
-            shotCleared = 0; Busy = true; pull.Reset(); keyboardAim = false; LastShotPower = power; Moves--; int color = Queue[0]; Queue.RemoveAt(0);
+            shotCleared = 0; Busy = true; pull.Reset(); keyboardAim = false; LastShotPower = power; Moves--; int color = Queue[0];
             if (readyBall != null) Destroy(readyBall.gameObject);
+            readyBall = null;
             var g = new GameObject("Launched " + Art.Names[color]); g.transform.position = origin; if(Adventure!=null)Adventure.BeginShot();
-            var ball=g.AddComponent<BowlingBall>();ball.Setup(this,color,velocity,power);
+            var ball=g.AddComponent<BowlingBall>();
+            activeShot = ball;
+            ball.Fractured += AdvanceShotQueue;
+            ball.Setup(this,color,velocity,power);
             sound.Play(HtmlGameAudio.Cue.Launch,.8f+power*.3f);HapticFeedback(); Hud.SetPower(0); Hud.Refresh(); StartCoroutine(ResolveShot(ball)); return true;
         }
         IEnumerator ResolveShot(BowlingBall ball)
@@ -319,13 +329,29 @@ namespace PinPop
                 if(TrayOverflow)yield break;
                 if(Cleared>=Total&&MatchTray.Empty){while(!Finished)yield return null;yield break;}
                 bool moving=Pins.Exists(p=>p!=null&&!p.Cleared&&!p.Body.isKinematic&&!p.Body.IsSleeping()&&(p.Body.linearVelocity.sqrMagnitude>.05f));
-                if(elapsed>=2.8f&&!moving&&(ball==null||!ball.CanStillHitPins)&&!MatchTray.Pending&&Cleared<Total)break;
+                bool retired = ball==null || ball.IsDespawning;
+                bool settledOnTable = !retired&&elapsed>=2.8f&&ball.OnTable&&!ball.CanStillHitPins;
+                if(!moving&&!MatchTray.Pending&&(retired||settledOnTable))break;
                 yield return null;elapsed+=Time.deltaTime;
             }
-            RetireTableBalls();
+            // A ball on grass gets its full lifetime even if the pins have already settled.
+            while(ball!=null&&ball.HasReachedGrass&&!ball.IsDespawning)yield return null;
+            if(Finished||TrayOverflow)yield break;
+            if(ball!=null)ball.Despawn();
+            AdvanceShotQueue(ball);
             if(Cleared>=Total){while(!Finished)yield return null;}
             else if(Moves==0)End(false);
             else {Busy=false;SpawnReadyBall();Hud.Refresh();}
+        }
+        void AdvanceShotQueue(BowlingBall ball)
+        {
+            if(!ShotAwaitingFracture||!ReferenceEquals(activeShot,ball))return;
+            activeShot.Fractured -= AdvanceShotQueue;
+            activeShot = null;
+            Queue.RemoveAt(0);
+            for(int color=0;color<PinPopPalette.Count;color++)RemoveFinishedColorFromQueue(color);
+            Hud.Refresh();
+            Hud.AdvanceQueue();
         }
         public void OnPinCleared(PinTarget pin){
             aimGuide.ClearHighlight(pin);
@@ -344,6 +370,8 @@ namespace PinPop
         void End(bool won)
         {
             if (Finished || (won&&(Total<=0||Cleared<Total||!MatchTray.Empty))) return;
+            if(activeShot!=null)activeShot.Despawn();
+            AdvanceShotQueue(activeShot);
             RetireTableBalls();
             Finished = true; Won = won; Busy = false; pull.Reset();Time.timeScale=0;
             if (won)
