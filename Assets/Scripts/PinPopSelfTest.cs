@@ -128,6 +128,10 @@ namespace PinPop
                 foreach(Transform item in cartStage)if(item.name=="Delivered pin"&&item.gameObject.activeSelf&&Mathf.Abs(item.localPosition.y)<.01f)delivered++;
                 Check(delivered==9&&cart.localPosition==parkedPosition,"All three color groups settle and the cart stays parked");
                 Capture("transition-cart-parked.png",390,844);
+                var cartArtwork=art.GetComponentInChildren<FestivalCartTransition>();
+                cartArtwork.Sample(1,new Rect(0,0,1170,2532));
+                var cartTarget=(RenderTexture)cartArtwork.GetComponent<UnityEngine.UI.RawImage>().texture;
+                Check(cartTarget.width==1170&&cartTarget.height==2532,"Cart render target matches the iPhone 13 portrait pixel dimensions");
                 while(game.Transitioning)yield return null;
                 Check(Time.realtimeSinceStartup-cartStarted>=FestivalCartTransition.Duration,"Cart transition plays for the full preview duration");
                 Check(game.Level==2&&!game.Transitioning&&!cartStage.gameObject.activeSelf,"Consecutive level transition completes and hides the cart");
@@ -695,11 +699,36 @@ namespace PinPop
             game.LoadLevel(0);yield return null;
             var original=game.Queue.ToArray();
             int beforeSwapMoves=game.Moves,beforeSwapCredits=game.SwapCredits;
-            bool swapped=game.Swap();
-            bool rotation=swapped&&game.Queue.Count==original.Length;
+            var queueHUD=game.GetComponent<HtmlReferenceHUD>();
+            Check(GameObject.Find("Swap arrows")!=null&&GameObject.Find("Swap count badge")==null
+                &&GameObject.Find("Queue position 0").GetComponent<UnityEngine.UI.Text>().text=="1",
+                "Swap shows arrows without a stock count and keeps the first queue position number");
+            var sourceIcon=queueHUD.NextBalls[1];
+            var sourceCenter=sourceIcon.rectTransform.TransformPoint(sourceIcon.rectTransform.rect.center);
+            var departingSprite=queueHUD.NextBalls[0].sprite;
+            Click("SWAP");
+            bool rotation=game.Queue.Count==original.Length;
             for(int i=0;i<original.Length&&rotation;i++)rotation=game.Queue[i]==original[(i+1)%original.Length];
             Check(rotation&&game.Moves==beforeSwapMoves&&game.SwapCredits==beforeSwapCredits-1,
                 "Swap moves the first queued ball to the table and sends the current ball to the tail");
+            var sliding=GameObject.Find("Moving queue ball 0")?.GetComponent<UnityEngine.UI.Image>();
+            var outgoing=GameObject.Find("Swap ball to board")?.GetComponent<UnityEngine.UI.Image>();
+            Check(sliding!=null&&Vector3.Distance(sliding.transform.position,sourceCenter)<.1f&&sliding.color.a>.99f
+                &&outgoing!=null&&outgoing.sprite==departingSprite&&queueHUD.NextBalls[0].color.a==0
+                &&GameObject.Find("Swap ball to tail")!=null,
+                "Swap starts at the exact prior slot positions without showing duplicate icons");
+            yield return null;
+            Check(GameObject.Find("Next bowling ball")==null,"The table ball is hidden while the incoming ball is in flight");
+            yield return new WaitForSecondsRealtime(.09f);
+            var interrupted=GameObject.Find("Moving queue ball 1")?.transform.position;
+            Check(game.Swap(),"A second Swap can rotate the queue during the animation");
+            sliding=GameObject.Find("Moving queue ball 0")?.GetComponent<UnityEngine.UI.Image>();
+            Check(interrupted.HasValue&&sliding!=null&&Vector3.Distance(sliding.transform.position,interrupted.Value)<.1f,
+                "A rapid second Swap continues from the ball's current visual position");
+            yield return new WaitForSecondsRealtime(.43f);
+            Check(GameObject.Find("Moving queue ball 0")==null&&GameObject.Find("Swap ball to board")==null&&GameObject.Find("Next bowling ball")!=null
+                &&queueHUD.NextBalls[0].color.a>.99f&&game.Moves==beforeSwapMoves&&game.SwapCredits==beforeSwapCredits-2,
+                "Swap completes by restoring the fixed queue slots and only spends Swap credits");
 
             var order=game.Queue.ToArray();
             var previewColors=new[]{game.Hud.GetPreviewColor(0),game.Hud.GetPreviewColor(1),game.Hud.GetPreviewColor(2)};
@@ -729,6 +758,39 @@ namespace PinPop
             Check(!game.Busy&&!game.Finished&&GameObject.Find("Next bowling ball")!=null
                 &&game.Queue.Count==afterFracture.Length&&game.Queue[0]==nextColor&&game.Moves==beforeSwapMoves-1,
                 "The next available ball becomes ready without consuming another queue entry");
+
+            game.LoadLevel(0);yield return null;
+            var target=game.Pins.Find(pin=>Mathf.Abs(pin.Body.position.x)<1.4f);
+            game.ChangeReadyColor(target.ColorId);
+            Check(game.Shoot(target.Body.position,1),"Post-impact timing check launches toward a matching pin");
+            rolling=FindFirstObjectByType<BowlingBall>();
+            deadline=Time.realtimeSinceStartup+4;
+            while(rolling!=null&&rolling.ContactCount==0&&Time.realtimeSinceStartup<deadline)yield return null;
+            Check(rolling!=null&&rolling.ContactCount>0,"Slow-roll fixture follows a real pin collision");
+            if(rolling==null||rolling.ContactCount==0)yield break;
+
+            var body=rolling.GetComponent<Rigidbody>();
+            body.position=new Vector3(0,BowlingBall.Radius+.01f,-6);
+            body.linearVelocity=Vector3.right*.35f;
+            body.angularVelocity=Vector3.back*(.35f/BowlingBall.Radius);
+            for(int i=0;i<3;i++)game.MatchTray.Collect(target.ColorId,Vector2.one*.5f);
+            deadline=Time.realtimeSinceStartup+1.25f;
+            while(rolling!=null&&!rolling.IsDespawning&&Time.realtimeSinceStartup<deadline)yield return null;
+            Check(rolling!=null&&rolling.IsDespawning&&!rolling.HasReachedGrass,"A slow ball settles promptly after an impact");
+            Check(game.MatchTray.Pending&&game.Busy&&GameObject.Find("Next bowling ball")!=null
+                && !game.Shoot(target.Body.position,1),"The next ball appears at fracture while tray resolution still guards the controls");
+            deadline=Time.realtimeSinceStartup+4;
+            while(game.Busy&&Time.realtimeSinceStartup<deadline)yield return null;
+            Check(!game.Busy&&GameObject.Find("Next bowling ball")!=null,"Controls unlock after tray resolution without replacing the ready ball again");
+            game.ReviewEconomy.swaps=0;
+            typeof(PinPopGame).GetProperty("Moves").SetValue(game,1);
+            game.Hud.Refresh();
+            int balance=game.Coins;
+            Check(queueHUD.NextBalls[0].gameObject.activeInHierarchy&&GameObject.Find("Swap plus")!=null&&GameObject.Find("Swap arrows")==null&&GameObject.Find("Swap count badge")==null,
+                "The same first-slot target shows Plus with zero credits, including on the final move");
+            Click("SWAP");
+            Check(game.Hud.SwapShopVisible&&game.Coins==balance&&game.Moves==1,"First-slot Plus opens the existing purchase popup without spending coins or a move");
+            game.Hud.CloseOverlays();
         }
         IEnumerator PowerMatchPolishChecks(){
             game.LoadLevel(0);game.SetMenu(false);game.Hud.ShowGame();

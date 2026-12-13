@@ -213,7 +213,7 @@ namespace PinPop {
    foreach(var kv in buttons){string id=kv.Value.name;bool active=true;if(id=="BUY_SWAP"||id=="SHOP_BUY")active=!game.IsPulling&&!game.Busy&&!game.Finished&&!game.Transitioning&&game.Coins>=10;if(id=="SWAP")active=!game.IsPulling&&!game.Busy&&!game.Finished&&!game.Transitioning&&game.Moves>0;if(id=="GAME_SHOP")active=!game.Busy&&!game.Finished;kv.Value.interactable=active;var spec=buttonSpecs[kv.Key];if(!crispReady&&spec.id=="sound"){bool on=!audioSettings.Muted;buttonImages[kv.Key].sprite=SpriteFor(on&&!string.IsNullOrEmpty(spec.alt)?spec.alt:spec.normal);}}
    for(int i=0;i<NextBalls.Length;i++){
     int index=i+1;
-    bool queued=game.QueuePreviewMoves>index&&game.Queue.Count>index&&!game.Finished;
+    bool queued=(game.QueuePreviewMoves>index||i==0&&game.QueuePreviewMoves>0)&&game.Queue.Count>index&&!game.Finished;
     if(queued){
      NextColors[i]=game.Queue[index];
      NextBalls[i].sprite=BallLooks.Icon(purchases.SelectedBall,NextColors[i],Mathf.CeilToInt(NextBalls[i].rectTransform.rect.width));

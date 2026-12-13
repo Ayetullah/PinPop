@@ -9,7 +9,9 @@ namespace PinPop
     internal sealed class FestivalCartTransition : MonoBehaviour
     {
         public const float Duration = 2.4f;
-        public const int LayerMask = 1 << 28;
+        const int SceneryLayer = 28, SubjectLayer = 26;
+        public const int LayerMask = (1 << SceneryLayer) | (1 << SubjectLayer);
+        const int MaxRenderHeight = 2560;
 
         const float CartZ = 3.65f, ParkedX = -.15f, CartStop = .23f;
         const float BallRadius = .34f * .57f, CargoHeight = .855f, BallX = .86f;
@@ -83,10 +85,22 @@ namespace PinPop
             shot.backgroundColor = Art.Hex("C5D3B9");
             shot.cullingMask = LayerMask;
             shot.allowHDR = false;
-            shot.allowMSAA = false;
+            shot.allowMSAA = true;
             shot.useOcclusionCulling = false;
             shot.depth = -20;
-            foreach (var item in stage.GetComponentsInChildren<Transform>(true)) item.gameObject.layer = 28;
+            foreach (var item in stage.GetComponentsInChildren<Transform>(true))
+                item.gameObject.layer = SceneryLayer;
+            foreach (var pin in cargo) pin.gameObject.layer = SubjectLayer;
+            foreach (var pin in pins) pin.gameObject.layer = SubjectLayer;
+            foreach (var item in ball.GetComponentsInChildren<Transform>(true))
+                item.gameObject.layer = SubjectLayer;
+
+            var fill = Group("Cart subject fill",stage,Vector3.zero).gameObject.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.transform.localRotation = Quaternion.LookRotation(new Vector3(-.30f,-.45f,1));
+            fill.cullingMask = 1 << SubjectLayer;
+            fill.shadows = LightShadows.None;
+            fill.intensity = .32f;
         }
 
         void BuildCart()
@@ -177,11 +191,16 @@ namespace PinPop
             float side = (bounds.width-displayWidth)*.5f;
             rect.offsetMin = new Vector2(side,0);
             rect.offsetMax = new Vector2(-side,0);
-            int height = Mathf.Min(960,Mathf.CeilToInt(bounds.height));
+            int height = Mathf.Min(MaxRenderHeight,Mathf.CeilToInt(bounds.height));
             int width = Mathf.Max(1,Mathf.RoundToInt(height*displayWidth/bounds.height));
             if (target != null && target.width == width && target.height == height) return;
             ReleaseTarget();
-            target = new RenderTexture(width,height,24) { name = "Festival cart portrait" };
+            var descriptor = new RenderTextureDescriptor(width,height,RenderTextureFormat.ARGB32,24)
+            {
+                msaaSamples = 2
+            };
+            descriptor.msaaSamples = Mathf.Max(1,SystemInfo.GetRenderTextureSupportedMSAASampleCount(descriptor));
+            target = new RenderTexture(descriptor) { name = "Festival cart portrait" };
             image.texture = target;
             shot.targetTexture = target;
             shot.aspect = displayWidth/bounds.height;
@@ -294,7 +313,7 @@ namespace PinPop
                 puffs.Add(new Puff(at,new Vector2(BallLaneX(z,ParkedX)+side*.12f,z+.22f),new Vector2(side*.24f,.28f),.76f,.14f,.18f));
             }
             for (int i = 0; i < pins.Length; i++)
-                AddDustBurst(PinPositions[i],Departure(i)+DeliveryTime,8,.11f,.40f,.82f,.15f,.20f);
+                AddDustBurst(PinPositions[i],Departure(i)+DeliveryTime,8,.11f,.38f,.66f,.13f,.12f);
 
             var root = Group("Festival cart dust",stage,Vector3.zero);
             dust = new Mesh { name = "Festival cart dust billboards" };

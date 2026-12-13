@@ -23,6 +23,7 @@ namespace PinPop
         public bool CanStillHitPins=>!IsDespawning&&!HasReachedGrass&&body!=null&&!body.IsSleeping()&&BowlingLane.Contains(body.position);
         public const float GrassRollingResistance=5f;
         public const float GrassSpeedLimit=3.5f, EdgeSpeedLimit=4.5f, GrassLifetime=2f;
+        const float SlowRollSpeed = .50f, SlowRollResistance = 1.2f;
         float grassAge,tableRest;bool tableContact;
         public float GrassAge=>grassAge;
         public bool IsDespawning {get;private set;}
@@ -71,8 +72,10 @@ namespace PinPop
         void FixedUpdate() {
             if(body==null||IsDespawning)return;
             var position=body.position;
-            // Only a supported, settled ball is retired. A slow moving or airborne shot stays playable.
-            bool resting=OnTable&&(body.IsSleeping()||(body.linearVelocity.sqrMagnitude<.0144f&&body.angularVelocity.sqrMagnitude<.49f));
+            bool supported = OnTable;
+            if(supported&&ContactCount>0)SlowPostImpactRoll();
+            // Only a supported, settled ball is retired.
+            bool resting=supported&&(body.IsSleeping()||(body.linearVelocity.sqrMagnitude<.0144f&&body.angularVelocity.sqrMagnitude<.49f));
             tableRest=resting?tableRest+Time.fixedDeltaTime:0;
             if(tableRest>=.08f){Despawn();return;}
             // Slow only balls that have left the wooden playing surface.
@@ -84,6 +87,16 @@ namespace PinPop
             }
             preStepVelocity=body.linearVelocity;
         }
+        void SlowPostImpactRoll()
+        {
+            var velocity=body.linearVelocity;
+            if(velocity.sqrMagnitude>SlowRollSpeed*SlowRollSpeed||body.IsSleeping())return;
+            var horizontal=new Vector3(velocity.x,0,velocity.z);
+            horizontal=Vector3.MoveTowards(horizontal,Vector3.zero,SlowRollResistance*Time.fixedDeltaTime);
+            body.linearVelocity=horizontal+Vector3.up*velocity.y;
+            body.angularVelocity*=Mathf.Exp(-8*Time.fixedDeltaTime);
+        }
+
         void TrackGrass(Collision collision){if(IsDespawning||collision.gameObject.layer!=BowlingLane.GrassLayer)return;if(!HasReachedGrass){HasReachedGrass=true;grassAge=0;LimitHorizontalSpeed(GrassSpeedLimit);game.IgnoreStandingPins(ballCollider);}grassContact=true;lastGrassContact=Time.fixedTime;}
         void TrackTable(Collision collision){if(collision.gameObject.name=="Table physics")tableContact=true;}
         void OnCollisionStay(Collision collision){TrackTable(collision);TrackGrass(collision);}

@@ -21,6 +21,8 @@ namespace PinPop {
   }
   internal bool CloseHelperMenu()=>view.CloseHelperMenu();
   internal void DismissHelpersOutside(GameObject hit)=>view.DismissHelpersOutside(hit);
+  internal bool AnimateSwap(Vector2 center,float diameter,Sprite previous,System.Action reveal)=>view.AnimateSwap(center,diameter,previous,reveal);
+  internal void FinishSwapFlight()=>view.FinishSwapFlight();
   public void Refresh(){view.Refresh();}public void SetPower(float value){view.SetPower(value);}
   public void ShowHome(){helpReturnOverlay="";view.Home(true);view.Refresh();}public void ShowGame(){helpReturnOverlay="";view.Home(false);view.Refresh();}
   public void ShowSettings(){if(game.TrayOverflow||game.Transitioning||game.Finished||view.ResultVisible||view.ShopVisible||view.SwapShopVisible||view.HelpVisible)return;game.CancelPull();Time.timeScale=0;view.Overlay(game.InMenu?"settingsHome":"settingsGame");}

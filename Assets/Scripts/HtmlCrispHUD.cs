@@ -4,10 +4,15 @@ using UnityEngine.UI;
 namespace PinPop {
  public sealed partial class HtmlReferenceHUD {
   bool crispReady;bool settingsPrivacyVisible;readonly int[] shownStock={-1,-1,-1,-1};float unit,logicalHeight,safeTop,safeBottom,controlTop;
-  RectTransform nativeGame,nativeHome;Text homeLevelLabel;int shownHomeLevel=-1;Text winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];RectTransform firstQueueFrame;CrispShape swapStockBadge;Text swapStockLabel;int shownSwapStock=-1;
+  RectTransform nativeGame,nativeHome;Text homeLevelLabel;int shownHomeLevel=-1;Text winChest;readonly Text[] boosterCounts=new Text[4];readonly Button[] boosterButtons=new Button[4];Button queueSwap;CrispShape swapStockBadge;CrispIcon swapBadgeArrows;Text swapBadgePlus;int shownSwapStock=-1;
   readonly RectTransform[] queueEffectSlots=new RectTransform[3];
-  Coroutine queueAdvance;
-  readonly Vector2[] queueIconPositions=new Vector2[3];
+  const float QueueBallSize=38, QueueStep=52;
+  Coroutine queueAdvance,swapFlight;
+  System.Action revealSwapBall;
+  Image swapToBoard,swapToTail;
+  RectTransform queueMotionLayer;
+  Image departingBall;
+  readonly Image[] movingQueueBalls=new Image[3];
   readonly QueueBallShatterFX[] queueFractures=new QueueBallShatterFX[3];
   RectTransform helperTools,helperRail;
   Button helperToggle;
@@ -128,28 +133,40 @@ namespace PinPop {
 
    float dockGap=Mathf.Lerp(6,12,Mathf.InverseLerp(615,810,logicalHeight));
    BuildHelperMenu();
-   var shadowDock=NPanel("Dock shadow",nativeGame,73,controlTop+3,244,68,"6E8065",18);shadowDock.color=new Color(.2f,.3f,.22f,.14f);
-   NPanel("Dock rim",nativeGame,72,controlTop,246,68,"DCCA9F",18);
-   var panel=NPanel("Control dock",nativeGame,73,controlTop+1,244,66,"FFF3D9",17);
+   NPanel("Dock shadow",nativeGame,108,controlTop+3,174,68,"6E8065",18).color=new Color(.2f,.3f,.22f,.14f);
+   NPanel("Dock rim",nativeGame,107,controlTop,176,68,"DCCA9F",18);
+   var panel=NPanel("Control dock",nativeGame,108,controlTop+1,174,66,"FFF3D9",17);
    ResetQueueEffects();
-   var queueEffectLayer=NRect("Queue effects",panel.transform,0,0,127,66);
+   var effects=NRect("Queue effects",panel.transform,0,0,174,66);
    NextBalls=new Image[3];NextColors=new int[3];
    for(int i=0;i<3;i++){
-    float x=9+i*39;
-    queueEffectSlots[i]=NRect("Queue fracture clip "+i,queueEffectLayer,x-3,0,39,66);
+    float x=15+i*QueueStep;
+    queueEffectSlots[i]=NRect("Queue fracture clip "+i,effects,x-5,0,QueueStep,66);
     queueEffectSlots[i].gameObject.AddComponent<RectMask2D>();
-    var plate=NPanel("Next ball socket "+i,panel.transform,x,8,33,34,i==0?"E7C977":"FFF3D9",16);if(i==0)firstQueueFrame=plate.rectTransform;
-    var image=NRect("Next bowling ball preview "+i,plate.transform,1,1,31,31).gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;NextBalls[i]=image;queueIconPositions[i]=image.rectTransform.anchoredPosition;
-    NText("Queue position "+i,plate.transform,0,36,33,16,(i+1).ToString(),13,"51344C");
+    var plate=NPanel("Next ball socket "+i,panel.transform,x,8,40,40,i==0?"E7C977":"FFF3D9",20);
+    var image=NRect("Next bowling ball preview "+i,plate.transform,1,1,QueueBallSize,QueueBallSize).gameObject.AddComponent<Image>();
+    image.preserveAspect=true;image.raycastTarget=false;NextBalls[i]=image;
+    NText("Queue position "+i,plate.transform,-5,42,50,15,(i+1).ToString(),12,"51344C");
+    if(i!=0)continue;
+    var hit=NRect("SWAP",panel.transform,8,-13,54,78).gameObject;
+    hit.AddComponent<Image>().color=Color.clear;
+    queueSwap=hit.AddComponent<Button>();
+    queueSwap.targetGraphic=plate;
+    queueSwap.transition=Selectable.Transition.None;
+    queueSwap.onClick.AddListener(()=>Act("swap"));
+    RegisterCarnivalButton("game","swap",queueSwap);
    }
-   queueEffectLayer.SetAsLastSibling();
-   var swap=ReplaceButton("game","swap",panel.transform,149,14,80,40,"SWAP","634D76",CrispIcon.Kind.Swap);
-   var swapHit=swap.GetComponent<RectTransform>();swapHit.anchoredPosition+=new Vector2(-5,5)*unit;swapHit.sizeDelta=new Vector2(90,64)*unit;((RectTransform)swap.targetGraphic.transform).anchoredPosition=new Vector2(5,-12)*unit;
-   var swapIcon=swap.GetComponentInChildren<CrispIcon>();swapIcon.rectTransform.anchoredPosition=new Vector2(8,-10)*unit;swapIcon.rectTransform.sizeDelta=new Vector2(20,20)*unit;
-   var swapLabel=swap.GetComponentInChildren<Text>();swapLabel.rectTransform.anchoredPosition=new Vector2(30,0)*unit;swapLabel.rectTransform.sizeDelta=new Vector2(46,40)*unit;swapLabel.fontSize=Mathf.RoundToInt(14*unit);
-   swapStockBadge=NPanel("Swap stock badge",swap.targetGraphic.transform,61,-8,24,24,"D8C4F2",12);
-   swapStockLabel=NText("Swap stock",swap.targetGraphic.transform,61,-8,24,24,"",13,"4B3B67");
-   // Replenish is the same button when empty; no permanent extra plus control.
+   queueMotionLayer=NRect("Queue motion",panel.transform,0,0,174,49);
+   queueMotionLayer.gameObject.AddComponent<RectMask2D>();
+   departingBall=CreateQueueMotionIcon("Departing queue ball");
+   for(int i=0;i<movingQueueBalls.Length;i++)movingQueueBalls[i]=CreateQueueMotionIcon("Moving queue ball "+i);
+   effects.SetAsLastSibling();
+   swapStockBadge=NPanel("Swap stock badge",panel.transform,41,2,21,21,"654780",11);
+   swapBadgeArrows=CrispUI.Icon("Swap arrows",swapStockBadge.transform,4*unit,4*unit,13*unit,13*unit,CrispIcon.Kind.Swap,Art.Hex("FFF2D9"));
+   swapBadgePlus=NText("Swap plus",swapStockBadge.transform,0,-1,21,22,"+",17,"4B3B67");
+   shownSwapStock=-1;
+   swapToBoard=CreateQueueMotionIcon("Swap ball to board",nativeGame);
+   swapToTail=CreateQueueMotionIcon("Swap ball to tail",nativeGame);
    instructions=NText("Instructions",nativeGame,55,controlTop-70-dockGap,280,22,"",14,"FFF1D5",false);
    toast.gameObject.SetActive(false);toast=NText("Toast",nativeGame,55,controlTop-76-dockGap,280,28,"",14,"FFF1D5");
   }
@@ -225,7 +242,17 @@ namespace PinPop {
    foreach(var popup in settingsPopups.Values)if(popup!=null)popup.RefreshSettings();
    foreach(var ball in NextBalls)
     ball.transform.parent.gameObject.SetActive(ball.gameObject.activeSelf);
-   if(shownSwapStock!=purchases.SwapCredits){shownSwapStock=purchases.SwapCredits;bool empty=shownSwapStock<=0;swapStockBadge.color=Art.Hex(empty?"FFD15B":"D8C4F2");swapStockLabel.text=empty?"+":PinPopEconomy.Compact(shownSwapStock);swapStockLabel.fontSize=Mathf.RoundToInt((empty?20:13)*unit);}
+   bool canSwap=NextBalls[0].gameObject.activeSelf&&!home&&string.IsNullOrEmpty(overlay)&&!game.Paused&&!game.Busy&&!game.IsPulling&&!game.Finished&&!game.Transitioning;
+   queueSwap.gameObject.SetActive(NextBalls[0].gameObject.activeSelf);
+   queueSwap.interactable=canSwap;
+   swapStockBadge.gameObject.SetActive(NextBalls[0].gameObject.activeSelf);
+   if(shownSwapStock!=purchases.SwapCredits){
+    shownSwapStock=purchases.SwapCredits;
+    bool empty=shownSwapStock<=0;
+    swapStockBadge.color=Art.Hex(empty?"FFD15B":"654780");
+    swapBadgeArrows.gameObject.SetActive(!empty);
+    swapBadgePlus.gameObject.SetActive(empty);
+   }
    bool showHelpers=!home&&string.IsNullOrEmpty(overlay)&&!game.Paused&&!game.Finished&&!game.Transitioning;
    if(!showHelpers)CloseHelperMenu();
    helperTools.gameObject.SetActive(showHelpers);
@@ -241,6 +268,7 @@ namespace PinPop {
   }
   public void ShatterQueueColor(int color){
    if(NextBalls==null||home||!views.TryGetValue("game",out var gameView)||!gameView.gameObject.activeInHierarchy)return;
+   if(queueAdvance!=null)StopQueueAdvance();
    for(int i=0;i<NextBalls.Length;i++){
     var image=NextBalls[i];
     if(image==null||!image.gameObject.activeInHierarchy||NextColors[i]!=color||image.sprite==null)continue;
@@ -263,17 +291,77 @@ namespace PinPop {
    queueFractures[slot]=null;
    Refresh();
   }
-  internal void AdvanceQueue(){
-   if(NextBalls==null||game.ReducedMotion)return;
-   StopQueueAdvance();
-   queueAdvance=StartCoroutine(SlideQueue());
+  Image CreateQueueMotionIcon(string name,RectTransform parent=null){
+   var rect=NRect(name,parent!=null?parent:queueMotionLayer,0,0,QueueBallSize,QueueBallSize);
+   rect.pivot=Vector2.one*.5f;
+   var image=rect.gameObject.AddComponent<Image>();
+   image.raycastTarget=false;
+   image.preserveAspect=true;
+   image.gameObject.SetActive(false);
+   return image;
   }
-  System.Collections.IEnumerator SlideQueue(){
-   const float duration=.17f;
+  readonly struct QueueIconPose {
+   public readonly Sprite Sprite;
+   public readonly Vector2 Center;
+   public readonly float Alpha;
+   public QueueIconPose(Sprite sprite,Vector2 center,float alpha){
+    Sprite=sprite;Center=center;Alpha=alpha;
+   }
+  }
+  Vector2 QueueIconCenter(Image icon){
+   var rect=icon.rectTransform;
+   return queueMotionLayer.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
+  }
+  static void SetQueueIconAlpha(Image icon,float alpha){
+   var color=icon.color;color.a=alpha;icon.color=color;
+  }
+  internal void AdvanceQueue(bool sendFirstToBoard=false){
+   if(NextBalls==null||queueMotionLayer==null||!queueMotionLayer.gameObject.activeInHierarchy||game.ReducedMotion){Refresh();return;}
+   var previous=new QueueIconPose[NextBalls.Length];
+   for(int i=0;i<previous.Length;i++){
+    var icon=movingQueueBalls[i].gameObject.activeSelf?movingQueueBalls[i]:NextBalls[i];
+    if(icon.gameObject.activeInHierarchy&&icon.color.a>0)
+     previous[i]=new QueueIconPose(icon.sprite,QueueIconCenter(icon),icon.color.a);
+   }
+   StopQueueAdvance();
+   Refresh();
+   queueAdvance=StartCoroutine(SlideQueue(previous,sendFirstToBoard));
+  }
+  System.Collections.IEnumerator SlideQueue(QueueIconPose[] previous,bool sendFirstToBoard){
+   const float duration=.30f;
+   var sources=new QueueIconPose[NextBalls.Length];
+   var destinations=new Vector2[NextBalls.Length];
+   for(int i=0;i<NextBalls.Length;i++){
+    var slot=NextBalls[i];
+    var moving=movingQueueBalls[i];
+    if(!slot.gameObject.activeInHierarchy)continue;
+    destinations[i]=QueueIconCenter(slot);
+    int source=i+1;
+    sources[i]=source<previous.Length&&previous[source].Sprite==slot.sprite
+     ?previous[source]:new QueueIconPose(slot.sprite,destinations[i]+Vector2.right*18*unit,0);
+    moving.sprite=slot.sprite;
+    moving.gameObject.SetActive(true);
+    SetQueueIconAlpha(slot,0);
+   }
+   var departing=previous[0];
+   if(!sendFirstToBoard&&departing.Sprite!=null&&queueFractures[0]==null){
+    departingBall.sprite=departing.Sprite;
+    departingBall.gameObject.SetActive(true);
+   }
    for(float age=0;age<duration;age+=Time.unscaledDeltaTime){
-    float remaining=1-Mathf.SmoothStep(0,1,age/duration);
-    for(int i=0;i<NextBalls.Length;i++)
-     NextBalls[i].rectTransform.anchoredPosition=queueIconPositions[i]+Vector2.right*unit*remaining*(i<NextBalls.Length-1?39:18);
+    float t=age/duration;
+    float travel=Mathf.SmoothStep(0,1,t);
+    for(int i=0;i<movingQueueBalls.Length;i++){
+     var moving=movingQueueBalls[i];
+     if(!moving.gameObject.activeSelf)continue;
+     moving.rectTransform.anchoredPosition=Vector2.Lerp(sources[i].Center,destinations[i],travel);
+     SetQueueIconAlpha(moving,Mathf.Lerp(sources[i].Alpha,1,Mathf.SmoothStep(0,1,Mathf.Clamp01(t*1.5f))));
+    }
+    if(departingBall.gameObject.activeSelf){
+     float exit=Mathf.SmoothStep(0,1,Mathf.Clamp01(t*2));
+     departingBall.rectTransform.anchoredPosition=departing.Center+new Vector2(-14,8)*unit*exit;
+     SetQueueIconAlpha(departingBall,departing.Alpha*(1-exit));
+    }
     yield return null;
    }
    queueAdvance=null;
@@ -282,11 +370,58 @@ namespace PinPop {
   void StopQueueAdvance(){
    if(queueAdvance!=null)StopCoroutine(queueAdvance);
    queueAdvance=null;
-   if(NextBalls==null)return;
-   for(int i=0;i<NextBalls.Length;i++)
-    if(NextBalls[i]!=null)NextBalls[i].rectTransform.anchoredPosition=queueIconPositions[i];
+   if(departingBall!=null)departingBall.gameObject.SetActive(false);
+   foreach(var icon in movingQueueBalls)if(icon!=null)icon.gameObject.SetActive(false);
+   if(NextBalls!=null)foreach(var icon in NextBalls)if(icon!=null)SetQueueIconAlpha(icon,1);
+  }
+  internal bool AnimateSwap(Vector2 boardScreen,float diameter,Sprite previousBall,System.Action reveal){
+   if(NextBalls==null||game.ReducedMotion||!NextBalls[0].gameObject.activeInHierarchy||nativeGame==null||
+    !RectTransformUtility.ScreenPointToWorldPointInRectangle(nativeGame,boardScreen,UICamera,out var board)){
+    AdvanceQueue();
+    return false;
+   }
+   var source=movingQueueBalls[0].gameObject.activeSelf?movingQueueBalls[0]:NextBalls[0];
+   var start=source.rectTransform.TransformPoint(source.rectTransform.rect.center);
+   var next=source.sprite;
+   var tail=nativeGame.TransformPoint(nativeGame.InverseTransformPoint(queueMotionLayer.position)+new Vector3(166*unit,-24*unit));
+   FinishSwapFlight();
+   revealSwapBall=reveal;
+   AdvanceQueue(true);
+   swapToBoard.sprite=next;
+   swapToTail.sprite=previousBall;
+   swapToBoard.gameObject.SetActive(true);
+   swapToTail.gameObject.SetActive(true);
+   swapFlight=StartCoroutine(SwapFlight(start,board,tail,diameter));
+   return true;
+  }
+  System.Collections.IEnumerator SwapFlight(Vector3 start,Vector3 board,Vector3 tail,float diameter){
+   const float duration=.38f;
+   float previewSize=QueueBallSize*unit;
+   var arc=nativeGame.TransformVector(Vector3.right*28*unit);
+   for(float age=0;age<duration;age+=Time.unscaledDeltaTime){
+    float progress=Mathf.SmoothStep(0,1,age/duration);
+    float bend=4*progress*(1-progress);
+    swapToBoard.rectTransform.position=Vector3.Lerp(start,board,progress)-arc*bend;
+    swapToBoard.rectTransform.sizeDelta=Vector2.one*Mathf.Lerp(previewSize,diameter,progress);
+    swapToTail.rectTransform.position=Vector3.Lerp(board,tail,progress)+arc*bend;
+    swapToTail.rectTransform.sizeDelta=Vector2.one*Mathf.Lerp(diameter,previewSize,progress);
+    SetQueueIconAlpha(swapToTail,1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.60f,1,progress)));
+    yield return null;
+   }
+   swapFlight=null;
+   FinishSwapFlight();
+  }
+  internal void FinishSwapFlight(){
+   if(swapFlight!=null)StopCoroutine(swapFlight);
+   swapFlight=null;
+   if(swapToBoard!=null)swapToBoard.gameObject.SetActive(false);
+   if(swapToTail!=null)swapToTail.gameObject.SetActive(false);
+   var reveal=revealSwapBall;
+   revealSwapBall=null;
+   reveal?.Invoke();
   }
   public void ResetQueueEffects(){
+   FinishSwapFlight();
    StopQueueAdvance();
    for(int i=0;i<queueFractures.Length;i++){
     var effect=queueFractures[i];
