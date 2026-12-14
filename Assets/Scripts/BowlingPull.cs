@@ -7,6 +7,7 @@ namespace PinPop
         enum Direction { Pending, Aim, Move }
         Direction direction;
         Vector2 anchor;
+        bool positionOnly;
 
         public bool Active { get; private set; }
         public int PointerId { get; private set; } = -1;
@@ -17,7 +18,7 @@ namespace PinPop
         public Vector3 AimOffset { get; private set; }
         public bool Positioning => direction == Direction.Move;
 
-        public void Begin(Vector2 point, int pointerId, Vector3 origin)
+        public void Begin(Vector2 point, int pointerId, Vector3 origin, bool positionOnly)
         {
             Reset();
             Active = true;
@@ -25,6 +26,7 @@ namespace PinPop
             StartX = origin.x;
             Origin = origin;
             anchor = point;
+            this.positionOnly = positionOnly;
         }
 
         public void Update(Vector2 point, float width, float height)
@@ -34,9 +36,9 @@ namespace PinPop
             float dy = (anchor.y - point.y) * 1000 / height;
             float length = Mathf.Sqrt(dx * dx + dy * dy);
             bool sideways = Mathf.Abs(dx) > Mathf.Abs(dy) * 1.3f;
-            if (direction == Direction.Pending && length > 12)
+            if (direction == Direction.Pending && length > 12 && (sideways || !positionOnly))
                 direction = sideways ? Direction.Move : Direction.Aim;
-            Power = Positioning || direction == Direction.Pending && sideways ? 0 : Mathf.Clamp01(length / 140);
+            Power = positionOnly || Positioning || direction == Direction.Pending && sideways ? 0 : Mathf.Clamp01(length / 140);
             AimOffset = Power > 0 ? new Vector3(-dx, 0, dy) * (10 / length) : Vector3.zero;
         }
 

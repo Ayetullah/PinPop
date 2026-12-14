@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>PinPop · Açılış animasyonları</title>
+  <link rel="stylesheet" href="opening.css">
+  <script defer src="opening.js"></script>
+</head>
+<body>
+  <main>
+    <section class="controls" aria-label="Açılış animasyonlarını karşılaştır">
+      <h1>PinPop açılışı</h1>
+      <p class="intro">Üç farklı açılışı, aynı 3D ana menüye nasıl bağlandıklarını görerek karşılaştır.</p>
+
+      <div class="choices" role="group" aria-label="Açılış seçenekleri">
+        <button class="choice" data-mode="light" type="button" aria-pressed="false">
+          <span class="sample sample-light" aria-hidden="true"></span>
+          <span><strong>Işık Açılışı</strong><small>Altın ışık logoyu belirginleştirir. Logo menüdeki yerine yükselirken tezgâh görünür.</small></span>
+          <span class="duration">1,30 sn</span>
+        </button>
+        <button class="choice" data-mode="spiral" type="button" aria-pressed="true">
+          <span class="sample sample-spiral" aria-hidden="true"></span>
+          <span><strong>Sarmal</strong><small>Top logonun altında tek bir kavis çizer. Hareket menüye geçerken dağılır.</small></span>
+          <span class="duration">1,55 sn</span>
+        </button>
+        <button class="choice" data-mode="curtain" type="button" aria-pressed="false">
+          <span class="sample sample-curtain" aria-hidden="true"></span>
+          <span><strong>Festival Perdesi</strong><small>Logo aydınlanır. Kadife perde iki yana açılınca panayır tezgâhı görünür.</small></span>
+          <span class="duration">1,65 sn</span>
+        </button>
+      </div>
+
+      <div class="playback">
+        <label for="timeline">Zaman çizgisi <output for="timeline" id="elapsed" aria-live="off">0,00 / 1,55 sn</output></label>
+        <input id="timeline" type="range" min="0" max="1550" value="0" step="1">
+        <div class="actions">
+          <button id="play" type="button">Oynat</button>
+          <button id="restart" type="button">Baştan oynat</button>
+        </div>
+        <p id="status" class="status" role="status"></p>
+      </div>
+    </section>
+
+    <section class="phone" aria-label="Telefon ekranında animasyon önizlemesi">
+      <div class="splash" data-mode="spiral" aria-label="PinPop Bowling Festival">
+        <div class="backdrop" aria-hidden="true">
+          <div class="halo"></div>
+          <div class="beam"></div>
+          <div class="orbit-trace"></div>
+          <div class="orbit-ball"><img src="../../Assets/Resources/StartupReference/transition-ball.png" alt=""></div>
+        </div>
+        <div class="opening-brand">
+          <div class="wordmark" aria-hidden="true">
+            <img src="../../Assets/Resources/StartupReference/logo-p.png" alt="">
+            <img src="../../Assets/Resources/StartupReference/menu-pin-pink.png" alt="">
+            <img src="../../Assets/Resources/StartupReference/logo-npop.png" alt="">
+          </div>
+          <span class="subtitle">BOWLING FESTIVAL</span>
+          <div class="stars" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <div class="curtain left" aria-hidden="true"></div>
+        <div class="curtain right" aria-hidden="true"></div>
+      </div>
+      <iframe id="home" title="PinPop 3D ana menü" tabindex="-1"></iframe>
+    </section>
+  </main>
+</body>
+</html>

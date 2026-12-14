@@ -18,7 +18,7 @@ const glide = x=>1-Math.pow(1-x,3);
 const mix = (a,b,x)=>a+(b-a)*x;
 const deck = 1.25;
 const colors = ['#ed7097','#62c4c5','#b292df'];
-let mode = 'reset', time = 410, frame = 0, playing = false, poster = true;
+let mode = 'cart', time = 1050, frame = 0, playing = false, poster = true;
 
 async function preview(){
   const renderer = new THREE.WebGLRenderer({canvas,antialias:true});
@@ -80,13 +80,17 @@ async function preview(){
   ground.rotation.x=-Math.PI/2;
   ground.receiveShadow=true;
   scene.add(ground);
-  for(const row of strikeArt.table)scene.add(fromArt(row));
+  const table = new THREE.Group();
+  for(const row of strikeArt.table)table.add(fromArt(row));
+  scene.add(table);
+  const backgroundStands=new THREE.Group();
+  scene.add(backgroundStands);
   for(const [i,tent] of strikeArt.tents.entries()){
     const stand=new THREE.Group();
     stand.position.set(i===0?-5.2:5.2,0,-7.7-i*1.4);
     stand.scale.setScalar(.79);
     for(const mesh of tent.meshes)stand.add(fromArt(mesh));
-    scene.add(stand);
+    backgroundStands.add(stand);
   }
   const leaf=new THREE.IcosahedronGeometry(1,2);
   const green=['#84a46f','#7b9e67','#adc475'].map(color=>new THREE.MeshLambertMaterial({color}));
@@ -96,6 +100,167 @@ async function preview(){
     shrub.scale.set(3.2,1.45+i%3*.40,2.0);
     scene.add(shrub);
   }
+
+  function buildFestivalScenery() {
+    const root = new THREE.Group();
+    root.name = 'Festival arrival scenery';
+    root.position.y = deck;
+    const paint = color => new THREE.MeshStandardMaterial({color, roughness: .78});
+    const cream = paint('#fff1c9');
+    const frame = paint('#ab7755');
+    const dark = paint('#624752');
+    const gold = paint('#efb95f');
+    const rose = paint('#d66c79');
+    const teal = paint('#548f92');
+    const bulbMat = new THREE.MeshBasicMaterial({color: '#ffe2a0'});
+    const bulbGeo = new THREE.SphereGeometry(.055, 8, 6);
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = glowCanvas.height = 32;
+    const brush = glowCanvas.getContext('2d');
+    const halo = brush.createRadialGradient(16,16,0,16,16,16);
+    halo.addColorStop(0,'#ffdb91cc');
+    halo.addColorStop(.3,'#ffc47366');
+    halo.addColorStop(1,'#ffb56400');
+    brush.fillStyle=halo;
+    brush.fillRect(0,0,32,32);
+    const glowTexture = new THREE.CanvasTexture(glowCanvas);
+    glowTexture.colorSpace = THREE.SRGBColorSpace;
+    const glowMaterial = new THREE.SpriteMaterial({map:glowTexture,transparent:true,depthWrite:false,toneMapped:false});
+
+    function block(parent, size, position, material) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+      mesh.position.set(...position);
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+    }
+
+    function bulb(parent,x,y,z) {
+      const light = new THREE.Mesh(bulbGeo,bulbMat);
+      const glow = new THREE.Sprite(glowMaterial);
+      light.position.set(x,y,z);
+      glow.position.set(x,y,z+.035);
+      glow.scale.set(.38,.38,1);
+      parent.add(light,glow);
+    }
+
+    function stand(x,z,accent,rotation) {
+      const booth = new THREE.Group();
+      booth.position.set(x,0,z);
+      booth.rotation.y = rotation;
+      const radius = 1.45;
+      const hem = 1.58;
+      block(booth,[2.18,.65,1.64],[0,.33,0],accent);
+      block(booth,[2.21,.12,1.70],[0,.69,.05],cream);
+      block(booth,[1.94,.87,.09],[0,1.11,-.69],dark);
+      for(const side of [-1,1]){
+        block(booth,[.13,1.52,.13],[side*.99,.76,.71],frame);
+        block(booth,[.13,1.52,.13],[side*.99,.76,-.67],frame);
+      }
+      for(let i=0;i<12;i++){
+        const sector = Math.PI/6;
+        const profile = [[radius,hem],[1.31,hem+.11],[.95,hem+.26],[.48,hem+.49],[.065,hem+.81]]
+          .map(([x,y])=>new THREE.Vector2(x,y));
+        const canopy = new THREE.Mesh(new THREE.LatheGeometry(profile,4,i*sector,sector),
+          i%2===0?accent:cream);
+        booth.add(canopy);
+      }
+      for(let i=0;i<7;i++){
+        const bx=(i-3)*.32;
+        block(booth,[.32,.15,.095],[bx,hem-.075,.87],i%2===0?accent:cream);
+        bulb(booth,bx,hem-.18,.91);
+      }
+      const finial = new THREE.Mesh(bulbGeo,gold);
+      finial.position.y=hem+.83;
+      finial.scale.setScalar(1.55);
+      booth.add(finial);
+      root.add(booth);
+    }
+    stand(-3.48,-6.58,rose,.14);
+    stand(3.65,-7.45,teal,-.19);
+
+    // The feathered track stays behind the landing area and follows the cart's entry.
+    const pathCanvas = document.createElement('canvas');
+    pathCanvas.width=256;
+    pathCanvas.height=64;
+    const pathBrush=pathCanvas.getContext('2d');
+    const pathPixels=pathBrush.createImageData(256,64);
+    for(let y=0;y<64;y++)for(let x=0;x<256;x++){
+      const u=x/255,v=y/63;
+      const center=.49+Math.sin(u*3.3)*.09;
+      const edge=1-ease(range(Math.abs(v-center),.19,.47));
+      const end=1-ease(range(u,.73,.99));
+      const texture=Math.sin(x*1.69+y*7.51)*4+Math.sin(x*.17-y*.41)*4;
+      const at=(y*256+x)*4;
+      pathPixels.data.set([222+texture,185+texture,136+texture,edge*end*215],at);
+    }
+    pathBrush.putImageData(pathPixels,0,0);
+    const pathMap=new THREE.CanvasTexture(pathCanvas);
+    pathMap.colorSpace=THREE.SRGBColorSpace;
+    const path=new THREE.Mesh(new THREE.PlaneGeometry(9.6,1.96),
+      new THREE.MeshLambertMaterial({map:pathMap,transparent:true,depthWrite:false}));
+    path.rotation.x=-Math.PI/2;
+    path.position.set(-3.48,.012,-3.65);
+    path.receiveShadow=true;
+    root.add(path);
+
+    const grassPoints=[];
+    for(let i=0;i<56;i++){
+      const side=i%2===0?-1:1;
+      const depth=mix(-2.8,6.4,((i*37)%59)/58);
+      const x=side*(mix(3.05,2.17,range(depth,-2.8,6.4))+(i*11%7)*.15);
+      const height=.045+(i*9%13)*.008;
+      grassPoints.push(
+        new THREE.Vector3(x-.029,.006,depth),
+        new THREE.Vector3(x+.020,.006,depth),
+        new THREE.Vector3(x+.037*side,height,depth-.019)
+      );
+    }
+    const grassGeometry=new THREE.BufferGeometry().setFromPoints(grassPoints);
+    grassGeometry.computeVertexNormals();
+    const grass=new THREE.Mesh(grassGeometry,new THREE.MeshLambertMaterial({color:'#8aab6e',side:THREE.DoubleSide}));
+    root.add(grass);
+
+    const ropePoints=Array.from({length:21},(_,i)=>{
+      const u=i/20;
+      return new THREE.Vector3(mix(-4.12,4.30,u),2.91-.55*4*u*(1-u),mix(-6.51,-6.92,u));
+    });
+    const ropeCurve=new THREE.CatmullRomCurve3(ropePoints);
+    const rope=new THREE.Mesh(new THREE.TubeGeometry(ropeCurve,48,.017,5,false),frame);
+    root.add(rope);
+    for(const end of [ropePoints[0],ropePoints[20]]){
+      block(root,[.105,end.y,.105],[end.x,end.y/2,end.z],frame);
+      bulb(root,end.x,end.y+.08,end.z);
+    }
+    const flagColors=['#e97991','#f7c664','#79c6bd','#ae91c8'].map(color=>
+      new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}));
+    const flags=[];
+    for(let i=0;i<12;i++){
+      const center=(i+1)/13;
+      const left=ropeCurve.getPoint(center-.027);
+      const right=ropeCurve.getPoint(center+.027);
+      const tip=left.clone().lerp(right,.5).add(new THREE.Vector3(0,-.35,0));
+      const geometry=new THREE.BufferGeometry().setFromPoints([left,right,tip]);
+      geometry.computeVertexNormals();
+      const flag=new THREE.Mesh(geometry,flagColors[i%flagColors.length]);
+      flag.frustumCulled=false;
+      root.add(flag);
+      flags.push({geometry,tip});
+    }
+    scene.add(root);
+    return {
+      root,
+      flutter(t) {
+        flags.forEach(({geometry,tip},i)=>{
+          const phase=t*12-i*.72;
+          const positions=geometry.getAttribute('position');
+          positions.setXYZ(2,tip.x+.072*Math.sin(phase),tip.y+.025*Math.cos(phase),tip.z+.10*Math.sin(phase+.65));
+          positions.needsUpdate=true;
+          geometry.computeVertexNormals();
+        });
+      }
+    };
+  }
+  const festival = buildFestivalScenery();
 
   const outlines=[[.15,0],[.185,.04],[.23,.14],[.265,.30],[.27,.45],[.245,.60],[.19,.75],[.13,.90],[.105,1.02],[.12,1.11],[.17,1.20],[.19,1.30],[.165,1.40],[.10,1.49],[.045,1.523],[0,1.53]];
   const lathe=new THREE.LatheGeometry(outlines.map(p=>new THREE.Vector2(...p)),28);
@@ -257,7 +422,7 @@ async function preview(){
     dustBrush.fillStyle=haze;
     dustBrush.fillRect(x-r,y-r,2*r,2*r);
   }
-  // A few dense grains inside the soft cloud keep the effect readable on pale wood.
+  // A few dense grains inside the soft cloud keep the effect readable against the meadow.
   for(const [x,y,r] of [[14,32,1.2],[20,19,.9],[30,37,1.3],[35,26,.85],[44,43,1.0],[51,32,1.15]]) {
     dustBrush.fillStyle='rgba(189,137,87,0.55)';
     dustBrush.beginPath();
@@ -276,24 +441,27 @@ async function preview(){
     return {sprite,at,x,z,dx,dz,width,life,opacity,rotation,lift,grain};
   }
 
-  const trailDust=Array.from({length:20},(_,i)=>{
-    const at=mix(ballLands,.543,i/19);
+  const ballTrailCount=5;
+  const trailDust=Array.from({length:ballTrailCount},(_,i)=>{
+    const at=mix(ballLands,.543,i/(ballTrailCount-1));
     const z=ballZAt(at);
-    const side=i%2===0?1:-1;
+    const trailZ=z-cartBallRadius-.14;
+    const trailX=ballXAt(trailZ,parkedX);
+    const behind=new THREE.Vector2(trailX-ballXAt(z,parkedX),trailZ-z).normalize();
     return dustPuff({
-      at,x:ballXAt(z,parkedX)+side*.12,z:z-.25,dx:side*(.19+i%3*.055),dz:-.28,
-      width:.74,life:.122+i%3*.019,opacity:.72-i/125,rotation:i*1.57,
+      at,x:trailX,z:trailZ,dx:behind.x*.28,dz:behind.y*.28,
+      width:.62,life:.100+i%3*.013,opacity:.66-i/125,rotation:i*1.57,
     });
   });
-  const landingDust=fresh.flatMap((pin,index)=>Array.from({length:8},(_,i)=>{
-    const angle=i*Math.PI/4+index*.77;
+  const landingDust=fresh.map((pin,index)=>{
+    const angle=index*.77;
     const directionX=Math.cos(angle),directionZ=Math.sin(angle);
     return dustPuff({
-      at:departureFor(pin,index)+deliveryDuration+i*.003,
-      x:pin.x+directionX*.11,z:pin.z+directionZ*.11,dx:directionX*.39,dz:directionZ*.39,
-      width:.82,life:.142+i%3*.017,opacity:.80,rotation:angle,
+      at:departureFor(pin,index)+deliveryDuration,
+      x:pin.x+directionX*.11,z:pin.z+directionZ*.11,dx:directionX*.30,dz:directionZ*.30,
+      width:.52,life:.100,opacity:.72,rotation:angle,
     });
-  }));
+  });
 
   const wheelDust=Array.from({length:15},(_,i)=>{
     const at=mix(.075,.216,i/14);
@@ -370,6 +538,11 @@ async function preview(){
     output.value=format.format(time/1000)+' sn';
     wave.visible=mode==='wave'&&t>.1&&t<.88;
     cart.visible=mode==='cart';
+    table.visible=mode!=='cart';
+    festival.root.visible=cart.visible;
+    backgroundStands.visible=!cart.visible;
+    ground.position.y=cart.visible?deck:0;
+    if(cart.visible)festival.flutter(t);
     ticket.hidden=mode!=='ticket'||t<=.025||t>=.96;
 
     const out=ease(range(t,.02,mode==='ticket'?.52:.25));

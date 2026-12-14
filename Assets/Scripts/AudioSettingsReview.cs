@@ -16,7 +16,7 @@ namespace PinPop {
      game.SetMenu(home);if(home)game.Hud.ShowHome();else game.Hud.ShowGame();
      PlayerPrefs.SetInt("Muted",0);PlayerPrefs.SetInt("PinPop.Music",1);PlayerPrefs.SetInt("PinPop.Vibration",1);game.ReloadSettings();audio.SendMessage("OnApplicationFocus",true);audio.SendMessage("OnApplicationPause",false);
      game.Hud.ShowSettings();yield return new WaitForSecondsRealtime(.25f);Inspect("Settings");
-     var popup=FindPopup("Settings");foreach(string header in new[]{"Level chip","Popup level","Balance chip","Popup coin","Popup balance"})Check(!popup.Stage.Find(header).gameObject.activeInHierarchy,"Settings hides header element: "+header);Check(popup.Sound!=null&&popup.Music!=null&&popup.Vibration!=null,"Three independent controls exist / "+home);
+     var popup=FindPopup("Settings");foreach(string header in new[]{"Level chip","Popup level","Balance chip","Popup coin","Popup balance"})Check(popup.Stage.Find(header)==null,"Settings hides header element: "+header);Check(popup.Sound!=null&&popup.Music!=null&&popup.Vibration!=null,"Three independent controls exist / "+home);
      int moves=game.Moves,attempt=game.AttemptId;Click("SOUND");Check(game.Muted&&game.MusicEnabled&&game.VibrationEnabled,"Effects toggle is independent");
      int suppressed=audio.SuppressedEffects;audio.Play(HtmlGameAudio.Cue.Impact);Check(audio.SuppressedEffects==suppressed+1,"Muted effects cannot play");
      yield return null;audio.SendMessage("OnApplicationFocus",true);Check(audio.MusicSource.isPlaying,"Effects mute leaves music playing");

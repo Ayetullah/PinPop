@@ -15,6 +15,7 @@ namespace PinPop {
   readonly Image[] movingQueueBalls=new Image[3];
   readonly QueueBallShatterFX[] queueFractures=new QueueBallShatterFX[3];
   RectTransform helperTools,helperRail;
+  readonly CrispShape[] helperStockBadges=new CrispShape[4];
   Button helperToggle;
   CrispIcon helperSparkle,helperChevron;
   CanvasGroup helperFade;
@@ -61,14 +62,6 @@ namespace PinPop {
   Image MenuImage(string name,Transform parent,string asset,float x,float y,float w,float h){
    var image=NRect(name,parent,x,y,w,h).gameObject.AddComponent<Image>();image.sprite=FestivalArt.Sprite(asset);image.preserveAspect=true;image.raycastTarget=false;return image;
   }
-  Image MenuSprite(string name,Transform parent,Sprite sprite,float x,float y,float w,float h){
-   var image=NRect(name,parent,x,y,w,h).gameObject.AddComponent<Image>();image.sprite=sprite;image.preserveAspect=true;image.raycastTarget=false;return image;
-  }
-  RectTransform MenuHeroPin(Transform parent,string name,string asset,float x,float bottom,float w,float h){
-   var rect=MenuImage(name,parent,asset,x,bottom-h,w,h).rectTransform;
-   rect.pivot=new Vector2(.5f,0);rect.anchoredPosition=new Vector2(x+w*.5f,-bottom)*unit;
-   return rect;
-  }
   RectTransform MenuGroup(string name,float centerX,float centerY,float scale){
    var group=NRect(name,nativeHome,0,0,390,logicalHeight);
    group.pivot=new Vector2(.5f,1-centerY/logicalHeight);
@@ -76,28 +69,22 @@ namespace PinPop {
    group.localScale=Vector3.one*scale;
    return group;
   }
-  FestivalMenuGraphic MenuLayer(Transform parent,string name,FestivalMenuGraphic.Layer part){
-   var image=NRect(name,parent,0,0,390,((RectTransform)parent).rect.height/unit).gameObject.AddComponent<FestivalMenuGraphic>();image.Part=part;image.raycastTarget=false;return image;
-  }
   internal RectTransform HomeTitle {get;private set;}
   void BuildNativeHome(){
-   MenuLayer(nativeHome,"Dusk landscape",FestivalMenuGraphic.Layer.Landscape);
+   var landscape=NRect("Dusk landscape",nativeHome,0,0,390,logicalHeight).gameObject.AddComponent<FestivalMenuGraphic>();
+   landscape.Configure(game);
    const float designHeight=SplashStrike.Height;
-   const float standTop=designHeight*.35f,standHeight=designHeight*.43f;
    float compactTitle=Mathf.Clamp01((designHeight-logicalHeight)/276f);
    float logoY=Mathf.Max(safeTop+55,logicalHeight*.12f-20*compactTitle);
    float playY=logicalHeight-safeBottom-130,nav=logicalHeight-safeBottom-47;
-   float boothStart=logoY+121,boothEnd=playY-14;
-   float boothScale=Mathf.Min(.86f,Mathf.Max(1,boothEnd-boothStart)/(standHeight+6));
-   float boothCenter=(boothStart+boothEnd)*.5f;
-   var stand=NRect("Home bowling stand",nativeHome,0,0,390,designHeight);
-   stand.pivot=new Vector2(.5f,1-(standTop+(standHeight+6)*.5f)/designHeight);
-   stand.anchoredPosition=new Vector2(195,-boothCenter)*unit;
-   stand.localScale=Vector3.one*boothScale;
-   MenuLayer(stand,"Bowling booth",FestivalMenuGraphic.Layer.Booth);
-   float pinBottom=standTop+standHeight*.63f;
-   var heroPins=new[]{MenuHeroPin(stand,"Purple hero pin","menu-pin-purple",94,pinBottom,65,88),MenuHeroPin(stand,"Cyan hero pin","menu-pin-cyan",160,pinBottom,70,95),MenuHeroPin(stand,"Pink hero pin","menu-pin-pink",241,pinBottom,65,88)};
-   MenuLayer(stand,"Lighted booth roof",FestivalMenuGraphic.Layer.Roof);
+   float boothStart=logoY+125,boothEnd=playY-8;
+   var stand=NRect("Home bowling stand",nativeHome,0,boothStart,390,Mathf.Max(1,boothEnd-boothStart));
+   var boothImage=stand.gameObject.AddComponent<RawImage>();
+   boothImage.raycastTarget=false;
+   var plaqueRim=NPanel("Current level rim",stand,0,0,1,1,"C58C5B");
+   var plaqueSurface=NPanel("Current level surface",stand,0,0,1,1,"FCE4AD");
+   shownHomeLevel=-1;homeLevelLabel=NText("Home current level",stand,0,0,1,1,"",13,"654366");
+   stand.gameObject.AddComponent<FestivalHomeBooth>().Configure(game,boothImage,plaqueRim,plaqueSurface,homeLevelLabel);
    float logoCenter=logoY+45;
    var logo=HomeTitle=MenuGroup("Home title group",195,logoCenter,.84f);
    float titleShift=logoCenter+SplashStrike.OpeningP.y;
@@ -110,9 +97,6 @@ namespace PinPop {
    for(int i=0;i<3;i++)
     NIcon("Logo star "+i,logo,155+i*32,263+titleShift,15,CrispIcon.Kind.Sparkle,"FFD78B");
    BuildHeaderWallet("home",nativeHome);BuildHeaderSettings("home","homeSettings",nativeHome);
-   NPanel("Current level rim",stand,127,standTop+standHeight*.83f,136,30,"C58C5B",10);
-   NPanel("Current level surface",stand,130,standTop+standHeight*.835f,130,25,"FCE4AD",9);
-   shownHomeLevel=-1;homeLevelLabel=NText("Home current level",stand,132,standTop+standHeight*.835f,126,25,"",13,"654366");
    var play=ReplaceButton("home","play",nativeHome,80,playY,230,60,"PLAY","F4B65D");
    nativeHome.Find("PLAY shadow").gameObject.SetActive(false);
    var artwork=(RectTransform)play.targetGraphic.transform;((CrispShape)play.targetGraphic).Radius=18*unit;
@@ -121,7 +105,7 @@ namespace PinPop {
    var label=play.GetComponentInChildren<Text>();label.fontSize=Mathf.RoundToInt(25*unit);
    ReplaceButton("home","homeShop",nativeHome,81,nav,107,38,"STORE","4A3B58",CrispIcon.Kind.Shop);
    ReplaceButton("home","homeTab",nativeHome,202,nav,107,38,"MAP","4A3B58",CrispIcon.Kind.Map);
-   var motion=nativeHome.gameObject.AddComponent<FestivalHomeMotion>();motion.Configure(game,null,play.GetComponent<RectTransform>(),heroPins);
+   var motion=nativeHome.gameObject.AddComponent<FestivalHomeMotion>();motion.Configure(game,play.GetComponent<RectTransform>());
   }
   void BuildNativeGame(){
    NativeField("game/level",nativeGame,83,safeTop+1,224,29,18,"FFF1D5");
@@ -186,7 +170,6 @@ namespace PinPop {
    helperChevron.rectTransform.anchoredPosition=new Vector2(33,-22)*(unit*scale);
    helperRail=NRect("Helper rail",helperTools,0,step,hitSize,4*step);
    helperFade=helperRail.gameObject.AddComponent<CanvasGroup>();
-   string[] iconColors={"EFACDA","FFE29B","A6E2EC","E2DBFF"};
    for(int i=0;i<boosterButtons.Length;i++){
     int id=i;
     var button=NButton("BOOSTER_"+id,helperRail,5,id*step+5,44,44,"",()=>{
@@ -195,9 +178,9 @@ namespace PinPop {
     },"35556A");
     boosterButtons[id]=button;
     var artwork=button.targetGraphic.transform;
-    NIcon("Helper symbol "+id,artwork,9,7,24,(CrispIcon.Kind)id,iconColors[id]);
-    NPanel("Helper stock badge "+id,artwork,20,28,22,14,"26374F",5);
-    boosterCounts[id]=NText("Booster stock "+id,artwork,20,28,22,14,"",9,"FFE5A3");
+    CrispUI.HelperIcon("Helper symbol "+id,artwork,7*unit,4*unit,28*unit,id);
+    var badge=helperStockBadges[id]=NPanel("Helper stock badge "+id,artwork,14,28,28,14,"26374F",6);
+    boosterCounts[id]=NText("Booster stock "+id,badge.transform,1,0,26,14,"",10,"FFF0CC");
    }
    SetHelperMenu(false);
   }
@@ -261,7 +244,10 @@ namespace PinPop {
    for(int i=0;i<boosterButtons.Length;i++){
     if(adventure.HelpersReady&&shownStock[i]!=adventure.BoosterStock(i)){
      shownStock[i]=adventure.BoosterStock(i);
-     boosterCounts[i].text="×"+shownStock[i];
+     bool empty=shownStock[i]==0;
+     helperStockBadges[i].color=Art.Hex(empty?"FFD15B":"26374F");
+     boosterCounts[i].color=Art.Hex(empty?"482637":"FFF0CC");
+     boosterCounts[i].text=empty?"+":"×"+shownStock[i];
     }
     boosterButtons[i].interactable=canUse;
    }

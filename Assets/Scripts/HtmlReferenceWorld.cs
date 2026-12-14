@@ -12,12 +12,19 @@ namespace PinPop {
   [Serializable] class Node{public string name;public int parent,geometry;public int[] materials;public float[] position,rotation,scale;public bool castShadow,receiveShadow;}
   public Func<bool> ReducedMotion;public Transform Table {get;private set;} public Transform Cart {get;private set;}
   Transform wheel;readonly System.Collections.Generic.List<Transform> cabins=new System.Collections.Generic.List<Transform>(); float clock;Material plaque;WorldLevelPlaque levelPlaque;
+  GameObject tableShadow;
+  Mesh tableShadowMesh;
+  Material tableShadowMaterial;
+  Texture2D tableShadowTexture;
+  readonly System.Collections.Generic.List<GameObject> backgroundTents=new();
   readonly System.Collections.Generic.Dictionary<Material,Material> duskTerrain=new System.Collections.Generic.Dictionary<Material,Material>();
   public void Build(){
    var asset=Resources.Load<GameObject>("Prepared/World");
    if(asset==null)throw new InvalidOperationException("Prepared world is missing. Run PinPop/Prepare production assets before building.");
    var world=Instantiate(asset,transform,false).GetComponent<PreparedWorld>();
+   foreach(Transform node in world.transform)if(node.name=="Festival tent")backgroundTents.Add(node.gameObject);
    Table=world.Table;Cart=world.Cart;wheel=world.Wheel;cabins.AddRange(world.Cabins);plaque=new Material(world.Plaque);levelPlaque=new WorldLevelPlaque(plaque,(Texture2D)world.Plaque.mainTexture);
+   ApplyTableFinish();
    foreach(var renderer in world.GetComponentsInChildren<MeshRenderer>(true)){
     var assigned=renderer.sharedMaterials;
     bool changed=false;
@@ -37,9 +44,53 @@ namespace PinPop {
     if(changed)renderer.sharedMaterials=assigned;
    }
   }
+  void ApplyTableFinish(){
+   var finish=new MaterialPropertyBlock();
+   foreach(var renderer in Table.GetComponentsInChildren<MeshRenderer>()){
+    var material=renderer.sharedMaterial;
+    var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
+    if(material==null||mesh.bounds.size.x<BowlingLane.HalfWidth*2)continue;
+    renderer.GetPropertyBlock(finish);
+    finish.SetFloat("_TableFinish",material.mainTexture!=null?1:2);
+    renderer.SetPropertyBlock(finish);
+   }
+
+   // Keep the ambient shadow on the meadow, outside the table's physical bounds hierarchy.
+   float halfLength=(BowlingLane.Back-BowlingLane.Front)*.5f;
+   const float padding=.85f;
+   float xMax=BowlingLane.HalfWidth+padding,zMax=halfLength+padding;
+   const int w=96,h=144;
+   var pixels=new Color32[w*h];
+   var core=new Vector2(BowlingLane.HalfWidth-.28f,halfLength-.28f);
+   for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+    float dx=Mathf.Abs(Mathf.Lerp(-xMax,xMax,x/(float)(w-1)))-core.x;
+    float dz=Mathf.Abs(Mathf.Lerp(-zMax,zMax,y/(float)(h-1)))-core.y;
+    float distance=new Vector2(Mathf.Max(dx,0),Mathf.Max(dz,0)).magnitude+Mathf.Min(Mathf.Max(dx,dz),0)-.35f;
+    float fade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.32f,.73f,distance));
+    pixels[y*w+x]=new Color32(39,43,36,(byte)Mathf.RoundToInt(59*(1-fade)));
+   }
+   tableShadowTexture=new Texture2D(w,h,TextureFormat.RGBA32,false){name="Soft table shadow",wrapMode=TextureWrapMode.Clamp};
+   tableShadowTexture.SetPixels32(pixels);tableShadowTexture.Apply(false,true);
+   tableShadowMaterial=new Material(Shader.Find("PinPop/HTML Unlit")){name="Table ambient shadow",mainTexture=tableShadowTexture};
+   tableShadowMesh=new Mesh{name="Table shadow quad"};
+   tableShadowMesh.vertices=new[]{new Vector3(-xMax,0,-zMax),new Vector3(xMax,0,-zMax),new Vector3(xMax,0,zMax),new Vector3(-xMax,0,zMax)};
+   tableShadowMesh.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};
+   tableShadowMesh.triangles=new[]{0,2,1,0,3,2};
+   tableShadow=new GameObject("Table ambient shadow");
+   tableShadow.transform.SetParent(Table.parent,false);
+   tableShadow.transform.position=new Vector3(.18f,BowlingLane.GrassHeight+.012f,(BowlingLane.Back+BowlingLane.Front)*.5f+.15f);
+   tableShadow.AddComponent<MeshFilter>().sharedMesh=tableShadowMesh;
+   var shadow=tableShadow.AddComponent<MeshRenderer>();
+   shadow.sharedMaterial=tableShadowMaterial;
+   shadow.shadowCastingMode=ShadowCastingMode.Off;
+   shadow.receiveShadows=false;
+  }
   void OnDestroy(){
    foreach(var material in duskTerrain.Values)Destroy(material);
    if(plaque!=null)Destroy(plaque);
+   if(tableShadowMaterial!=null)Destroy(tableShadowMaterial);
+   if(tableShadowTexture!=null)Destroy(tableShadowTexture);
+   if(tableShadowMesh!=null)Destroy(tableShadowMesh);
    levelPlaque?.Dispose();
   }
 #if UNITY_EDITOR
@@ -69,8 +120,16 @@ namespace PinPop {
    var prepared=gameObject.AddComponent<PreparedWorld>();prepared.Table=Table;prepared.Cart=Cart;prepared.Wheel=wheel;prepared.Cabins=cabins.ToArray();prepared.Plaque=plaque;return prepared;
   }
 #endif
-  public void SetHome(bool home){Table.gameObject.SetActive(!home);Cart.gameObject.SetActive(home);}
+  public void SetHome(bool home){
+   Table.gameObject.SetActive(!home);
+   if(tableShadow!=null)tableShadow.SetActive(!home);
+   Cart.gameObject.SetActive(home);
+   foreach(var tent in backgroundTents)tent.SetActive(home);
+  }
   public void SetLevel(int value)=>levelPlaque?.SetLevel(value,GameLocalization.Turkish);
-  void Update(){if(ReducedMotion?.Invoke()==true){if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,.12f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.identity;return;}clock+=Time.unscaledDeltaTime;if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,clock*.035f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.Euler(0,-Mathf.Sin(clock*.22f)*.018f*Mathf.Rad2Deg,0);}
+  void Update(){
+   if(ReducedMotion?.Invoke()==true){if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,.12f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.identity;return;}
+   clock+=Time.unscaledDeltaTime;if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,0,clock*.035f*Mathf.Rad2Deg);foreach(var cabin in cabins)cabin.localRotation=Quaternion.Inverse(wheel.localRotation);if(Cart!=null)Cart.localRotation=Quaternion.Euler(0,-Mathf.Sin(clock*.22f)*.018f*Mathf.Rad2Deg,0);
+  }
  }
 }

@@ -1,9 +1,53 @@
 using UnityEngine;
-namespace PinPop {
- public sealed class HtmlImpactRing:MonoBehaviour {
-  Material material;float age,duration;Color color;
-  public void Build(Color tint,float seconds){color=tint;duration=seconds;material=new Material(Shader.Find("Sprites/Default"));Art.LandingRing(transform,"Impact ring",.286f,.314f,material,0);}
-  void Update(){age+=Time.unscaledDeltaTime;float p=age/.38f;transform.localScale=Vector3.one*(1+p*2.5f);material.color=new Color(color.r,color.g,color.b,Mathf.Max(0,(duration-age)/.38f*.4f));if(age>=duration)Destroy(gameObject);}
-  void OnDestroy(){if(material!=null)Destroy(material);}
- }
+
+namespace PinPop
+{
+    public sealed class HtmlImpactRing : MonoBehaviour
+    {
+        MeshRenderer rim, glint;
+        MaterialPropertyBlock properties;
+        Color tint;
+        float age;
+        bool matching;
+
+        public void Build(Color color, bool isMatch)
+        {
+            tint = color;
+            matching = isMatch;
+            properties = new MaterialPropertyBlock();
+            rim = Art.LandingRing(transform, "Impact rim", .253f, .32f, Art.SpriteMaterial, 0);
+            if (matching)
+                glint = Art.LandingRing(transform, "Impact glint", .15f, .185f, Art.SpriteMaterial, .002f);
+            ShowFrame(0);
+        }
+
+        void Update()
+        {
+            age += Time.unscaledDeltaTime;
+            float progress = age / (matching ? .36f : .20f);
+            if (progress >= 1)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            ShowFrame(progress);
+        }
+
+        void ShowFrame(float progress)
+        {
+            float remaining = 1 - progress;
+            float spread = 1 - remaining * remaining;
+            transform.localScale = Vector3.one * (matching ? .95f + spread * 2.25f : .63f + spread * 1.1f);
+            SetTint(rim, Color.Lerp(tint, Color.white, .20f), remaining * (matching ? .88f : .58f));
+            if (glint != null)
+                SetTint(glint, Color.Lerp(tint, Color.white, .76f), remaining * remaining * .91f);
+        }
+
+        void SetTint(Renderer target, Color color, float opacity)
+        {
+            color.a = opacity;
+            properties.SetColor("_Color", color);
+            target.SetPropertyBlock(properties);
+        }
+    }
 }

@@ -102,8 +102,16 @@ namespace PinPop
                 var cart=cartStage.Find("Festival cart");
                 var ball=cartStage.Find("Delivery ball");
                 Check(art.GetComponentInChildren<FestivalCartTransition>()!=null&&cart.Find("Suspended cart body/Cargo tray")!=null
-                    && GameObject.Find("Delivered pin")==null,
-                    "Level-to-level travel starts with cargo and an empty tabletop");
+                    && GameObject.Find("Delivered pin")==null&&cartStage.Find("Table(Clone)")==null,
+                    "Level-to-level travel starts with cargo and no tabletop");
+                var meadow=cartStage.Find("Meadow").GetComponent<Renderer>();
+                Check(Mathf.Abs(meadow.bounds.max.y-cartStage.position.y)<.001f,"Transition meadow meets the subjects at ground level");
+                var scenery=cartStage.Find("Festival arrival scenery");
+                Check(scenery.Find("Rose festival stand")!=null&&scenery.Find("Teal festival stand")!=null
+                    && scenery.Find("Festival entry path")!=null&&scenery.GetComponentsInChildren<Collider>().Length==0,
+                    "Both stands and the entrance path are render-only decor");
+                var pennants=scenery.Find("Festival pennants").GetComponent<MeshFilter>().sharedMesh;
+                var parkedFlags=pennants.vertices;
                 var chassis=cart.Find("Suspended cart body");
                 var canopy=chassis.Find("Cart canopy");
                 while(art.Progress<.268f)yield return null;
@@ -114,11 +122,19 @@ namespace PinPop
                 Check(GameObject.Find("Festival cart dust")!=null,"The parked cart has a dust effect");
                 Capture("transition-cart-stops.png",390,844);
                 while(art.Progress<.49f)yield return null;
+                var flutteredFlags=pennants.vertices;
+                bool seamsFixed=true,tipsMoved=false;
+                for(int i=0;i<parkedFlags.Length;i+=3)
+                {
+                    seamsFixed&=parkedFlags[i]==flutteredFlags[i]&&parkedFlags[i+1]==flutteredFlags[i+1];
+                    tipsMoved|=(parkedFlags[i+2]-flutteredFlags[i+2]).sqrMagnitude>.0001f;
+                }
+                Check(seamsFixed&&tipsMoved,"Festival pennants flutter with their sewn edges fixed");
                 Check(Quaternion.Angle(chassis.localRotation,Quaternion.identity)<.01f
                     && Quaternion.Angle(canopy.localRotation,Quaternion.identity)<.01f,"Cart and canopy settle before the ball stops");
                 float radius=ball.Find("Polished bowling ball").localScale.y*.5f;
                 Check(Mathf.Abs(ball.localPosition.y-radius)<.01f&&ball.localPosition.z<0&&cart.localPosition==parkedPosition,
-                    "The ball drops from the parked cart and rolls in contact with the deck");
+                    "The ball drops from the parked cart and rolls in contact with the meadow");
                 Capture("transition-cart-rolls.png",390,844);
                 float beforeResize=art.Progress;Screen.SetResolution(320,740,false);yield return new WaitForSecondsRealtime(.2f);
                 Check(FindFirstObjectByType<BowlingTransition>().Progress>=beforeResize,"Resizing preserves loading animation progress");CheckGraphicRaycasts(FindFirstObjectByType<BowlingTransition>(),false);
@@ -437,7 +453,7 @@ namespace PinPop
             Check(!game.IsPositioning&&game.PullPower>.7f&&game.LaunchPosition.x==2,"Pull gesture charges shot without moving selected ball");
             Check(Mathf.Abs(game.PreviewRoll.Point.x-2)<.01f,"Aim preview starts from moved launch position");game.PointerUp();var ball=FindFirstObjectByType<BowlingBall>();
             Check(game.Moves==moves-1&&ball!=null&&Mathf.Abs(ball.transform.position.x-2)<.01f&&Mathf.Abs(ball.transform.position.z-PinPopGame.Launch.z)<.01f,"Released shot uses selected front-edge position and one move");
-            Check(!game.SetLaunchX(-2),"Position cannot change while a shot resolves");
+            Check(!game.SetLaunchX(-2),"Position cannot change before the next ball appears");
             game.LoadLevel(0);game.SetMenu(false);game.Hud.ShowGame();yield return new WaitForSecondsRealtime(.2f);
             var weakAnchor=(Vector2)game.Camera.WorldToScreenPoint(game.LaunchPosition);
             int weakMoves=game.Moves;
@@ -450,8 +466,15 @@ namespace PinPop
             game.BeginPullForVerification(weakAnchor);game.UpdatePull(weakAnchor+Vector2.down);
             float weakPower=game.PullPower;
             game.PointerUp();
+            Check(weakPower>0&&weakPower<.10f&&!game.Busy&&game.Moves==weakMoves,"A weak pull cancels without spending a move");
+            var straightAhead=game.LaunchPosition+Vector3.forward*10;
+            Check(!game.Shoot(straightAhead,.10f)&&game.Moves==weakMoves,"A shot at exactly ten percent is rejected");
+            game.BeginPullForVerification(weakAnchor);
+            game.UpdatePull(weakAnchor+Vector2.down*(.16f*140*game.Camera.pixelHeight/1000));
+            weakPower=game.PullPower;
+            game.PointerUp();
             ball=FindFirstObjectByType<BowlingBall>();
-            Check(ball!=null&&weakPower>0&&weakPower<.08f&&Mathf.Approximately(game.LastShotPower,weakPower)&&game.Moves==weakMoves-1,"A one-pixel pull launches exactly one weak shot");
+            Check(ball!=null&&Mathf.Approximately(game.LastShotPower,weakPower)&&game.Moves==weakMoves-1,"A pull above the threshold launches exactly one shot");
             yield return new WaitForFixedUpdate();yield return new WaitForFixedUpdate();
             Check(ball!=null&&ball.GetComponent<Rigidbody>().position.z>PinPopGame.Launch.z,"The weak shot advances under real physics");
 
@@ -651,7 +674,7 @@ namespace PinPop
             yield return new WaitForSecondsRealtime(.18f);
             Check(PinPopSplash.Visible&&PinPopSplash.Instance.Ready,"Startup shows branded splash while prepared menu stays behind it");Check(game.InMenu&&game.Hud.HomeVisible,"Startup prepares home without launching a level");
             Check(GameObject.Find("Splash logo pin").GetComponent<UnityEngine.UI.Image>().sprite==FestivalArt.Sprite("menu-pin-pink"),"Splash uses the HTML wordmark and pin");
-            Check(GameObject.Find("Splash subtitle")!=null&&PinPopSplash.Instance.GetComponentInChildren<BowlingTransition>()==null,"Splash has its own subtitle and no level animation");Check(GameObject.Find("Splash loading fill").GetComponent<RectTransform>().sizeDelta.x>=190,"Ready loading strip is filled");
+            Check(GameObject.Find("Splash subtitle")!=null&&PinPopSplash.Instance.GetComponentInChildren<BowlingTransition>()==null,"Splash has its own subtitle and no level animation");Check(PinPopSplash.Instance.ShownProgress>=.999f&&GameObject.Find("Splash loading fill")==null,"Spiral reaches ready without a loading strip");
             var pointer=new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current){position=PixelRect("PLAY").center};var hits=new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer,hits);Check(hits.Count>0&&hits[0].gameObject.name=="Startup blocker","Splash intercepts taps over the menu play button");var adventure=game.GetComponent<AdventureHUD>();adventure.ShowMap();Check(!adventure.ModalVisible,"Map cannot open while startup splash is active");Capture("splash-unity-opening.png");
             int coins=game.Coins,swaps=game.SwapCredits,level=game.Level;float started=Time.realtimeSinceStartup;bool continuousArtwork=true;while(PinPopSplash.Visible&&Time.realtimeSinceStartup-started<10){var splash=PinPopSplash.Instance;continuousArtwork&=splash.ArtworkOpacity>=.999f;yield return null;}Check(continuousArtwork,"Splash artwork remains visible through the menu reveal");
             Check(!PinPopSplash.Visible&&PinPopSplash.LastReadyDisplaySeconds>=PinPopSplash.MinimumDuration+PinPopSplash.FadeDuration-.04f,"Splash remains readable after setup and first ready frame, then fades out");Check(game.InMenu&&game.Hud.HomeVisible&&!adventure.ModalVisible,"Splash transitions automatically into home");Check(game.Coins==coins&&game.SwapCredits==swaps&&game.Level==level,"Splash preserves wallet, swap inventory and current level");Capture("splash-unity-home.png");
@@ -778,7 +801,18 @@ namespace PinPop
             while(rolling!=null&&!rolling.IsDespawning&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(rolling!=null&&rolling.IsDespawning&&!rolling.HasReachedGrass,"A slow ball settles promptly after an impact");
             Check(game.MatchTray.Pending&&game.Busy&&GameObject.Find("Next bowling ball")!=null
-                && !game.Shoot(target.Body.position,1),"The next ball appears at fracture while tray resolution still guards the controls");
+                && !game.Shoot(target.Body.position,1),"Tray resolution blocks another shot even after the next ball appears");
+            int settlingMoves=game.Moves;
+            float startX=game.LaunchPosition.x;
+            var settlingAnchor=(Vector2)game.Camera.WorldToScreenPoint(game.LaunchPosition);
+            game.BeginPullForVerification(settlingAnchor);
+            game.UpdatePull(settlingAnchor+Vector2.down*(.14f*game.Camera.pixelHeight));
+            Check(game.IsPulling&&game.PullPower==0&&!game.AimVisible,"An early vertical drag cannot charge the next shot");
+            game.UpdatePull(settlingAnchor+Vector2.right*(.2f*game.Camera.pixelWidth));
+            Check(game.IsPositioning&&game.LaunchPosition.x>startX&&GameObject.Find("Next bowling ball").transform.position==game.LaunchPosition,
+                "The visible next ball can move sideways during tray resolution");
+            game.PointerUp();
+            Check(game.Busy&&game.Moves==settlingMoves,"Releasing early repositioning does not launch a shot");
             deadline=Time.realtimeSinceStartup+4;
             while(game.Busy&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(!game.Busy&&GameObject.Find("Next bowling ball")!=null,"Controls unlock after tray resolution without replacing the ready ball again");
@@ -953,7 +987,7 @@ namespace PinPop
             game.LoadLevel(0);yield return null;
             var leadPin=game.Pins[0];
             game.SetLaunchX(leadPin.transform.position.x);
-            game.Shoot(leadPin.transform.position,.08f);
+            game.Shoot(leadPin.transform.position,.12f);
             var slowBall=FindFirstObjectByType<BowlingBall>();
             var slowBody=slowBall.GetComponent<Rigidbody>();
             slowBody.linearVelocity=Vector3.forward*2.25f;

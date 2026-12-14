@@ -137,7 +137,7 @@ namespace PinPop
             }
             return g;
         }
-        public static void LandingRing(Transform parent, string name, float inner, float outer, Material material, float y)
+        public static MeshRenderer LandingRing(Transform parent, string name, float inner, float outer, Material material, float y)
         {
             var key=new Vector2(inner,outer);
             if(!ringMeshes.TryGetValue(key,out var mesh)||mesh==null){
@@ -147,6 +147,7 @@ namespace PinPop
             }
             var obj=new GameObject(name);obj.transform.SetParent(parent,false);obj.transform.localPosition=Vector3.up*y;obj.AddComponent<MeshFilter>().sharedMesh=mesh;
             var renderer=obj.AddComponent<MeshRenderer>(); renderer.sharedMaterial=material; renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off; renderer.receiveShadows=false;
+            return renderer;
         }
         static readonly Mesh[] pinContactHulls=new Mesh[3];
         public static MeshCollider PinContactHull(Transform parent,int section)
@@ -181,12 +182,67 @@ namespace PinPop
             if(blobMaterial==null){var tex=new Texture2D(128,128,TextureFormat.RGBA32,false);var pixels=new Color32[128*128];for(int y=0;y<128;y++)for(int x=0;x<128;x++){float r=Mathf.Clamp01((Vector2.Distance(new Vector2(x,y),new Vector2(64,64))-4)/60);float alpha=r<.45f?Mathf.Lerp(.33f,.13f,r/.45f):Mathf.Lerp(.13f,0,(r-.45f)/.55f);pixels[y*128+x]=new Color(42/255f,35/255f,26/255f,alpha);}tex.SetPixels32(pixels);tex.Apply();blobMaterial=new Material(Shader.Find("PinPop/HTML Unlit"));blobMaterial.mainTexture=tex;}
             var root=new GameObject("Soft contact shadow").transform;root.SetParent(parent,false);if(!blobMeshes.TryGetValue(radius,out var mesh)||mesh==null){mesh=new Mesh{name="PinPop shared shadow"};mesh.vertices=new[]{new Vector3(-radius,0,-radius),new Vector3(radius,0,-radius),new Vector3(radius,0,radius),new Vector3(-radius,0,radius)};mesh.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};mesh.triangles=new[]{0,2,1,0,3,2};blobMeshes[radius]=mesh;}root.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=root.gameObject.AddComponent<MeshRenderer>();renderer.sharedMaterial=blobMaterial;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;return root;
         }
-        public static void ImpactRing(Vector3 at,Color color,float duration){var root=new GameObject("HTML impact halo");root.transform.position=at;root.AddComponent<HtmlImpactRing>().Build(color,duration);}
-        public static void Burst(Vector3 at, Color color, int count = 18, bool confetti = false)
+        internal static Texture2D CreateDustTexture()
+        {
+            const int size = 32;
+            var texture = new Texture2D(size,size,TextureFormat.RGBA32,false) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[size*size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2((x+.5f)/size,(y+.5f)/size);
+                float body = 1-Mathf.Clamp01(Vector2.Distance(p,new Vector2(.47f,.5f))/.47f);
+                float billow = 1-Mathf.Clamp01(Vector2.Distance(p,new Vector2(.64f,.59f))/.32f);
+                pixels[y*size+x] = new Color32(255,255,255,(byte)(Mathf.Clamp01(body*body+billow*billow*.50f)*245));
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false,true);
+            return texture;
+        }
+
+        static Material grassDustMaterial;
+        internal static ParticleSystem CreateGrassDust(Transform parent)
+        {
+            if (grassDustMaterial == null)
+                grassDustMaterial = new Material(SpriteMaterial) { mainTexture = CreateDustTexture(), name = "Grass dust material" };
+            var root = new GameObject("Ball grass dust");
+            root.transform.SetParent(parent, false);
+            var system = root.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main;
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 24;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.24f, .42f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.16f, .26f);
+            var emission = system.emission;
+            emission.enabled = false;
+            var shape = system.shape;
+            shape.enabled = false;
+            var color = system.colorOverLifetime;
+            color.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+                new[] { new GradientAlphaKey(.75f, 0), new GradientAlphaKey(0, 1) });
+            color.color = gradient;
+            var renderer = system.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = grassDustMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            system.Play();
+            return system;
+        }
+
+        public static void ImpactRing(Vector3 at, Color color, bool matching)
+        {
+            var root = new GameObject(matching ? "Matching impact halo" : "Blocked impact halo");
+            root.transform.position = new Vector3(at.x, .035f, at.z);
+            root.AddComponent<HtmlImpactRing>().Build(color, matching);
+        }
+        public static void Burst(Vector3 at, Color color, int count = 18, bool confetti = false, float lifetime = .55f)
         {
             var root = new GameObject(confetti ? "Celebration confetti" : "Color burst"); root.transform.position = at;
             var ps = root.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var main = ps.main;
-            main.useUnscaledTime=true;main.simulationSpace=ParticleSystemSimulationSpace.World;main.startColor = color; main.startLifetime = confetti ? 2.5f : .55f; main.startSpeed = confetti ? 5 : 2.8f;
+            main.useUnscaledTime=true;main.simulationSpace=ParticleSystemSimulationSpace.World;main.startColor = color; main.startLifetime = confetti ? 2.5f : lifetime; main.startSpeed = confetti ? 5 : 2.8f;
             main.startSize = confetti ? .12f : .09f; main.gravityModifier = confetti ? .65f : .4f; main.loop = false; main.duration = .1f;
             var em = ps.emission; em.rateOverTime = 0; em.SetBursts(new[] { new ParticleSystem.Burst(0, (short)count) });
             var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = .12f;

@@ -26,12 +26,33 @@ namespace PinPop {
      PlayerPrefs.SetInt("Level",0);new PinPopEconomy(new EconomySave{coins=500,swaps=3,highestLevel=40}).Save();game.ReloadEconomy();var data=new AdventureSave{lessons=511};data.stock[id]=0;PlayerPrefs.SetString(PinPopAdventure.SaveKey,JsonUtility.ToJson(data));game.Adventure.Reload();Board(11);yield return null;
      int moves=game.Moves,attempt=game.AttemptId;
      if(id==2)game.MatchTray.Items.Add(new PinPopMatchTray.Item{Id=100,Color=1,Arrived=true,Presented=true,Age=1});
-     adventure.ShowBooster(id);yield return new WaitForSecondsRealtime(.15f);Click("BOOSTER_BUY");yield return null;
+     game.Hud.Refresh();
+     Click("TOGGLE_HELPERS");
+     yield return null;
+     Check(GameObject.Find("Booster stock "+id).GetComponent<Text>().text=="+","Empty rail badge shows purchase affordance: "+id);
+     Click("BOOSTER_"+id);yield return new WaitForSecondsRealtime(.15f);
+     Check(GameObject.Find("Helper rail")==null,"Opening a helper folds away the rail: "+id);
+     var popup=FindPopup("Custom");
+     string context=id+" / "+language+" / "+size;
+     Check(popup!=null,"Helper icon opens its purchase popup: "+context);
+     if(popup==null)continue;
+     popup.Settle();Canvas.ForceUpdateCanvases();
+     Rect walletBounds=Bounds(popup.WalletCoin);
+     Rect panelBounds=Bounds(popup.Content);
+     var buy=GameObject.Find("BOOSTER_BUY").GetComponent<Button>();
+     Rect buyBounds=Bounds(buy.targetGraphic.rectTransform);
+     InspectPurchaseCoins("Helper Buy / "+context);
+     Click("BOOSTER_BUY");yield return null;
      Check(adventure.ModalVisible&&game.Paused&&game.Adventure.Data.stock[id]==1&&game.Coins==500-AdventureRules.Prices[id],"Purchase leaves helper popup open with exactly one item: "+id+" / "+language+" / "+size);
      Check(GameObject.Find("BOOSTER_BUY")==null,"Purchased helper switches to the use panel: "+id);
+     var use=GameObject.Find("BOOSTER_USE").GetComponent<Button>();
+     Canvas.ForceUpdateCanvases();
+     Check(FindPopup("Custom")==popup&&Bounds(popup.WalletCoin)==walletBounds&&Bounds(popup.Content)==panelBounds
+      &&Bounds(use.targetGraphic.rectTransform)==buyBounds,"Helper purchase keeps the same wallet, panel and action bounds: "+context);
+     InspectPurchaseCoins("Helper Use / "+context);
+     if(language=="en"&&size.x==390)Capture("helper-use-"+id);
      if(id==0){
       PurchaseWallet(0);
-      var use=GameObject.Find("BOOSTER_USE").GetComponent<Button>();
       Check(!use.interactable&&use.GetComponentInChildren<Text>().text=="SELECT A COLOR","Owned color picker prompts for a color at zero balance");
       Click("COLOR_CHOICE_0");
       Check(use.interactable&&use.GetComponentInChildren<Text>().text=="USE","Selecting a color unlocks Use at zero balance");
@@ -40,6 +61,12 @@ namespace PinPop {
      Check(!adventure.ModalVisible&&!game.Paused&&GameObject.Find("ADVENTURE_CLOSE")==null,"Successful use closes helper popup and resumes gameplay: "+id);
      Check(game.Adventure.Data.stock[id]==0&&game.Coins==(id==0?0:500-AdventureRules.Prices[id])&&game.AttemptId==attempt&&game.Moves==moves+(id==3?3:0),"One purchased helper consumed once; no extra charge or turn reset: "+id);
      Check(id==0?game.Queue[0]==0:id==1?game.Adventure.RainbowArmed:id==2?game.Adventure.PocketColor==1:game.Moves==moves+3,"Requested helper effect applied: "+id);
+     if(id==1){
+      var ring=GameObject.Find("Next bowling ball").transform.Find("Rainbow ball ring");
+      Check(ring!=null&&ring.gameObject.activeInHierarchy&&ring.GetComponent<MeshFilter>().sharedMesh.colors.Length>0,
+       "Rainbow use displays a multicolor ring on the ready ball");
+      Check(string.IsNullOrEmpty(GameObject.Find("Toast")?.GetComponent<Text>().text),"Rainbow use adds no text overlay");
+     }
      // With no stock, even a stale/direct request must keep the modal paused.
      adventure.ShowBooster(id);yield return null;typeof(AdventureHUD).GetMethod("ApplyHelper",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(adventure,new object[]{id,0,100});
      Check(adventure.ModalVisible&&game.Paused&&game.Adventure.Data.stock[id]==0&&game.Moves==moves+(id==3?3:0),"Failed use leaves helper popup open without consuming resources: "+id);Click("ADVENTURE_CLOSE");Check(!adventure.ModalVisible&&!game.Paused,"Cross still cancels unused helper popup: "+id);

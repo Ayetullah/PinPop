@@ -9,7 +9,7 @@ public static class HomeMotionEditorReview {
   GameObject host=null,button=null;int checks=0;
   Action<bool,string> check=(value,message)=>{if(!value)throw new InvalidOperationException(message);checks++;};
   try{
-   host=new GameObject("Home motion editor verification");var game=host.AddComponent<PinPopGame>();var motion=host.AddComponent<FestivalHomeMotion>();button=new GameObject("PLAY",typeof(RectTransform));var rect=button.GetComponent<RectTransform>();motion.Configure(game,null,rect);
+   host=new GameObject("Home motion editor verification");var game=host.AddComponent<PinPopGame>();var motion=host.AddComponent<FestivalHomeMotion>();button=new GameObject("PLAY",typeof(RectTransform));var rect=button.GetComponent<RectTransform>();motion.Configure(game,rect);
    var update=typeof(FestivalHomeMotion).GetMethod("Update",BindingFlags.Instance|BindingFlags.NonPublic);var disable=typeof(FestivalHomeMotion).GetMethod("OnDisable",BindingFlags.Instance|BindingFlags.NonPublic);
    check(rect.GetComponent<CanvasGroup>()!=null,"Configure must bind Play group before Update");
    for(int cycle=0;cycle<6;cycle++){

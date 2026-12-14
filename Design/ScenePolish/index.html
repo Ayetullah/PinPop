@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PinPop · Oyun sahnesi</title>
+  <link rel="stylesheet" href="scene.css">
+  <script src="scene.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="controls" aria-labelledby="scene-title">
+      <header>
+        <p class="brand">PINPOP</p>
+        <h1 id="scene-title">Oyun sahnesi</h1>
+        <p>Tahta, lunapark ve vuruş efektlerini aynı sahnede karşılaştır.</p>
+      </header>
+      <fieldset>
+        <legend>Sahne görünümü</legend>
+        <label class="option">
+          <input type="radio" name="theme" value="wood" checked>
+          <i class="swatch wood" aria-hidden="true"></i>
+          <span><strong>Sıcak ahşap</strong><small>Ahşap damarı, ışıklı kenar ve yumuşak gölgeler</small></span>
+        </label>
+        <label class="option">
+          <input type="radio" name="theme" value="day">
+          <i class="swatch day" aria-hidden="true"></i>
+          <span><strong>Lunapark Kapısı</strong><small>Gün ışığı, köşelerde tenteler ve dalgalanan bayraklar</small></span>
+        </label>
+        <label class="option">
+          <input type="radio" name="theme" value="night">
+          <i class="swatch night" aria-hidden="true"></i>
+          <span><strong>Dönme Dolap</strong><small>Mor akşam tonları ve sıcak panayır ampulleri</small></span>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Efekti dene</legend>
+        <div class="actions">
+          <button type="button" data-shot="match">Aynı renge vur</button>
+          <button type="button" data-shot="bounce">Farklı renkten sek</button>
+          <button type="button" data-shot="grass">Çimene yuvarlan</button>
+        </div>
+      </fieldset>
+    </section>
+    <section class="preview" aria-label="Oyun ekranı önizlemesi">
+      <div class="comparison" aria-label="Görünümü karşılaştır">
+        <button type="button" id="concept" aria-pressed="true">Öneri</button>
+        <button type="button" id="original" aria-pressed="false">Mevcut</button>
+      </div>
+      <div class="screen">
+        <canvas id="scene" width="780" height="1688" aria-label="PinPop bowling tahtası önizlemesi"></canvas>
+        <img id="reference" src="../LevelTransitions/game-preview.png" alt="Mevcut PinPop oyun sahnesinin ekran görüntüsü" hidden>
+      </div>
+      <p id="effect-status" class="sr-only" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

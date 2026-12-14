@@ -14,11 +14,12 @@ namespace PinPop
     public interface IBowlingContactEvents
     {
         bool ShotRainbow { get; }
+        bool ReducedMotion { get; }
         int SelectedBall { get; }
         void PrepareShotColor(int color);
         void IgnoreStandingPins(Collider ball);
         void Impact(Vector3 point, int color, float power);
-        void BlockedImpact(PinTarget pin);
+        void BlockedImpact(PinTarget pin, Vector3 point);
     }
 
     public interface IMatchTrayState

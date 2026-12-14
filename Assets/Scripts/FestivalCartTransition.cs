@@ -30,6 +30,7 @@ namespace PinPop
         readonly Transform[] wheels = new Transform[4], cargo = new Transform[3], pins = new Transform[9];
         readonly List<Puff> puffs = new();
         Transform stage, cart, chassis, canopy, ball;
+        FestivalScenery scenery;
         Camera shot;
         RawImage image;
         RenderTexture target;
@@ -58,18 +59,16 @@ namespace PinPop
         {
             // Keep this set apart from gameplay and render it only through its own camera.
             stage = Group("Festival cart set", null, Vector3.right * 80);
-            var world = Resources.Load<GameObject>("Prepared/World").GetComponent<PreparedWorld>();
-            var table = Instantiate(world.Table, stage, false);
-            table.localPosition += Vector3.down * 1.25f;
-            table.gameObject.SetActive(true);
-            Box(stage, "Meadow", new Vector3(0,-1.4f,0), new Vector3(60,.3f,60), Art.Mat(Art.Hex("A2BB78"),0));
+            // The wheel contact patches, ball and delivered pins share the meadow at y=0.
+            Box(stage, "Meadow", new Vector3(0,-.15f,0), new Vector3(60,.3f,60), Art.Mat(Art.Hex("A2BB78"),0));
             for (int i = 0; i < 7; i++)
             {
                 var mat = Art.Mat(Art.Hex(i % 2 == 0 ? "96B473" : "AAC67F"), 0);
                 Art.Shape("Carnival hillside", PrimitiveType.Sphere,
-                    new Vector3((i-3)*3.8f,-1.3f,11+i%2*2),
+                    new Vector3((i-3)*3.8f,-.05f,11+i%2*2),
                     new Vector3(7,3.2f+i%3*.5f,4.4f), mat, stage);
             }
+            scenery = FestivalScenery.ForArrival(stage);
             BuildCart();
             for (int i = 0; i < pins.Length; i++) pins[i] = Pin("Delivered pin",stage,i/3);
             ball = Group("Delivery ball",stage,Vector3.zero);
@@ -180,6 +179,7 @@ namespace PinPop
                 pins[i].localScale = Vector3.one*Mathf.Lerp(CargoPinScale,DeliveredPinScale,travel);
                 pins[i].localRotation = Quaternion.Euler(0,0,arc*10);
             }
+            scenery.Sample(t);
             SampleDust(t);
         }
 
@@ -225,6 +225,7 @@ namespace PinPop
         void OnDestroy()
         {
             if (stage != null) Destroy(stage.gameObject);
+            scenery?.Dispose();
             if (dust != null) Destroy(dust);
             if (dustMaterial != null) Destroy(dustMaterial);
             if (dustTexture != null) Destroy(dustTexture);
@@ -305,15 +306,22 @@ namespace PinPop
                 if (i < 8)
                     puffs.Add(new Puff(CartStop+.014f+i*.004f,contact,drift*1.48f,.17f+i%3*.025f,.27f+i%3*.024f,.44f+i%4*.09f,true));
             }
-            for (int i = 0; i < 20; i++)
+            const int ballTrailCount = 5;
+            for (int i = 0; i < ballTrailCount; i++)
             {
-                float at = Mathf.Lerp(BallLand,.543f,i/19f);
+                float at = Mathf.Lerp(BallLand,.543f,i/(float)(ballTrailCount-1));
                 float z = BallZ(at);
-                float side = i%2==0 ? 1 : -1;
-                puffs.Add(new Puff(at,new Vector2(BallLaneX(z,ParkedX)+side*.12f,z+.22f),new Vector2(side*.24f,.28f),.76f,.14f,.18f));
+                float trailZ = z+BallRadius+.14f;
+                var origin = new Vector2(BallLaneX(trailZ,ParkedX),trailZ);
+                var behind = (origin-new Vector2(BallLaneX(z,ParkedX),z)).normalized;
+                puffs.Add(new Puff(at,origin,behind*.28f,.62f,.11f,.14f));
             }
             for (int i = 0; i < pins.Length; i++)
-                AddDustBurst(PinPositions[i],Departure(i)+DeliveryTime,8,.11f,.38f,.66f,.13f,.12f);
+            {
+                float angle = i*.77f;
+                var drift = new Vector2(Mathf.Cos(angle),Mathf.Sin(angle)*.62f);
+                puffs.Add(new Puff(Departure(i)+DeliveryTime,PinPositions[i]+drift*.11f,drift*.30f,.45f,.10f,.10f));
+            }
 
             var root = Group("Festival cart dust",stage,Vector3.zero);
             dust = new Mesh { name = "Festival cart dust billboards" };
@@ -334,22 +342,12 @@ namespace PinPop
             dust.triangles = indices;
             dust.bounds = new Bounds(Vector3.zero,new Vector3(14,5,12));
             root.gameObject.AddComponent<MeshFilter>().sharedMesh = dust;
-            dustTexture = CreateDustTexture();
+            dustTexture = Art.CreateDustTexture();
             dustMaterial = new Material(Art.SpriteMaterial) { mainTexture = dustTexture };
             var renderer = root.gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = dustMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-        }
-
-        void AddDustBurst(Vector2 point,float at,int count,float start,float drift,float width,float life,float lift)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                float angle = Mathf.PI*2*i/count;
-                var direction = new Vector2(Mathf.Cos(angle),Mathf.Sin(angle)*.62f);
-                puffs.Add(new Puff(at+i%4*.004f,point+direction*start,direction*drift,width*(.86f+i%3*.09f),life,lift));
-            }
         }
 
         void SampleDust(float t)
@@ -378,24 +376,6 @@ namespace PinPop
             }
             dust.SetVertices(dustVertices,0,dustVertices.Length,MeshUpdateFlags.DontRecalculateBounds);
             dust.SetColors(dustColors);
-        }
-
-        static Texture2D CreateDustTexture()
-        {
-            const int size = 32;
-            var texture = new Texture2D(size,size,TextureFormat.RGBA32,false) { wrapMode = TextureWrapMode.Clamp };
-            var pixels = new Color32[size*size];
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                var p = new Vector2((x+.5f)/size,(y+.5f)/size);
-                float body = 1-Mathf.Clamp01(Vector2.Distance(p,new Vector2(.47f,.5f))/.47f);
-                float billow = 1-Mathf.Clamp01(Vector2.Distance(p,new Vector2(.64f,.59f))/.32f);
-                pixels[y*size+x] = new Color32(255,255,255,(byte)(Mathf.Clamp01(body*body+billow*billow*.50f)*245));
-            }
-            texture.SetPixels32(pixels);
-            texture.Apply(false,true);
-            return texture;
         }
     }
 }

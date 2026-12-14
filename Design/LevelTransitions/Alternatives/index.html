@@ -47,24 +47,24 @@ input{width:100%;margin:0;accent-color:var(--gold)}output{font-size:12px;font-va
  <section aria-labelledby="title">
   <div class="brand" aria-label="PinPop"><img src="../../../Assets/Resources/StartupReference/logo-p.png" alt=""><img src="../../../Assets/Resources/StartupReference/menu-pin-pink.png" alt=""><img src="../../../Assets/Resources/StartupReference/logo-npop.png" alt=""></div>
   <h1 id="title">Bölüm geçişleri</h1>
-  <p>Bir fikir seçerek oynat. Zaman çubuğuyla yeni dubaların masaya yerleştiği anı incele.</p>
+  <p>Panayır arabası geçişini oynat veya diğer seçeneklerle karşılaştır.</p>
   <div class="options" aria-label="Geçiş seçenekleri">
-   <button type="button" class="option" data-mode="reset" aria-pressed="true"><span class="tile" style="--tint:#96516b"><img src="../../../Assets/Resources/StartupReference/menu-pin-pink.png" alt=""></span><span><strong>Masa Yeniden Kurulur</strong><small>Dubalar sırayla iner, son top yerini alır.</small></span><time>1,20 sn</time></button>
+   <button type="button" class="option" data-mode="reset" aria-pressed="false"><span class="tile" style="--tint:#96516b"><img src="../../../Assets/Resources/StartupReference/menu-pin-pink.png" alt=""></span><span><strong>Masa Yeniden Kurulur</strong><small>Dubalar sırayla iner, son top yerini alır.</small></span><time>1,20 sn</time></button>
    <button type="button" class="option" data-mode="ticket" aria-pressed="false"><span class="tile" style="--tint:#a27249"><img src="../../../Assets/Resources/MapArt/Icons/ticket.png" alt=""></span><span><strong>Festival Bileti</strong><small>Duba damgası yeni masayı açar.</small></span><time>1,30 sn</time></button>
-   <button type="button" class="option" data-mode="cart" aria-pressed="false"><span class="tile" style="--tint:#466c68"><img src="../../../Assets/Resources/MapArt/Icons/balloons.png" alt=""></span><span><strong>Panayır Arabası</strong><small>Araba topu getirir. Top durunca dubalar iner.</small></span><time>2,40 sn</time></button>
+   <button type="button" class="option" data-mode="cart" aria-pressed="true"><span class="tile" style="--tint:#466c68"><img src="../../../Assets/Resources/MapArt/Icons/balloons.png" alt=""></span><span><strong>Panayır Arabası</strong><small>Araba topu getirir. Top durunca dubalar iner.</small></span><time>2,40 sn</time></button>
    <button type="button" class="option" data-mode="wave" aria-pressed="false"><span class="tile" style="--tint:#64508c"><img src="../../../Assets/Resources/CarnivalUI/star.png" alt=""></span><span><strong>Renk Dalgası</strong><small>Işık masayı tarar, dubalar renk renk belirir.</small></span><time>1,15 sn</time></button>
   </div>
  </section>
  <section class="view" aria-label="Oynatılabilir 3D geçiş">
   <div class="screen">
-   <canvas aria-label="PinPop bowling masası"></canvas>
+   <canvas aria-label="PinPop geçiş sahnesi"></canvas>
    <div class="ticket" hidden aria-hidden="true">
     <div class="paper"></div><img class="ticket-mark" src="../../../Assets/Resources/MapArt/Icons/ticket.png" alt="">
     <div class="ticket-ring"></div><img class="ticket-ink" src="../../../Assets/Resources/PinIcons/pin-0.png" alt="">
    </div>
-   <div class="status" role="status">3D masa hazırlanıyor…</div>
+   <div class="status" role="status">3D sahne hazırlanıyor…</div>
   </div>
-  <div class="transport"><input id="time" aria-label="Animasyon zamanı" type="range" min="0" max="1200" value="410"><output for="time">0,41 sn</output></div>
+  <div class="transport"><input id="time" aria-label="Animasyon zamanı" type="range" min="0" max="2400" value="1050"><output for="time">1,05 sn</output></div>
   <div class="controls"><button type="button" class="main" id="play" disabled>▶ Oynat</button><button type="button" id="restart" disabled>Baştan oynat</button></div>
  </section>
 </main>

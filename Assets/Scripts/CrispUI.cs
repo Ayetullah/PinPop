@@ -37,6 +37,9 @@ namespace PinPop {
   public static CrispShape Panel(string name,Transform parent,float x,float y,float w,float h,Color color,float radius=12){var p=Rect(name,parent,x,y,w,h).gameObject.AddComponent<CrispShape>();p.color=color;p.Radius=radius;p.raycastTarget=false;return p;}
   public static Text Text(string name,Transform parent,float x,float y,float w,float h,string value,float size,Color color,bool bold=true){var t=Rect(name,parent,x,y,w,h).gameObject.AddComponent<CrispText>();t.font=bold?Bold:Regular;t.fontSize=Mathf.RoundToInt(size);t.text=value;t.color=color;t.alignment=TextAnchor.MiddleCenter;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;t.raycastTarget=false;return t;}
   public static CrispIcon Icon(string name,Transform parent,float x,float y,float w,float h,CrispIcon.Kind kind,Color color){var i=Rect(name,parent,x,y,w,h).gameObject.AddComponent<CrispIcon>();i.Symbol=kind;i.color=color;i.raycastTarget=false;return i;}
+  static readonly string[] HelperIconColors={"EFACDA","FFE29B","A6E2EC","E2DBFF"};
+  internal static CrispIcon HelperIcon(string name,Transform parent,float x,float y,float size,int id)
+   =>Icon(name,parent,x,y,size,size,(CrispIcon.Kind)id,Art.Hex(HelperIconColors[id]));
   public static Vector2 CoinHeaderOrigin(Rect app,Rect safeArea){
    float unit=app.width/390f;
    return new Vector2(Mathf.Max(app.xMin,safeArea.xMin)-app.xMin,Mathf.Max(12*unit,app.yMax-safeArea.yMax)+11*unit);

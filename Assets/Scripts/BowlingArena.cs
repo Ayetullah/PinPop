@@ -17,7 +17,7 @@ namespace PinPop
 
             Camera = new GameObject("Game camera").AddComponent<Camera>();
             Camera.enabled = cameraEnabled;
-            Camera.cullingMask &= ~FestivalCartTransition.LayerMask;
+            Camera.cullingMask &= ~(FestivalCartTransition.LayerMask | FestivalHomeBooth.LayerMask);
             Camera.tag = "MainCamera";
             Camera.nearClipPlane = .1f;
             Camera.farClipPlane = 150;
@@ -76,6 +76,7 @@ namespace PinPop
 
             var light=new GameObject("HTML sun").AddComponent<Light>();
             light.type=LightType.Directional;
+            light.cullingMask &= ~FestivalHomeBooth.LayerMask;
             light.intensity=1f;
             light.color=Art.Hex("FFDDB6");
             light.transform.rotation=Quaternion.LookRotation(new Vector3(9,-19,12));

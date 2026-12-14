@@ -24,72 +24,51 @@ namespace PinPop {
    var backdrop=GameObject.Find("Startup blocker").GetComponent<Image>();
    Check(splash.GetComponentInChildren<BowlingTransition>(true)==null,"Startup is independent from the bowling transition");
    var goldWordmark=GameObject.Find("Splash gold NPOP").GetComponent<Image>();
-   Check(logo.sprite==FestivalArt.Sprite("menu-pin-pink")&&goldWordmark.sprite==FestivalArt.Sprite("logo-npop")&&GameObject.Find("Splash gradient and bunting")!=null,"Startup uses the full golden wordmark, the pink pin and bunting");
+   Check(logo.sprite==FestivalArt.Sprite("menu-pin-pink")&&goldWordmark.sprite==FestivalArt.Sprite("logo-npop")&&GameObject.Find("Spiral dusk backdrop")!=null,"Startup uses the full golden wordmark on a dusk backdrop");
    Check(backdrop.color==Art.Hex(PinPopSplash.LaunchBackgroundHex),"First Unity frame uses the iOS launch color");
+   Check(GameObject.Find("Splash bowling table")==null&&GameObject.Find("Splash loading track")==null,
+    "Spiral startup uses no second stage or loading strip");
    var pink=logo.rectTransform;
-   var cyan=GameObject.Find("Splash cyan pin").GetComponent<RectTransform>();
-   var purple=GameObject.Find("Splash purple pin").GetComponent<RectTransform>();
-   var table=GameObject.Find("Splash bowling table").GetComponent<Image>();
-   Check(table.sprite==FestivalArt.Sprite("transition-table")&&
-     Vector2.Distance(table.rectTransform.anchoredPosition,new Vector2(195,-502.18f))<.15f&&
-     Vector2.Distance(table.rectTransform.sizeDelta,new Vector2(297.414f,193.698f))<.15f,
-     "Bowling table matches the HTML image and its layout at 390 × 844");
-   Check(MatchesPin(cyan,"menu-pin-cyan",new Vector2(156.624f,-486.23f))&&
-     Vector2.Distance(pink.anchoredPosition,new Vector2(195,-493.06f))<.15f&&
-     MatchesPin(purple,"menu-pin-purple",new Vector2(233.376f,-486.23f)),
-     "All three HTML pin images are centered independently from their tumble pivots");
    var ball=GameObject.Find("Splash bowling ball").GetComponent<RectTransform>();
-   float startBall=ball.anchoredPosition.x;
-   var captures=new HashSet<int>();float[] times={.04f,.62f,1.07f,1.38f,1.62f};
-   bool blocked=false,continuousArtwork=true,startHidden=false,revealed=false;
-   bool pinsFell=false,pinFlew=false,ballRolledRight=false,pinLanded=false,ballStopped=false,starsLit=false,ballStayedLow=true,wordmarkStayedVisible=true;
-   var star=GameObject.Find("Splash sparkle 1").GetComponent<RectTransform>();
+   var orbit=GameObject.Find("Splash spiral").GetComponent<CanvasGroup>();
+   var stage=GameObject.Find("Splash spiral").GetComponent<SplashSpiralTrail>();
    var openingP=GameObject.Find("Splash first gold P").GetComponent<RectTransform>();
-   var sceneArt=GameObject.Find("Splash bowling scene").GetComponent<CanvasGroup>();
-   var flags=GameObject.Find("Splash bunting flags").GetComponent<CanvasRenderer>();
-   flags.GetComponent<SplashBuntingGraphic>().Sample(0);
-   Canvas.ForceUpdateCanvases();
-   var flagsAtRest=flags.GetMesh().vertices;
-   bool flagsChecked=false,flagsMovedAfterLanding=false;
-   Vector3[] flagsAfterLanding=null;
-   bool coverMidpoint=false,wordmarkAligned=false,sceneClearedBeforeReveal=true;
+   var captures=new HashSet<int>();float[] times={.04f,.29f,.58f,.80f,PinPopSplash.AnimationDuration};
+   var initialPin=pink.anchoredPosition;
+   bool blocked=false,left=false,right=false,belowWordmark=true,artVisible=true,ballCleared=true;
+   bool coverMidpoint=false,wordmarkAligned=false,curveRendered=false,readyReached=false,oneWordmark=true;
+   int directionChanges=0;
+   bool hasSample=false;
+   float lastX=0, direction=0;
    int coins=-1,swaps=-1,level=-1;
    while(PinPopSplash.Visible&&Time.realtimeSinceStartup-start<25){
-    splash=PinPopSplash.Instance;continuousArtwork&=splash.ArtworkOpacity>=.999f;
-    bool pinSeated=Vector2.Distance(pink.anchoredPosition,SplashStrike.OpeningI)<.01f;
-    startHidden|=splash.AnimationSeconds<=.16f&&!pinSeated&&goldWordmark.isActiveAndEnabled;
-    revealed|=splash.AnimationSeconds>=PinPopSplash.AnimationDuration&&splash.ShownProgress>=.999f;
-    pinsFell|=Mathf.DeltaAngle(0,cyan.localEulerAngles.z)>62&&Mathf.DeltaAngle(0,purple.localEulerAngles.z)<-62;
-    pinFlew|=pink.anchoredPosition.y>-410&&!pinSeated;
-    ballRolledRight|=ball.anchoredPosition.x>startBall+150;
-    pinLanded|=pinSeated;
-    ballStopped|=Vector2.Distance(ball.anchoredPosition,SplashStrike.BallRest)<.01f;
-    starsLit|=pinSeated&&star.localScale.x>1.05f;
-    ballStayedLow&=ball.anchoredPosition.y<-445;
-    wordmarkStayedVisible&=goldWordmark.isActiveAndEnabled&&goldWordmark.color.a>.99f;
-    for(int i=0;i<times.Length;i++)if(splash.AnimationSeconds>=times[i]&&!captures.Contains(i)){Capture("motion-"+i,splash.SplashCamera);captures.Add(i);}
-    if(!flagsChecked&&splash.AnimationSeconds>=.50f){
-     Canvas.ForceUpdateCanvases();
-     var moved=flags.GetMesh().vertices;
-     bool anchorsFixed=flagsAtRest.Length==59&&moved.Length==59;
-     for(int i=0;i<4&&anchorsFixed;i++)anchorsFixed=flagsAtRest[i]==moved[i];
-     for(int i=4;i<moved.Length&&anchorsFixed;i+=5)
-      anchorsFixed=flagsAtRest[i]==moved[i]&&flagsAtRest[i+1]==moved[i+1];
-     Check(anchorsFixed&&Vector3.Distance(flagsAtRest[8],moved[8])>2&&
-      Vector3.Distance(moved[8]-flagsAtRest[8],moved[13]-flagsAtRest[13])>1,
-      "Bunting flutters at staggered angles while the rope and sewn edges stay fixed");
-     flagsChecked=true;
+    splash=PinPopSplash.Instance;
+    if(orbit.alpha>.03f){
+     float ballX=ball.anchoredPosition.x;
+     left|=ballX<120;right|=ballX>270;
+     belowWordmark&=ball.anchoredPosition.y+ball.rect.height*.5f<-425;
+     if(hasSample&&Mathf.Abs(ballX-lastX)>.1f){
+      float nextDirection=Mathf.Sign(ballX-lastX);
+      if(direction!=0&&nextDirection!=direction)directionChanges++;
+      direction=nextDirection;
+     }
+     hasSample=true;lastX=ballX;
     }
-    if(splash.AnimationFinished&&!splash.Ready&&!flagsMovedAfterLanding){
-     Canvas.ForceUpdateCanvases();
-     var settledFlags=flags.GetMesh().vertices;
-     if(flagsAfterLanding==null)flagsAfterLanding=settledFlags;
-     else for(int i=8;i<settledFlags.Length;i+=5)
-      flagsMovedAfterLanding|=Vector3.Distance(settledFlags[i],flagsAfterLanding[i])>.03f;
+    artVisible&=splash.ArtworkOpacity>=.999f&&goldWordmark.isActiveAndEnabled;
+    oneWordmark&=pink.anchoredPosition==initialPin;
+    if(splash.AnimationFinished)ballCleared&=orbit.alpha<.001f;
+    readyReached|=splash.Ready&&splash.ShownProgress>=.999f;
+    for(int i=0;i<times.Length;i++)if(splash.AnimationSeconds>=times[i]&&captures.Add(i)){
+     Capture("motion-"+i,splash.SplashCamera);
+     curveRendered|=orbit.alpha>.2f&&stage.canvasRenderer.GetMesh().vertexCount>0;
     }
     var game=FindFirstObjectByType<PinPopGame>();
-    if(splash.CoverOpacity<.999f)sceneClearedBeforeReveal&=sceneArt.alpha<.001f;
-    if(splash.CoverOpacity>.20f&&splash.CoverOpacity<.55f)coverMidpoint=true;
+    if(splash.CoverOpacity<.999f)ballCleared&=orbit.alpha<.001f;
+    if(splash.CoverOpacity>.20f&&splash.CoverOpacity<.55f){
+     coverMidpoint=true;
+     var menuTitle=game.GetComponent<HtmlReferenceHUD>().HomeTitle.GetComponent<CanvasGroup>();
+     oneWordmark&=menuTitle!=null&&menuTitle.alpha<.001f;
+    }
     if(game!=null&&game.Initialized&&splash.CoverOpacity>.001f&&splash.CoverOpacity<.06f){
      var menuP=game.GetComponent<HtmlReferenceHUD>().HomeTitle.Find("Logo P").GetComponent<RectTransform>();
      Vector2 a=RectTransformUtility.WorldToScreenPoint(splash.SplashCamera,openingP.TransformPoint(openingP.rect.center));
@@ -103,14 +82,13 @@ namespace PinPop {
     }
     yield return null;
    }
-   Check(startHidden&&revealed,"First frame shows the gold O and empty I slot, and the progress bar reaches full");
-   Check(pinsFell&&ballRolledRight&&ballStopped&&ballStayedLow,"The ball hits the pins and comes to rest on the table");
-   Check(pinFlew&&pinLanded&&starsLit,"The pink pin lands at I and the stars light up");
-   Check(flagsChecked,"Bunting animation was sampled during the opening");
-   Check(flagsMovedAfterLanding,"Flags still flutter after the bowling action ends and the menu is loading");
-   Check(wordmarkStayedVisible,"The same gold O remains visible throughout the opening");
-   Check(coverMidpoint&&wordmarkAligned&&sceneClearedBeforeReveal,"The scene fades before the cover and the wordmark reaches its menu position before the handoff");
-   Check(captures.Count==times.Length,"Opening, roll, impact, flight and landing all render");Check(continuousArtwork,"Opening artwork remains visible throughout the crossfade");Check(!PinPopSplash.Visible,"Opening automatically completes instead of waiting for a replay button");
+   Check(left&&right&&belowWordmark&&directionChanges<=1&&curveRendered,
+    "The ball traces one visible curve beneath the wordmark");
+   Check(ballCleared&&readyReached,"The ball and curve disappear before the ready handoff");
+   Check(oneWordmark&&artVisible,"The same full wordmark stays visible, with no second logo during the fade");
+   Check(coverMidpoint&&wordmarkAligned,"The spiral wordmark reaches the menu position before handoff");
+   Check(captures.Count==times.Length,"The start, curved roll and settled logo all render");
+   Check(!PinPopSplash.Visible,"Opening completes automatically");
    Check(PinPopSplash.LastDisplaySeconds>=PinPopSplash.AnimationDuration,"Whole reference animation is shown");
    var current=FindFirstObjectByType<PinPopGame>();Check(current!=null&&current.Initialized&&current.InMenu&&current.Hud.HomeVisible,"Prepared main menu is visible after opening");Check(current.Coins==coins&&current.SwapCredits==swaps&&current.Level==level,"Opening preserves wallet, swaps and level");
    var livePlay=GameObject.Find("PLAY");bool playStayedVisible=livePlay!=null;float revealStart=Time.realtimeSinceStartup;
@@ -123,23 +101,19 @@ namespace PinPop {
     Capture("layout-"+size.x,preview.SplashCamera);Canvas.ForceUpdateCanvases();var rect=preview.transform.Find("Startup canvas/Startup artwork").GetComponent<RectTransform>();var corners=new Vector3[4];rect.GetWorldCorners(corners);Vector2 a=RectTransformUtility.WorldToScreenPoint(preview.SplashCamera,corners[0]),b=RectTransformUtility.WorldToScreenPoint(preview.SplashCamera,corners[2]);
     Check(Mathf.Abs((b.x-a.x)/(b.y-a.y)-SplashStrike.Width/SplashStrike.Height)<.001f,"Reference artwork keeps its aspect: "+size);
     var canvas=(RectTransform)rect.parent;
-    var background=(RectTransform)canvas.Find("Splash gradient and bunting");
+    var background=(RectTransform)canvas.Find("Spiral dusk backdrop");
     Check(background!=null&&Vector2.Distance(canvas.rect.size,background.rect.size)<1,"Splash backdrop covers the entire viewport: "+size);
     Check(a.x>=-1&&a.y>=-1&&b.x<=size.x+1&&b.y<=size.y+1,"Reference composition fits without cropping: "+size);
    }
    Destroy(preview.gameObject);
    var launchObject=new GameObject("Native startup frame capture");launchObject.SetActive(false);
    var launch=launchObject.AddComponent<PinPopSplash>();launch.BuildEditorPreview(0);launchObject.SetActive(true);
+   target.Release();Destroy(target);
+   target=new RenderTexture(1170,2532,24);target.Create();
    launch.SplashCamera.targetTexture=target;launch.FitTo(1170,2532);Canvas.ForceUpdateCanvases();
    Capture("ios-launch-frame",launch.SplashCamera);Destroy(launchObject);
    Check(File.Exists(Path.Combine(folder,"ios-launch-frame.png")),"Exports the exact first Unity frame for the native launch storyboard");
    CrispUI.ReviewSize=null;CrispUI.ReviewSafeArea=null;report.complete=true;Save();Application.Quit(report.failed==0?0:1);
-  }
-  static bool MatchesPin(RectTransform pivot,string asset,Vector2 expected){
-   var image=pivot.Find("Centered pin art").GetComponent<Image>();
-   var center=pivot.anchoredPosition+new Vector2(0,pivot.rect.height*(.5f-pivot.pivot.y));
-   return image.sprite==FestivalArt.Sprite(asset)&&image.preserveAspect&&
-     image.rectTransform.pivot==Vector2.one*.5f&&Vector2.Distance(center,expected)<.15f;
   }
  }
 }

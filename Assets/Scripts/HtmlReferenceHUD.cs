@@ -101,8 +101,7 @@ namespace PinPop {
    views["swapBuy"]=sheet;
    shop=new CarnivalShop(views["shop"],sheet,game,purchases,
     ()=>DismissPopup(owner.CloseOverlays),
-    ()=>DismissPopup(owner.CloseOverlays),
-    ()=>DismissPopup(()=>{owner.CloseOverlays();purchases.Swap();}));
+    ()=>DismissPopup(owner.CloseOverlays));
   }
   public float CollectionTop {get{if(crispReady){float back=game.Camera.WorldToScreenPoint(new Vector3(0,0,PinPopGame.VisualTableBack)).y;float projected=(AppRect.yMax-back)*1000/AppRect.height-198f/1792f*1000;float unitHeight=unit*1000/AppRect.height;return Mathf.Min(projected,Mathf.Max((safeTop+116)*unitHeight,projected-34*unitHeight));}var wallet=Asset("wallet");var shop=buttonSpecs["game/gameShop"].rect;float bottom=Mathf.Max(oy+(wallet.rect.y+wallet.rect.h+wallet.pad)*sy,oy+(shop.y+shop.h)*sy);return (bottom+24*AppRect.width/600)*1000/AppRect.height;}}
   RectData NextQueueRect(float x,float offset,float w,float h){var swap=buttonSpecs["game/swap"].rect;float scale=AppRect.width/600;var r=InApp(x,0,w,h);r.y=(oy+swap.y*sy-28-(78-offset)*scale-oy)/sy;r.h=h*scale/sy;return r;}
@@ -220,7 +219,7 @@ namespace PinPop {
     }
     NextBalls[i].gameObject.SetActive(queued&&queueFractures[i]==null);
    }
-   shop?.Refresh(game.Coins,game.Queue.Count,!game.Busy&&!game.Finished&&!game.Transitioning);RefreshRecoveryUI();SetPower(game.PullPower);RefreshCrispUI();
+   shop?.Refresh(game.Coins,!game.Busy&&!game.Finished&&!game.Transitioning);RefreshRecoveryUI();SetPower(game.PullPower);RefreshCrispUI();
   }
   public void SetPower(float value){if(instructions==null)return;instructions.text="";}
   public void Home(bool value){home=value;if(toast!=null)toast.text="";Overlay("");}

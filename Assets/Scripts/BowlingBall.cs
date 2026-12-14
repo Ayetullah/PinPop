@@ -16,6 +16,10 @@ namespace PinPop
         public Vector3 OutgoingVelocity { get; private set; }
         public Vector3 LastContactNormal { get; private set; }
         Rigidbody body;Collider ballCollider;bool grassContact;float lastGrassContact=-10;
+        TrailRenderer tableTrail;
+        ParticleSystem grassDust;
+        float grassDustBudget;
+        static readonly Color GrassDustTint = Art.Hex("E9D5A3");
         public bool HasReachedGrass {get;private set;}
         public bool PreserveOnNextShot=>HasReachedGrass||(body!=null&&body.position.y<-.1f&&!BowlingLane.Contains(body.position));
         public bool OnGrass=>grassContact&&Time.fixedTime-lastGrassContact<Time.fixedDeltaTime*3;
@@ -35,7 +39,7 @@ namespace PinPop
             if(ballCollider!=null)ballCollider.enabled=false;
             if(body!=null){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.useGravity=false;body.isKinematic=true;body.position=at;}
             transform.position=at;
-            var trail=GetComponent<TrailRenderer>();if(trail!=null)trail.emitting=false;
+            if(tableTrail!=null)tableTrail.emitting=false;
             var rainbow=GetComponent<RainbowBallFX>();if(rainbow!=null)rainbow.enabled=false;
             gameObject.AddComponent<BallDespawnFX>().Build(transform.Find("Polished bowling ball"),Art.Colors[ColorId],Rainbow);
             Fractured?.Invoke(this);
@@ -65,8 +69,8 @@ namespace PinPop
             owner.PrepareShotColor(color);
             body.linearVelocity = velocity;
             body.angularVelocity = new Vector3(velocity.z, 0, -velocity.x) / Radius;
-            var trail = gameObject.AddComponent<TrailRenderer>(); trail.time = .22f; trail.startWidth = .24f; trail.endWidth = 0;
-            trail.sharedMaterial = Art.SpriteMaterial; trail.startColor = new Color(Art.Colors[color].r, Art.Colors[color].g, Art.Colors[color].b, .65f); trail.endColor = Color.clear;
+            tableTrail = gameObject.AddComponent<TrailRenderer>(); tableTrail.time = .22f; tableTrail.startWidth = .24f; tableTrail.endWidth = 0;
+            tableTrail.sharedMaterial = Art.SpriteMaterial; tableTrail.startColor = new Color(Art.Colors[color].r, Art.Colors[color].g, Art.Colors[color].b, .65f); tableTrail.endColor = Color.clear;
 
         }
         void FixedUpdate() {
@@ -83,6 +87,7 @@ namespace PinPop
             if(OnGrass&&body.position.y<=BowlingLane.GrassHeight+.47f){
                 var v=body.linearVelocity;var horizontal=new Vector3(v.x,0,v.z);var next=Vector3.MoveTowards(horizontal,Vector3.zero,GrassRollingResistance*Time.fixedDeltaTime);body.linearVelocity=new Vector3(next.x,v.y,next.z);
                 body.angularVelocity=new Vector3(next.z,0,-next.x)/Radius;
+                EmitGrassDust(next);
                 if(next.sqrMagnitude<.0004f&&Mathf.Abs(v.y)<.1f){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.Sleep();}
             }
             preStepVelocity=body.linearVelocity;
@@ -97,7 +102,42 @@ namespace PinPop
             body.angularVelocity*=Mathf.Exp(-8*Time.fixedDeltaTime);
         }
 
-        void TrackGrass(Collision collision){if(IsDespawning||collision.gameObject.layer!=BowlingLane.GrassLayer)return;if(!HasReachedGrass){HasReachedGrass=true;grassAge=0;LimitHorizontalSpeed(GrassSpeedLimit);game.IgnoreStandingPins(ballCollider);}grassContact=true;lastGrassContact=Time.fixedTime;}
+        void EmitGrassDust(Vector3 velocity)
+        {
+            float speed = velocity.magnitude;
+            if (game.ReducedMotion || speed < .23f) return;
+            float strength = Mathf.Clamp01(speed / GrassSpeedLimit);
+            grassDustBudget += strength * 32 * Time.fixedDeltaTime;
+            if (grassDustBudget < 1) return;
+            grassDustBudget -= 1;
+            if (grassDust == null) grassDust = Art.CreateGrassDust(transform);
+            var direction = velocity / speed;
+            var position = body.position - direction * Radius * .52f;
+            position.y = BowlingLane.GrassHeight + .07f;
+            var tint = GrassDustTint;
+            tint.a = Mathf.Lerp(.15f, .62f, strength);
+            var particle = new ParticleSystem.EmitParams
+            {
+                position = position,
+                velocity = -direction * (.32f + strength * .62f) + Vector3.up * .20f,
+                startColor = tint
+            };
+            grassDust.Emit(particle, 1);
+        }
+        void TrackGrass(Collision collision)
+        {
+            if (IsDespawning || collision.gameObject.layer != BowlingLane.GrassLayer) return;
+            if (!HasReachedGrass)
+            {
+                HasReachedGrass = true;
+                grassAge = 0;
+                LimitHorizontalSpeed(GrassSpeedLimit);
+                game.IgnoreStandingPins(ballCollider);
+                if (tableTrail != null) tableTrail.emitting = false;
+            }
+            grassContact = true;
+            lastGrassContact = Time.fixedTime;
+        }
         void TrackTable(Collision collision){if(collision.gameObject.name=="Table physics")tableContact=true;}
         void OnCollisionStay(Collision collision){TrackTable(collision);TrackGrass(collision);}
         void OnCollisionExit(Collision collision){if(collision.gameObject.name=="Table physics"){tableContact=false;tableRest=0;}if(collision.gameObject.layer==BowlingLane.GrassLayer)grassContact=false;}
@@ -111,10 +151,11 @@ namespace PinPop
             // PhysX has resolved both bodies using the actual contact normal and inertia.
             // Do not redirect velocity or add a second, artificial impact impulse here.
             if(ContactCount==0)FirstIncomingVelocity=preStepVelocity;
-            ContactCount++; IncomingVelocity = preStepVelocity; OutgoingVelocity = body.linearVelocity; LastContactNormal = collision.GetContact(0).normal;
+            var contact = collision.GetContact(0);
+            ContactCount++; IncomingVelocity = preStepVelocity; OutgoingVelocity = body.linearVelocity; LastContactNormal = contact.normal;
             if(pin.BreakProtection(Rainbow?-1:ColorId))return;
-            if (Rainbow||pin.ColorId == ColorId) { pin.MarkContact(); game.Impact(collision.GetContact(0).point, ColorId, strength); }
-            else game.BlockedImpact(pin);
+            if (Rainbow||pin.ColorId == ColorId) { pin.MarkContact(); game.Impact(contact.point, pin.ColorId, strength); }
+            else game.BlockedImpact(pin, contact.point);
         }
     }
 }

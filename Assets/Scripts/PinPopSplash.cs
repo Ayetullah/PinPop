@@ -7,14 +7,14 @@ using UnityEngine.UI;
 namespace PinPop {
  public sealed class PinPopSplash:MonoBehaviour {
   public const string LaunchBackgroundHex="211C3D";
-  public const float AnimationDuration=SplashStrike.Duration,MinimumDuration=.10f,LoadingFadeDuration=.18f,FadeDuration=.68f;
-  const float BowlingSceneFadeDuration=.24f,WordmarkTravelDuration=.53f;
+  public const float AnimationDuration=SplashSpiral.RollDuration,MinimumDuration=.10f,FadeDuration=.53f;
+  const float WordmarkTravelDuration=.48f;
   public static PinPopSplash Instance {get;private set;}
   public static bool Visible=>Instance!=null&&Instance.gameObject.activeInHierarchy;
   public static float LastDisplaySeconds {get;private set;}
   public static float LastReadyDisplaySeconds {get;private set;}
   public float ReadyDisplaySeconds=>readyPaint<0?0:Time.realtimeSinceStartup-readyPaint;
-  public float ArtworkOpacity=>strike?.Title.alpha??1;
+  public float ArtworkOpacity=>spiral?.Title.alpha??1;
   public float CoverOpacity=>fade==null?1:fade.alpha;
   public Camera SplashCamera {get;private set;}
   public bool Ready {get;private set;}
@@ -26,17 +26,17 @@ namespace PinPop {
   public float ShownProgress {get;private set;}
 
   float firstPaint=-1,readyPaint=-1;
-  float animationSeconds,ambientSeconds,lastSample=-1,loadProgress,revealElapsed;
+  float animationSeconds,lastSample=-1,loadProgress,revealElapsed;
   bool revealing;
   int fittedWidth,fittedHeight;
   bool editorPreview;
-  RectTransform art,loadFill;
-  CanvasGroup fade,loadingFade;
+  RectTransform art;
+  CanvasGroup fade;
   CanvasGroup homeTitle;
   RectTransform homeFirstLetter;
   Camera homeCamera;
   Image cover;
-  SplashStrike strike;
+  SplashSpiral spiral;
   Text status;
   Button retry;
 
@@ -86,13 +86,8 @@ namespace PinPop {
    art=CrispUI.Rect("Startup artwork",go.transform,0,0,SplashStrike.Width,SplashStrike.Height);
    art.anchorMin=art.anchorMax=art.pivot=Vector2.one*.5f;art.anchoredPosition=Vector2.zero;
    art.gameObject.layer=27;
-   strike=new SplashStrike(art,ballBecomesLetter:false);
-   strike.FillBackdrop(go.transform,art.GetSiblingIndex());
-   var loader=CrispUI.Rect("Splash loading UI",art,0,0,SplashStrike.Width,SplashStrike.Height);
-   loadingFade=loader.gameObject.AddComponent<CanvasGroup>();
-   status=CrispUI.Text("Splash status",loader,75,666,240,20,"",12,Art.Hex("F8DDA7"),false);
-   var track=CrispUI.Panel("Splash loading track",loader,97.5f,694,195,7,Art.Hex("4B304E"),4);
-   loadFill=CrispUI.Panel("Splash loading fill",track.transform,0,0,0,7,Art.Hex("FFD386"),4).rectTransform;
+   spiral=new SplashSpiral(art,go.transform);
+   status=CrispUI.Text("Splash status",art,75,666,240,20,"",12,Art.Hex("F8DDA7"),false);
 
    var retryArt=CrispUI.Panel("Splash retry",art,104,722,182,42,Art.Hex("517D65"),12);
    retry=retryArt.gameObject.AddComponent<Button>();
@@ -106,22 +101,17 @@ namespace PinPop {
    if(!preview)Application.logMessageReceived+=OnLog;
    Fit();
    Sample(seconds);
-   strike.SampleAmbient(seconds);
    Canvas.ForceUpdateCanvases();
   }
 
   void Sample(float seconds){
    float pose=Mathf.Min(seconds,AnimationDuration);
    if(pose!=lastSample){
-    strike.SampleAction(pose);
+    spiral.Sample(pose);
     lastSample=pose;
    }
-   float progress=editorPreview||Failed?Mathf.Clamp01(seconds/AnimationDuration):
-    Ready?1:.7f*Mathf.Clamp01(seconds/AnimationDuration)+.3f*loadProgress;
-   if(progress==ShownProgress&&seconds>0)return;
-   ShownProgress=progress;
-   loadFill.sizeDelta=new Vector2(195*ShownProgress,7);
-   loadFill.gameObject.SetActive(ShownProgress>.001f);
+   ShownProgress=Ready?1:loadProgress;
+   if(!Failed)status.text=!editorPreview&&!Ready&&DisplaySeconds>1.45f?"Loading…":"";
   }
 
   public void SetProgress(float value,string message){
@@ -140,6 +130,7 @@ namespace PinPop {
 
   void BeginHomeReveal(){
    revealing=true;
+   status.text="";
    SplashCamera.clearFlags=CameraClearFlags.Depth;
    cover.color=Color.clear;
    if(homeFirstLetter==null)return;
@@ -147,7 +138,7 @@ namespace PinPop {
    homeTitle=title.GetComponent<CanvasGroup>();
    if(homeTitle==null)homeTitle=title.gameObject.AddComponent<CanvasGroup>();
    homeTitle.alpha=0;
-   strike.HoldWordmarkForMenu();
+   spiral.Title.ignoreParentGroups=true;
   }
 
   void MoveWordmark(float progress){
@@ -160,12 +151,12 @@ namespace PinPop {
     return local;
    }
    Vector2 lower=LocalPoint(rect.min),upper=LocalPoint(rect.max);
-   float scale=(upper.x-lower.x)/strike.FirstLetter.rect.width;
+   float scale=(upper.x-lower.x)/spiral.FirstLetter.rect.width;
    Vector2 origin=new Vector2(art.rect.xMin,art.rect.yMax);
-   var title=(RectTransform)strike.Title.transform;
+   var title=(RectTransform)spiral.Title.transform;
    float animatedScale=Mathf.Lerp(1,scale,progress);
    title.localScale=new Vector3(animatedScale,animatedScale,1);
-   title.anchoredPosition=Vector2.Lerp(Vector2.zero,(lower+upper)/2-origin-SplashStrike.OpeningP*scale,progress);
+   title.anchoredPosition=Vector2.Lerp(SplashSpiral.WordmarkStart,(lower+upper)/2-origin-SplashStrike.OpeningP*scale,progress);
   }
   void OnPostRender(){
    if(editorPreview||!(Application.isEditor||UnityEngine.Rendering.SplashScreen.isFinished))return;
@@ -176,22 +167,15 @@ namespace PinPop {
    if(art==null||editorPreview)return;
    if(fittedWidth!=CrispUI.Width||fittedHeight!=CrispUI.Height)Fit();
    if(EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&!Failed)EventSystem.current.SetSelectedGameObject(null);
-   // A slow frame cannot skip the impact beat or the pin's landing.
-   if(firstPaint>=0&&!Failed){
-    float step=Mathf.Min(Time.unscaledDeltaTime,.05f);
-    ambientSeconds+=step;
-    animationSeconds=Mathf.Min(AnimationDuration,ambientSeconds);
-   }
+   if(firstPaint>=0&&!Failed)
+    animationSeconds=Mathf.Min(AnimationDuration,animationSeconds+Mathf.Min(Time.unscaledDeltaTime,.05f));
    Sample(Failed?AnimationDuration:AnimationSeconds);
-   if(!Failed)strike.SampleAmbient(ambientSeconds);
    if(!Ready||Failed||readyPaint<0||ReadyDisplaySeconds<MinimumDuration||!AnimationFinished)return;
    if(!revealing)BeginHomeReveal();
    else revealElapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f);
    float elapsed=revealElapsed;
-   loadingFade.alpha=1-Mathf.SmoothStep(0,1,elapsed/LoadingFadeDuration);
-   strike.SceneArtwork.alpha=1-Mathf.SmoothStep(0,1,elapsed/BowlingSceneFadeDuration);
    MoveWordmark(Mathf.SmoothStep(0,1,elapsed/WordmarkTravelDuration));
-   float progress=Mathf.InverseLerp(BowlingSceneFadeDuration,FadeDuration,elapsed);
+   float progress=Mathf.Clamp01(elapsed/FadeDuration);
    fade.alpha=1-Mathf.SmoothStep(0,1,progress);
    if(progress<1)return;
    LastDisplaySeconds=DisplaySeconds;
@@ -217,10 +201,10 @@ namespace PinPop {
   void Retry(){
    Failed=Ready=false;
    firstPaint=readyPaint=-1;
-   animationSeconds=ambientSeconds=loadProgress=revealElapsed=0;
+   animationSeconds=loadProgress=revealElapsed=0;
    revealing=false;
    lastSample=-1;
-   fade.alpha=loadingFade.alpha=1;
+   fade.alpha=1;
    SplashCamera.clearFlags=CameraClearFlags.SolidColor;
    cover.color=Art.Hex(LaunchBackgroundHex);
    Sample(0);

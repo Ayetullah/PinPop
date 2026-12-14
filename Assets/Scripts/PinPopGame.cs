@@ -104,11 +104,12 @@ namespace PinPop
         public const float PinDeckFront=BowlingLane.PinDeckFront,PinDeckBack=BowlingLane.PinDeckBack;
         public static readonly Vector3 Launch = new Vector3(0, .40f, LaunchZ);
         public const float LaunchLimit=3.65f;
+        const float MinimumShotPower = .10f;
         float launchX;
         public Vector3 LaunchPosition=>new Vector3(launchX,Launch.y,Launch.z);
         public bool IsPositioning=>pull.Active&&pull.Positioning;
         public bool SetLaunchX(float x){
-            if(InMenu||Transitioning||Paused||Busy||Finished||Moves<=0||!Finite(x))return false;
+            if(!CanPositionBall||!Finite(x))return false;
             float next=Mathf.Clamp(x,-LaunchLimit,LaunchLimit),delta=next-launchX;launchX=next;Aim+=Vector3.right*delta;
             if(readyBall!=null)readyBall.position=LaunchPosition;return true;
         }
@@ -320,7 +321,7 @@ namespace PinPop
         public bool Shoot(Vector3 target, float power = 1) => ShootFrom(target, power, LaunchPosition);
         public bool ShootFrom(Vector3 target, float power, Vector3 origin)
         {
-            if (InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || Queue.Count==0 || !Finite(target.x)||!Finite(target.z)||!Finite(origin.x)||!Finite(origin.y)||!Finite(origin.z)||float.IsNaN(power) || float.IsInfinity(power) || power <= 0) return false;
+            if (InMenu || Transitioning || Paused || Busy || Finished || Cleared>=Total || Moves <= 0 || Queue.Count==0 || !Finite(target.x)||!Finite(target.z)||!Finite(origin.x)||!Finite(origin.y)||!Finite(origin.z)||!Finite(power) || power <= MinimumShotPower) return false;
             target.x = Mathf.Clamp(target.x, -100, 100); target.z = Mathf.Clamp(target.z, -100, 100); power = Mathf.Clamp01(power);
             origin=LaunchPosition;
             if(new Vector2(target.x-origin.x,target.z-origin.z).sqrMagnitude<.01f)return false;
@@ -411,15 +412,32 @@ namespace PinPop
         {
             foreach (var pin in Pins) if (pin != null) pin.SetShotColor(Adventure!=null&&Adventure.ShotRainbow?-1:color);
         }
-        public void BlockedImpact(PinTarget pin)
+        public void BlockedImpact(PinTarget pin, Vector3 point)
         {
-            pin.BlockFlash(); arena.Framing.Shake(ReducedMotion ? 0 : .025f);
-            Art.ImpactRing(new Vector3(pin.transform.position.x,.03f,pin.transform.position.z),Art.Hex("F2E4C8"),.22f);if (Time.time > impactCooldown) { sound.Play(HtmlGameAudio.Cue.Impact,.85f,.35f);HapticFeedback(); impactCooldown = Time.time + .06f; }
+            pin.BlockFlash();
+            var neutral = Art.Hex("FFF0CC");
+            Art.ImpactRing(point, neutral, false);
+            if (!ReducedMotion) Art.Burst(point, neutral, 4, lifetime: .22f);
+            PlayImpactFeedback(false);
         }
         public void Impact(Vector3 at, int color, float power = 1)
         {
-            arena.Framing.Shake(ReducedMotion ? 0 : .035f + power * .055f); Art.Burst(at + Vector3.up * .6f, Art.Colors[color], 5 + Mathf.RoundToInt(power * 8));
-            Art.ImpactRing(new Vector3(at.x,.03f,at.z),Art.Colors[color],.38f);if (Time.time > impactCooldown) { sound.Play(HtmlGameAudio.Cue.Impact,1,.55f);HapticFeedback(); impactCooldown = Time.time + .06f; }
+            var tint = Art.Colors[color];
+            Art.ImpactRing(at, tint, true);
+            if (!ReducedMotion)
+            {
+                arena.Framing.Shake(.04f + power * .045f);
+                Art.Burst(at + Vector3.up * .16f, Color.Lerp(tint, Color.white, .2f),
+                    7 + Mathf.RoundToInt(power * 8), lifetime: .34f);
+            }
+            PlayImpactFeedback(true, power);
+        }
+        void PlayImpactFeedback(bool matching, float power = 0)
+        {
+            if (Time.time <= impactCooldown) return;
+            sound.Play(HtmlGameAudio.Cue.Impact, matching ? .95f : 1.22f, matching ? .68f + power * .19f : .39f);
+            HapticFeedback(matching && power >= .65f);
+            impactCooldown = Time.time + .06f;
         }
         public void SetMenu(bool home)
         {
@@ -492,9 +510,10 @@ namespace PinPop
             BowlingInput.Poll(this);
         }
 
-        bool IBowlingControls.ReadyForInput => ReadyForInput;
         int IBowlingControls.PointerId => pull.PointerId;
-        bool ReadyForInput => !InMenu&&!Transitioning&&!Paused&&!Busy&&!Finished&&Moves>0;
+        bool IBowlingControls.CanPositionBall => CanPositionBall;
+        bool CanPositionBall => readyBall != null && !InMenu && !Transitioning && !Paused && !Finished && Moves > 0 && Cleared < Total;
+        bool CanAim => CanPositionBall && !Busy;
         void IBowlingControls.Restart() => Hud.PlayLevel(Level);
         void IBowlingControls.Swap() => Swap();
         void IBowlingControls.ShootWithKeyboard() => Shoot(Aim,keyboardPower);
@@ -512,6 +531,7 @@ namespace PinPop
         void IBowlingControls.AdjustAim(int direction,bool rotate)
         {
             if(!rotate){SetLaunchX(launchX+direction*.35f);return;}
+            if (!CanAim) return;
             float angle=Mathf.Atan2(Aim.x-LaunchPosition.x,Aim.z-LaunchPosition.z)+direction*3*Mathf.Deg2Rad;
             Aim=LaunchPosition+new Vector3(Mathf.Sin(angle)*10,0,Mathf.Cos(angle)*10);
             keyboardAim=true;
@@ -519,13 +539,14 @@ namespace PinPop
 
         void IBowlingControls.AdjustPower(int direction)
         {
+            if (!CanAim) return;
             keyboardPower=Mathf.Clamp(keyboardPower+direction*.1f,.1f,1);
             keyboardAim=true;
             Hud.SetPower(keyboardPower);
         }
         void RefreshAimPreview()
         {
-            if(!ReadyForInput||(!(pull.Active&&!pull.Positioning&&PullPower>0)&&!keyboardAim)){
+            if(!CanAim||(!(pull.Active&&!pull.Positioning&&PullPower>0)&&!keyboardAim)){
                 aimGuide.Hide(ReducedMotion);
                 return;
             }
@@ -539,7 +560,7 @@ namespace PinPop
             aimGuide.Show(origin,power,color,PreviewRoll.Point,firstPin,canMove,ReducedMotion);
         }
         void PointerDown(Vector2 pos,int id){
-            if(pull.Active||InMenu||Transitioning||Paused||Busy||Finished||Moves<=0||Cleared>=Total)return;
+            if(pull.Active||!CanPositionBall)return;
             if(EventSystem.current!=null){
                 var evt=new PointerEventData(EventSystem.current){position=pos,pointerId=id};
                 var hits=new List<RaycastResult>();
@@ -550,7 +571,7 @@ namespace PinPop
             Vector2 ball=Camera.WorldToScreenPoint(LaunchPosition);if(Vector2.Distance(pos,ball)>Mathf.Max(32,48*Camera.pixelWidth/600f))return;
             if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);
             keyboardAim=false;
-            pull.Begin(pos,id,LaunchPosition);
+            pull.Begin(pos,id,LaunchPosition,positionOnly:Busy);
             Hud.SetPower(0);
             Hud.Refresh();
         }
@@ -582,7 +603,7 @@ namespace PinPop
             float power=PullPower;
             Vector3 origin=pull.Origin;
             CancelPull();
-            if(power>0)ShootFrom(Aim,power,origin);
+            if(power>MinimumShotPower)ShootFrom(Aim,power,origin);
         }
     }
 }

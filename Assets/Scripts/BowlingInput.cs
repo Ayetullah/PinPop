@@ -6,7 +6,7 @@ namespace PinPop
 {
     internal interface IBowlingControls
     {
-        bool ReadyForInput { get; }
+        bool CanPositionBall { get; }
         bool IsPulling { get; }
         int PointerId { get; }
         void Escape();
@@ -39,7 +39,7 @@ namespace PinPop
                 return;
             }
             if (!uiFocus && Input.GetKeyDown(KeyCode.Space)) controls.Swap();
-            if (!controls.ReadyForInput) return;
+            if (!controls.CanPositionBall) return;
 
             if (!uiFocus)
             {

@@ -101,7 +101,7 @@ namespace PinPop {
    shadow.effectColor=new Color32(84,43,53,52);
   }
 
-  static RectTransform Picture(RectTransform parent,string name,string asset,float x,float y,float width,float height){
+  internal static RectTransform Picture(RectTransform parent,string name,string asset,float x,float y,float width,float height){
    var rect=CrispUI.Rect(name,parent,0,0,width,height);
    rect.pivot=Vector2.one*.5f;
    rect.anchoredPosition=new Vector2(x,y);

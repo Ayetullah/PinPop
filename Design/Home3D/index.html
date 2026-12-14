@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>PinPop · 3D Ana Menü</title>
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embedded');</script>
+  <link rel="stylesheet" href="menu.css">
+  <script defer src="../LevelTransitions/Strike/three.min.js"></script>
+  <script defer src="../LevelTransitions/Strike/scene-data.js"></script>
+  <script defer src="menu.js"></script>
+</head>
+<body>
+  <main>
+    <section class="game" aria-label="PinPop ana menü önizlemesi">
+      <header class="hud">
+        <span class="wallet"><i aria-hidden="true"></i><span aria-label="40 coins">40</span></span>
+        <button class="settings" aria-label="Önizleme ayarları" aria-controls="preview-controls" aria-expanded="true">⚙</button>
+      </header>
+      <h1 class="brand" aria-label="PinPop Bowling Festival">
+        <span class="wordmark" aria-hidden="true">
+          <img src="../../Assets/Resources/StartupReference/logo-p.png" alt="">
+          <img src="../../Assets/Resources/StartupReference/menu-pin-pink.png" alt="">
+          <img src="../../Assets/Resources/StartupReference/logo-npop.png" alt="">
+        </span>
+        <span class="subtitle">BOWLING FESTIVAL</span>
+        <span class="stars" aria-hidden="true"><i></i><i></i><i></i></span>
+      </h1>
+      <div class="scene">
+        <canvas aria-label="Bayraklar, üç boyutlu panayır tezgâhı ve bowling dubaları"></canvas>
+        <p class="scene-status" role="status">Sahne hazırlanıyor…</p>
+      </div>
+      <footer class="actions">
+        <button class="play">PLAY</button>
+        <div class="menu-links" aria-hidden="true"><span>STORE</span><span>MAP</span></div>
+      </footer>
+    </section>
+    <aside id="preview-controls" aria-label="3D önizleme kontrolleri">
+      <label for="angle">Kamera açısı <output for="angle">0°</output></label>
+      <input id="angle" type="range" min="-24" max="24" value="0">
+      <button id="motion" type="button" aria-pressed="true">Animasyonu duraklat</button>
+    </aside>
+  </main>
+</body>
+</html>

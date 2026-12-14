@@ -68,7 +68,7 @@ namespace PinPop {
    if(id==1){if(RainbowArmed)return false;RainbowArmed=true;board.ShowRainbowReady();}
    if(id==2){if(PocketColor>=0)return false;var item=board.MatchTray.Items.Find(x=>x.Id==itemId&&!x.Matched&&x.Arrived);if(item==null)return false;PocketColor=item.Color;board.MatchTray.Extract(item);}
    if(id==3)board.AddBoosterMoves();
-   Data.stock[id]--;Save();toast(GameLocalization.Format("{0} kullanıldı",AdventureRules.Boosters[id]),1.5f);return true;
+   Data.stock[id]--;Save();if(id!=1)toast(GameLocalization.Format("{0} kullanıldı",AdventureRules.Boosters[id]),1.5f);return true;
   }
   void ReturnPocket(){if(PocketColor<0)return;int color=PocketColor;if(board.MatchTray.Items.FindAll(x=>x.Color==color&&!x.Matched).Count<2)return;PocketColor=-1;board.MatchTray.Collect(color,new Vector2(.5f,.18f));}
   public bool ClaimChest(int region){if(region<0||region>=AdventureRules.MapPageCount||(Data.chests&(1<<region))!=0||wallet.HighestLevel<(region+1)*AdventureRules.MapPageSize)return false;Data.chests|=1<<region;LastChest=region+1;LastChestCoins=new[]{25,40,60,100}[region%4];Data.stock[region%4]=Mathf.Min(999,Data.stock[region%4]+1);Save();wallet.GrantCoins(LastChestCoins);return true;}

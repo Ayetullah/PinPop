@@ -57,7 +57,7 @@ namespace PinPop {
    typeof(PinPopGame).GetProperty("Cleared").SetValue(game,game.Total);game.SendMessage("End",true);
    yield return new WaitForSecondsRealtime(.25f);
    int reward=game.LastReward;
-   Check(GameObject.Find("Completed level").GetComponent<Text>().text=="LEVEL 6","Victory shows one current level chip");
+   Check(GameObject.Find("Completed level")==null,"Victory omits the numbered level badge");
    Check(GameObject.Find("Linked trio progress").GetComponent<Text>().text=="LINKED TRIO · 100%","Feature progress is inline on the victory card");
    Check(game.Won&&game.Coins==prior+reward,"Victory credits its reward once");
    Capture("success-real");Click("CONTINUE");
@@ -82,7 +82,7 @@ namespace PinPop {
    game.SendMessage("End",true);
    yield return new WaitForSecondsRealtime(.3f);
    var result=FindPopup("Success");
-   Check(result!=null&&!result.Stage.Find("Level chip").gameObject.activeSelf,"Victory has one level label");
+   Check(result!=null&&result.Stage.Find("Level chip")==null&&result.Content.Find("Completed level")==null,"Victory has no numbered level badge");
    Check(result!=null&&result.Stage.Find("Popup entrance").GetComponent<CanvasGroup>().alpha>.8f,
     "Victory content is readable halfway through its entrance");
    Check(GameObject.Find("Linked trio progress")!=null,"Victory displays inline progress");
@@ -95,7 +95,7 @@ namespace PinPop {
     var actual=Bounds((RectTransform)wallet.Find(name));
     Check(Vector2.Distance(expected.center,actual.center)<1&&Vector2.Distance(expected.size,actual.size)<1,"Victory wallet matches gameplay geometry: "+name);
    }
-   Check(!result.Stage.Find("Balance chip").gameObject.activeSelf&&wallet.Find("Coin plate").GetComponent<CrispShape>().color==CrispUI.CoinPlateTint,"Victory uses the gameplay plate tint and hides its old right-hand wallet");
+   Check(result.Stage.Find("Balance chip")==null&&wallet.Find("Coin plate").GetComponent<CrispShape>().color==CrispUI.CoinPlateTint,"Victory uses the gameplay plate tint and hides its old right-hand wallet");
    Check(Quaternion.Angle(result.Stage.Find("Popup entrance/Celebration ribbon").localRotation,Quaternion.identity)<.01f,"The Amazing ribbon is horizontal");
    var walletAmount=wallet.Find("coins").GetComponent<Text>();
    string initialAmount=PinPopEconomy.Compact(balanceBeforeWin);
@@ -113,10 +113,15 @@ namespace PinPop {
    Check(walletAmount.text!=initialAmount&&walletAmount.text!=finalAmount&&!game.Transitioning,"Wallet counts up as coins arrive before the level transition");
    while(!game.Transitioning&&Time.unscaledTime<counterDeadline+.6f)yield return null;
    Check(game.Transitioning&&walletAmount.text==finalAmount&&GameObject.Find("Flying victory coin")==null,"The completed flight shows the exact new balance before advancing");
-   while(game.Transitioning&&Time.realtimeSinceStartup-advanceStarted<3)yield return null;
+   float travelLimit=HtmlReferenceHUD.VictoryRewardDuration+FestivalCartTransition.Duration+BowlingTransition.ExitDuration+.75f;
+   bool teaserOpened=false;
+   while(game.Transitioning&&Time.realtimeSinceStartup-advanceStarted<travelLimit){
+    teaserOpened|=FindPopup("Progress")!=null;
+    yield return null;
+   }
    float advanceSeconds=Time.realtimeSinceStartup-advanceStarted;
-   Check(advanceSeconds<2.6f&&game.Level==1&&!game.Transitioning,"Reward flight and shorter curtain reach gameplay in "+advanceSeconds.ToString("F2")+" seconds");
-   Check(FindPopup("Progress")==null&&game.Level==1&&!game.Transitioning,"Next Level does not open a teaser");
+   Check(advanceSeconds<travelLimit&&game.Level==1&&!game.Transitioning,"Reward flight and cart transition reach gameplay in "+advanceSeconds.ToString("F2")+" seconds");
+   Check(!teaserOpened&&FindPopup("Progress")==null,"Next Level does not open a teaser");
    Board(0);game.Hud.ShowResult(true);
    yield return null;
    Check(GameObject.Find("Reward coin")==null&&FindPopup("Success").Detail==null,"A replay shows neither an extra coin nor a reward note");
@@ -127,7 +132,8 @@ namespace PinPop {
    var failure=FindPopup("Failure");
    Check(failure.Title.text=="No Moves Left!","The last-pin failure uses the same no-moves headline");
    foreach(string name in new[]{"Level chip","Popup level","Balance chip","Popup coin","Popup balance"})
-    Check(!failure.Stage.Find(name).gameObject.activeSelf,"Failure hides "+name);
+    Check(failure.Stage.Find(name)==null,"Failure hides "+name);
+   Check(failure.WalletCoin==null,"Failure has no screen wallet");
    Check(failure.Stage.Find("Popup entrance").GetComponent<CanvasGroup>().alpha>.8f,
     "Retry content is readable halfway through its entrance");
    Check(failure.CloseButton==null&&failure.Secondary==null&&failure.Detail==null&&!failure.Body.gameObject.activeSelf,"Failure has no close action, video offer, status or pin summary");

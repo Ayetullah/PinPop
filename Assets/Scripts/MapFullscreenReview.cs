@@ -17,7 +17,9 @@ namespace PinPop {
     if(language=="en"){
      game.SetMenu(true);game.Hud.ShowHome();yield return null;Canvas.ForceUpdateCanvases();
      var stand=(RectTransform)GameObject.Find("Home bowling stand").transform;
-     Check(Mathf.Approximately(stand.localScale.x,stand.localScale.y)&&Mathf.Abs(stand.rect.height/stand.rect.width-844f/390)<.001f,"Home booth keeps its proportions: "+size);
+     var booth=stand.GetComponent<FestivalHomeBooth>();
+     Check(booth.Shot!=null&&Mathf.Abs(booth.Shot.aspect-stand.rect.width/stand.rect.height)<.001f,
+      "Home booth camera uses the viewport aspect without stretching: "+size);
      foreach(string name in new[]{"HOME_SETTINGS","PLAY","HOME_SHOP","HOME_TAB"})CheckSafeElement(name,size);
      Capture("home-layout-"+size.x);
     }
@@ -53,9 +55,9 @@ namespace PinPop {
     Capture("map-last-level-"+language+"-"+size.x);Click("ADVENTURE_CLOSE");yield return null;
     Check(!adventure.ModalVisible&&!game.Paused&&game.Moves==moves&&game.Coins==coins&&game.AttemptId==attempt,"Map cross resumes unchanged game");
     game.Hud.ShowShop();yield return new WaitForSecondsRealtime(.3f);var shop=FindPopup("Custom");
-    Check(!shop.Stage.Find("Popup level").gameObject.activeSelf&&!shop.Stage.Find("Level chip").gameObject.activeSelf,"Shop hides level text and plate");
+    Check(shop.Stage.Find("Popup level")==null&&shop.Stage.Find("Level chip")==null,"Shop hides level text and plate");
     Check(shop.transform.Find("Purchase wallet").gameObject.activeInHierarchy,"Shop shows its wallet in the screen header");Capture("shop-no-level-"+language+"-"+size.x);Click("CLOSE_SHOP");yield return null;
-    game.Hud.ShowSettings();yield return null;Check(!FindPopup("Settings").Stage.Find("Popup level").gameObject.activeInHierarchy,"Settings hides level header");game.Hud.CloseOverlays();
+    game.Hud.ShowSettings();yield return null;Check(FindPopup("Settings").Stage.Find("Popup level")==null,"Settings hides level header");game.Hud.CloseOverlays();
    }
   }
  }

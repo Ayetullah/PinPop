@@ -39,28 +39,47 @@ namespace PinPop {
    foreach(var size in new[]{new Vector2Int(320,568),new Vector2Int(390,844),new Vector2Int(1170,2532)}){
     Size(size);if(size.x==390)CrispUI.ReviewSafeArea=new Rect(0,34,390,763);yield return new WaitForSecondsRealtime(.3f);Board(3);game.SetMenu(true);game.Hud.ShowHome();yield return new WaitForSecondsRealtime(.5f);
     int coins=game.Coins,swaps=game.SwapCredits;var inventory=(int[])game.Adventure.Data.stock.Clone();
-    var landscape=GameObject.Find("Dusk landscape").GetComponent<FestivalMenuGraphic>();Check(landscape.Part==FestivalMenuGraphic.Layer.Landscape,"Home uses the dusk bowling booth artwork");
-    var standGroup=GameObject.Find("Home bowling stand").GetComponent<RectTransform>();var titleGroup=GameObject.Find("Home title group").GetComponent<RectTransform>();
-    Check(standGroup.localScale.x<.9f&&titleGroup.localScale.x<.9f&&GameObject.Find("Bowling booth").transform.IsChildOf(standGroup)&&GameObject.Find("Logo NPOP").transform.IsChildOf(titleGroup),"Whole stand and PINPOP title shrink together / "+size);
+    var landscape=GameObject.Find("Dusk landscape").GetComponent<FestivalMenuGraphic>();
+    var stand=GameObject.Find("Home bowling stand").GetComponent<FestivalHomeBooth>();
+    var standRect=stand.GetComponent<RectTransform>();
+    var titleGroup=GameObject.Find("Home title group").GetComponent<RectTransform>();
+    Check(stand.GetComponent<RawImage>().texture!=null&&stand.Shot.targetTexture!=null
+     &&GameObject.Find("Logo NPOP").transform.IsChildOf(titleGroup),"Home displays the rendered booth below the PINPOP title / "+size);
+    var cameraPosition=stand.Shot.transform.localPosition;
+    var booth=GameObject.Find("Bowling booth").transform;
+    var boothRotation=booth.localRotation;
+    Check(Mathf.Abs(cameraPosition.x)<.001f&&boothRotation==Quaternion.identity,"Home booth faces straight forward / "+size);
     var logoBounds=Bounds(GameObject.Find("Logo P").GetComponent<RectTransform>());
     Check(logoBounds.yMax>=size.y*.8f&&logoBounds.xMin>=size.x*.05f,"Reduced PINPOP title remains centered above the bunting / "+size);
     var star0=Bounds(GameObject.Find("Logo star 0").GetComponent<RectTransform>());var star1=Bounds(GameObject.Find("Logo star 1").GetComponent<RectTransform>());var star2=Bounds(GameObject.Find("Logo star 2").GetComponent<RectTransform>());
     var subtitleBounds=Bounds(GameObject.Find("Bowling Festival").GetComponent<RectTransform>());
     Check(star0.center.x<star1.center.x&&star1.center.x<star2.center.x&&Mathf.Abs(star1.center.x-subtitleBounds.center.x)<size.x*.03f&&star1.center.y<subtitleBounds.center.y,"Three gold stars sit below Bowling Festival / "+size);
-    var roof=GameObject.Find("Lighted booth roof").GetComponent<FestivalMenuGraphic>();Canvas.ForceUpdateCanvases();var roofVertices=new System.Collections.Generic.List<Vector3>();roof.canvasRenderer.GetMesh().GetVertices(roofVertices);
-    float roofLeft=float.PositiveInfinity,roofRight=float.NegativeInfinity;foreach(var vertex in roofVertices){roofLeft=Mathf.Min(roofLeft,vertex.x);roofRight=Mathf.Max(roofRight,vertex.x);}
-    float roofWidth=roof.rectTransform.rect.width,roofScale=standGroup.localScale.x;
-    roofLeft=roofWidth*.5f+(roofLeft-roofWidth*.5f)*roofScale;roofRight=roofWidth*.5f+(roofRight-roofWidth*.5f)*roofScale;
-    Check(roofVertices.Count>0&&roofLeft>=roofWidth*.05f&&roofRight<=roofWidth*.95f&&Mathf.Approximately(roof.rectTransform.localScale.x,1),"Whole stand leaves HTML-like roof margins without scaling the roof separately / "+size);
-    var pins=new[]{GameObject.Find("Purple hero pin").GetComponent<RectTransform>(),GameObject.Find("Cyan hero pin").GetComponent<RectTransform>(),GameObject.Find("Pink hero pin").GetComponent<RectTransform>()};
-    var initialAngles=new float[pins.Length];for(int i=0;i<pins.Length;i++)initialAngles[i]=pins[i].localEulerAngles.z;
+    var roof=GameObject.Find("Lighted booth roof").GetComponent<MeshFilter>();
+    float roofLeft=float.PositiveInfinity,roofRight=float.NegativeInfinity;
+    foreach(var vertex in roof.sharedMesh.vertices){
+     float x=stand.Shot.WorldToViewportPoint(roof.transform.TransformPoint(vertex)).x;
+     roofLeft=Mathf.Min(roofLeft,x);roofRight=Mathf.Max(roofRight,x);
+    }
+    Check(roofLeft>.01f&&roofRight<.99f&&FullyInside(Bounds(standRect),CrispUI.SafeArea),"Home canopy and its rendered viewport fit on screen / "+size);
+    var pins=stand.Pins;
+    var initialAngles=new float[pins.Count];for(int i=0;i<pins.Count;i++)initialAngles[i]=pins[i].localEulerAngles.z;
     Canvas.ForceUpdateCanvases();var firstVertices=new System.Collections.Generic.List<Vector3>();landscape.canvasRenderer.GetMesh().GetVertices(firstVertices);
     yield return new WaitForSecondsRealtime(.28f);Canvas.ForceUpdateCanvases();var laterVertices=new System.Collections.Generic.List<Vector3>();landscape.canvasRenderer.GetMesh().GetVertices(laterVertices);
     bool flagsMoved=false;for(int vertex=0;vertex<Mathf.Min(firstVertices.Count,laterVertices.Count);vertex++)if((firstVertices[vertex]-laterVertices[vertex]).sqrMagnitude>.01f){flagsMoved=true;break;}
     Check(flagsMoved,"Main-menu pennants flutter while the menu is open");
-    bool pinsSway=false;for(int i=0;i<pins.Length;i++)if(Mathf.Abs(Mathf.DeltaAngle(initialAngles[i],pins[i].localEulerAngles.z))>.2f)pinsSway=true;
+    bool pinsSway=false;for(int i=0;i<pins.Count;i++)if(Mathf.Abs(Mathf.DeltaAngle(initialAngles[i],pins[i].localEulerAngles.z))>.2f)pinsSway=true;
     Check(pinsSway,"Hero pins sway independently while the menu is open");
-    Check(pins[0].pivot.y==0&&pins[1].pivot.y==0&&pins[2].pivot.y==0&&Mathf.Abs(pins[0].anchoredPosition.y-pins[1].anchoredPosition.y)<.01f&&Mathf.Abs(pins[1].anchoredPosition.y-pins[2].anchoredPosition.y)<.01f,"Hero pins share the shelf baseline");
+    Check(stand.Shot.transform.localPosition==cameraPosition&&booth.localRotation==boothRotation,"Pin animation leaves the booth and camera still");
+    Check(Mathf.Approximately(pins[0].localPosition.y,pins[1].localPosition.y)
+     &&Mathf.Approximately(pins[1].localPosition.y,pins[2].localPosition.y)
+     &&pins[1].localScale.y<pins[0].localScale.y,"All pins sit on the counter and the middle pin is smaller");
+    var centerPin=pins[1];
+    var crown=stand.Shot.WorldToViewportPoint(centerPin.TransformPoint(Vector3.up*Art.PinMesh().bounds.max.y));
+    var centerBulb=booth.Find("Warm marquee bulb");
+    foreach(Transform detail in booth)
+     if(detail.name=="Warm marquee bulb"&&Mathf.Abs(detail.localPosition.x)<Mathf.Abs(centerBulb.localPosition.x))centerBulb=detail;
+    float bulbBottom=stand.Shot.WorldToViewportPoint(centerBulb.TransformPoint(Vector3.down*.5f)).y;
+    Check(crown.y<bulbBottom,"Middle pin has a visible gap beneath the center bulb / "+size);
     var logo=GameObject.Find("Logo NPOP").GetComponent<Image>();Check(logo.sprite!=null&&logo.sprite.texture.name=="logo-npop"&&GameObject.Find("Logo bowling ball")==null,"Home wordmark uses the original O letter");
     Check(GameObject.Find("Home current level").GetComponent<Text>().text==GameLocalization.Format("BÖLÜM {0}",4),"Home retains live current level");
     foreach(string name in new[]{"PLAY","HOME_SHOP","HOME_TAB","HOME_SETTINGS"}){
@@ -109,6 +128,7 @@ namespace PinPop {
     var set=GameObject.Find("Festival cart set").transform;
     var cart=set.Find("Festival cart");
     var ball=set.Find("Delivery ball");
+    Check(set.Find("Festival arrival scenery/Festival pennants")!=null,"Cart transition retains its pennants");
     var cartBounds=Bounds(cartArtwork.rectTransform);
     Check(FullyInside(cartBounds,Bounds(curtain.rectTransform))&&Mathf.Abs(cartBounds.center.x-Bounds(curtain.rectTransform).center.x)<1,
      "Cart scene stays centered within the loading curtain at "+size);
@@ -117,10 +137,16 @@ namespace PinPop {
     Capture("level-transition-approach-"+size.x);
     while(curtain.Progress<.52f)yield return null;
     Check(ball.localPosition.z<0&&ball.localPosition.y<.30f&&cart.localPosition==parked,
-     "The ball rolls along the deck while the cart stays parked");
+     "The ball rolls along the meadow while the cart stays parked");
     Capture("level-transition-"+size.x);
     float began=Time.unscaledTime;while(game.Transitioning&&Time.unscaledTime-began<6)yield return null;
     Check(!game.Transitioning&&!game.InMenu&&game.Level==3&&!game.Paused,"Loading animation completes into the selected level");
+    var world=FindFirstObjectByType<PreparedWorld>();
+    int hiddenTents=0;
+    foreach(Transform prop in world.transform)
+     if(prop.name=="Festival tent"&&!prop.gameObject.activeSelf)hiddenTents++;
+    Check(hiddenTents==3&&GameObject.Find("Gameplay festival scenery")==null,
+     "Playable board hides the backdrop tents and does not create a pennant set");
     Check(GameObject.Find("level").GetComponent<Text>().text=="LEVEL 4","Persistent gameplay level header is preserved");Capture("game-"+size.x);
     var gameplay=GameObject.Find("Crisp game");
     Check(gameplay.transform.Find("GAME_HELP")==null&&gameplay.transform.Find("Game how to play")==null,"Gameplay does not contain a How to Play control");
@@ -142,6 +168,7 @@ namespace PinPop {
     Check(swapGroup.alpha==0&&game.Paused&&!game.Hud.NavigationBusy,"Swap opens with a local fade while gameplay is paused");
     yield return WaitForPopupFade(()=>swapGroup.alpha==1);
     Check(swapGroup.alpha==1,"Swap opening fade completes");
+    Check(GameObject.Find("SWAP_USE")==null,"Swap purchase has no separate Use action");
     Click("SWAP_BUY_CANCEL");
     Check(game.Hud.SwapShopVisible&&!swapGroup.interactable&&game.Paused&&!game.Hud.NavigationBusy,"Swap starts a local close fade and blocks repeat actions");
     yield return WaitForPopupFade(()=>!game.Hud.SwapShopVisible);
@@ -149,12 +176,9 @@ namespace PinPop {
     if(size.x==390){
      int moves=game.Moves;
      int first=game.Queue[0];
-     game.Hud.ShowSwapShop();
-     yield return WaitForPopupFade(()=>swapGroup.alpha==1);
-     Click("SWAP_USE");
-     Check(game.Paused&&game.SwapCredits==swaps,"Use Swap waits for the local fade before updating the queue");
-     yield return WaitForPopupFade(()=>!game.Hud.SwapShopVisible);
-     Check(!game.Paused&&game.SwapCredits==swaps-1&&game.Moves==moves&&game.Queue[game.Queue.Count-1]==first,"Use Swap rotates the queue once after closing");
+     Click("SWAP");
+     Check(!game.Hud.SwapShopVisible&&!game.Paused&&game.SwapCredits==swaps-1&&game.Moves==moves
+      &&game.Queue[game.Queue.Count-1]==first,"Gameplay Swap icon rotates the queue once without opening the purchase window");
      new PinPopEconomy(new EconomySave{coins=coins,swaps=swaps,highestLevel=3}).Save();
      game.ReloadEconomy();
     }
@@ -181,7 +205,7 @@ namespace PinPop {
     yield return WaitForPopupFade(()=>helpGroup.alpha==1);
     Check(helpGroup.alpha==1,"How to Play opening fade completes");
     var help=helpRoot.GetComponentInChildren<CarnivalPopup>();
-    Check(game.Hud.HelpVisible&&help!=null&&!help.Stage.Find("Level chip").gameObject.activeSelf&&!help.Stage.Find("Balance chip").gameObject.activeSelf,"How to Play opens from home settings and hides its level and balance");
+    Check(game.Hud.HelpVisible&&help!=null&&help.Stage.Find("Level chip")==null&&help.WalletCoin==null,"How to Play opens from home settings and hides its level and balance");
     Check(GameObject.Find("How to play").GetComponent<Image>().color==FestivalArt.NightShade(.72f),"How to Play uses the festival purple shade");
     Capture("help-"+size.x);Click("HELP_CLOSE");
     Check(!game.Hud.NavigationBusy&&game.Hud.HelpVisible&&!helpGroup.interactable&&game.Paused,"How to Play starts a local close fade while input remains paused");

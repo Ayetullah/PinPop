@@ -105,7 +105,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3963022499758659503}
   m_Layer: 0
-  m_Name: Group
+  m_Name: Festival tent
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3783,7 +3783,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2232656572189735116}
   m_Layer: 0
-  m_Name: Group
+  m_Name: Festival tent
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -13549,7 +13549,7 @@ GameObject:
   m_Component:
   - component: {fileID: 500289553711414929}
   m_Layer: 0
-  m_Name: Group
+  m_Name: Festival tent
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

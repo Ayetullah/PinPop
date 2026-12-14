@@ -114,7 +114,7 @@ namespace PinPop {
      var count=GameObject.Find("Booster stock "+i).GetComponent<Text>();
      Check(next.yMax<last.yMin&&Mathf.Abs(bounds.center.x-next.center.x)<1&&next.width>=44&&
       CrispUI.SafeArea.Contains(next.min)&&CrispUI.SafeArea.Contains(next.max),"Helper "+i+" fits the vertical rail at "+size.x);
-     Check(count.text=="×"+stock[i],"Available stock is visible on helper "+i);
+     Check(count.text==(stock[i]==0?"+":"×"+stock[i]),"Stock or purchase badge is visible on helper "+i);
      last=next;
     }
     Capture("helper-menu-"+size.x);
