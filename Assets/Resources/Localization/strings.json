@@ -365,20 +365,12 @@
       "en": "{0} used"
     },
     {
-      "source": "{0} AÇILDI",
-      "en": "{0} UNLOCKED"
-    },
-    {
-      "source": "{0} dubalarını aynı renk topla eşleştir.\nToplanan üç aynı figür birleşip silinir.",
-      "en": "Hit the {0} pins with a ball of the same color.\nCollect three matching figures to clear them."
-    },
-    {
       "source": "SEKME ENGELLERİ",
       "en": "BUMPER OBSTACLES"
     },
     {
       "source": "Topu ön kenarda sağa–sola kaydır. Engellerin yanından açı bularak at.",
-      "en": "Slide the ball along the front edge. Find an angle around the bumpers."
+      "en": "Slide sideways. Shoot around the bumpers."
     },
     {
       "source": "BUZLU DUBA",
@@ -386,7 +378,7 @@
     },
     {
       "source": "Aynı renkte bir top çarptığında buz kırılır.\nDuba sonraki atışta hareket edebilir.",
-      "en": "A matching ball breaks the ice.\nThe pin can move on the next shot."
+      "en": "Break the ice with a matching ball. Hit again."
     },
     {
       "source": "BAĞLI ÜÇLÜ",
@@ -394,7 +386,7 @@
     },
     {
       "source": "Aynı renkte bir top bağı koparır.\nÜç duba sonraki atışta serbest kalır.",
-      "en": "A matching ball breaks the link.\nThe three pins are free on the next shot."
+      "en": "Break the link with a matching ball. Hit again."
     },
     {
       "source": "HAREKETLİ BARİYER",
@@ -402,7 +394,7 @@
     },
     {
       "source": "Geçit açılana kadar bekle, ardından atışını bırak.",
-      "en": "Wait for the opening, then release your shot."
+      "en": "Wait for a gap. Then shoot."
     },
     {
       "source": "Tavşan",

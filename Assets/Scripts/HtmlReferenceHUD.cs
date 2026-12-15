@@ -230,7 +230,6 @@ namespace PinPop {
    UpdateVisible();
    Refresh();
    if(UsesLocalFade(value))StartPopupFade(0,1);
-   else if(!string.IsNullOrEmpty(value)&&value!="settingsHome"&&value!="settingsGame")FadeOverlay(views[value]);
   }
   void HelpHeader(Transform parent,bool visible,params string[] names){if(parent==null)return;foreach(var name in names){var item=parent.Find(name);if(item!=null)item.gameObject.SetActive(visible);}}
   void UpdateVisible(){
@@ -251,7 +250,7 @@ namespace PinPop {
    HelpHeader(nativeHome,showHeader,"Home bowling stand/Current level rim","Home bowling stand/Current level surface","Home bowling stand/Home current level","Home coin plate","Home coin","homeCoins");
    if(!string.IsNullOrEmpty(overlay)&&views.ContainsKey(overlay))views[overlay].SetAsLastSibling();
   }
-  public void Result(bool won){ResetPopupFade();recoveryMessage="";resultWin=won;if(won)victoryWalletAmount=game.Finished&&result.Won?result.CoinsBeforeVictory:game.Coins;overlay=won?"win":"fail";UpdateVisible();Set(overlay+"/continue",won&&AdventureRules.FinalLevel(game.Level)?"HARİTAYA DÖN":won?"SONRAKİ BÖLÜM":"TEKRAR DENE");RefreshRecoveryUI();int earned=won?(result.BonusMoves>=2?3:result.BonusMoves==1?2:1):0;if(stars.TryGetValue(overlay,out var list))for(int i=0;i<3;i++){list[i].text=i<earned?"★":"☆";StartCoroutine(StarReveal(list[i].transform,i));}FadeOverlay(views[overlay]);if(won){NativeResult();fireworks.Restart();}}
+  public void Result(bool won){ResetPopupFade();recoveryMessage="";resultWin=won;if(won)victoryWalletAmount=game.Finished&&result.Won?result.CoinsBeforeVictory:game.Coins;overlay=won?"win":"fail";UpdateVisible();Set(overlay+"/continue",won&&AdventureRules.FinalLevel(game.Level)?"HARİTAYA DÖN":won?"SONRAKİ BÖLÜM":"TEKRAR DENE");RefreshRecoveryUI();int earned=won?(result.BonusMoves>=2?3:result.BonusMoves==1?2:1):0;if(stars.TryGetValue(overlay,out var list))for(int i=0;i<3;i++){list[i].text=i<earned?"★":"☆";StartCoroutine(StarReveal(list[i].transform,i));}if(won){NativeResult();fireworks.Restart();}}
   public void HideResult(){if(overlay=="win"||overlay=="fail"||overlay=="featureProgress")overlay="";UpdateVisible();}public void Toast(string text,float seconds){toast.text=text;toastUntil=Time.unscaledTime+seconds;}public void Banner(string text){if(game.ReducedMotion)return;banner.text=text;StartCoroutine(ClearBanner());}IEnumerator ClearBanner(){yield return new WaitForSecondsRealtime(.7f);banner.text="";}
   public System.Collections.IEnumerator FinishCurtain(){if(curtain!=null)yield return curtain.Finish();if(curtain!=null)curtain.gameObject.SetActive(false);}
   public void Curtain(bool show,bool cartEntry=false){
@@ -273,7 +272,6 @@ namespace PinPop {
   void DisplayCoin(string id,Text label,int value){coinDisplayed[id]=value;label.text=id=="shop/shopCoins"?GameLocalization.Format("Coin: <b>{0}</b>",PinPopEconomy.Compact(value)):PinPopEconomy.Compact(value);if(id=="shop/shopCoins")ReflowShop();else LayoutWallet(id,value);}
   void SetCoin(string id,int target){if(!fields.TryGetValue(id,out var label))return;if(!coinDisplayed.ContainsKey(id)){coinTargets[id]=target;DisplayCoin(id,label,target);return;}if(coinTargets.TryGetValue(id,out int previous)&&previous==target)return;coinTargets[id]=target;if(coinAnimations.TryGetValue(id,out var old)&&old!=null)StopCoroutine(old);if(game.ReducedMotion){DisplayCoin(id,label,target);return;}coinDisplayed.TryGetValue(id,out int from);coinAnimations[id]=StartCoroutine(Counter(id,label,from,target));}
   IEnumerator Counter(string id,Text label,int from,int target){for(float t=0;t<.45f;t+=Time.unscaledDeltaTime){if(label==null)yield break;if(game.ReducedMotion)break;DisplayCoin(id,label,Mathf.RoundToInt(Mathf.Lerp(from,target,1-Mathf.Pow(1-t/.45f,3))));yield return null;}if(label!=null)DisplayCoin(id,label,target);}
-  void FadeOverlay(RectTransform view)=>StartCoroutine(Fade(GetFadeGroup(view)));
   IEnumerator Fade(CanvasGroup group){if(!game.ReducedMotion)for(float t=0;t<.18f;t+=Time.unscaledDeltaTime){if(group==null)yield break;if(game.ReducedMotion)break;group.alpha=t/.18f;yield return null;}if(group!=null)group.alpha=1;}
   IEnumerator StarReveal(Transform star,int index){if(game.ReducedMotion){star.localScale=Vector3.one;yield break;}star.localScale=Vector3.zero;yield return new WaitForSecondsRealtime(.15f+index*.15f);for(float t=0;t<.5f;t+=Time.unscaledDeltaTime){if(star==null)yield break;if(game.ReducedMotion)break;float p=t/.5f;star.localScale=Vector3.one*(1+2.18f*Mathf.Pow(p-1,3)+1.18f*Mathf.Pow(p-1,2));yield return null;}if(star!=null)star.localScale=Vector3.one;}
   public void RescueEffect(){if(!game.ReducedMotion&&fields.TryGetValue("game/moves",out var moves))StartCoroutine(Pop(moves.transform));Banner("+3 HAMLE!");}

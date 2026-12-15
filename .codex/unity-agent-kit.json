@@ -1,0 +1,82 @@
+{
+  "kit_version": "1.4.0",
+  "package_path": "unity-agent-kit",
+  "status": "complete",
+  "pending": [],
+  "roles": {
+    "architecture": "architecture",
+    "gameplay": "gameplay",
+    "unity_presentation": "unity_presentation",
+    "qa": "qa",
+    "reviewer": "reviewer"
+  },
+  "features": {
+    "imgui": {
+      "status": "not_detected",
+      "evidence": "No custom EditorWindow, Inspector, PropertyDrawer or OnGUI found in Assets/Editor and Assets/Scripts."
+    },
+    "blender_skills": {
+      "status": "not_requested",
+      "evidence": "The requested scope is the Unity agent installation."
+    },
+    "hyperframes": {
+      "status": "not_requested",
+      "evidence": "Separate optional installation is outside the requested scope."
+    },
+    "platform": {
+      "status": "ios",
+      "evidence": "Assets/Editor/IOSDeviceBuild.cs; Documentation/IOS_DEVICE_TESTING.md"
+    }
+  },
+  "managed_files": [
+    {
+      "path": ".agents/skills/atomic-commit/SKILL.md",
+      "sha256": "383b4c13f8bd723395ed567c2fa7b13c032d1b7b967370f0b049d986ed29465f"
+    },
+    {
+      "path": ".agents/skills/unity-project-development/SKILL.md",
+      "sha256": "dbe8d2701324ac1c10dc5dc7d3e3b5b3a5ac9320b686828ad839a18b89d70de7"
+    },
+    {
+      "path": ".agents/skills/unity-project-development/references/ios-development.md",
+      "sha256": "94eac41719ef424c04f90a448c9e51506f180108af3b37a56f672afce1fe37f0"
+    },
+    {
+      "path": ".agents/skills/unity-project-development/references/project-profile.md",
+      "sha256": "0eb3c8487f1c1291f0dc71ef632ab1e231aeac1279e7fd706aae4e30c71c6087"
+    },
+    {
+      "path": ".codex/agents/architecture.toml",
+      "sha256": "ba1062443119c1eaaae175a9cd8af5a7cfac656cf82cdb4e249af9b91f5bd8d0"
+    },
+    {
+      "path": ".codex/agents/gameplay.toml",
+      "sha256": "64f09c5cd10862baf6f2888ea97b262d5603501be6c6d25691689a2bd7c877b5"
+    },
+    {
+      "path": ".codex/agents/qa.toml",
+      "sha256": "5aac966558ee5ff86f9a002506fb0b3d01fee54fcf9e31f94321ddccb3fbec50"
+    },
+    {
+      "path": ".codex/agents/reviewer.toml",
+      "sha256": "38b8d1b3ad6beed4fe5c9d3e9d949b26984e7c4dad3337acb0d91eef2591d269"
+    },
+    {
+      "path": ".codex/agents/unity_presentation.toml",
+      "sha256": "48a16326f1d29b56ab55633254443b43ba89dc93cbbbd0114b3c88a9e09f1f04"
+    },
+    {
+      "path": ".codex/config.toml",
+      "sha256": "5fb1b20e5d50c6f080975c4777f64ab4020e5347894a60800fc0bcbbad95252f"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "6938331ddcb57e53d31bfa4c940a0b2f0114e546bd5c5634e77acde5ae8ed1e4"
+    },
+    {
+      "path": "SKILLS.md",
+      "sha256": "85c25ecf30d6f1687b4c44452cdf6511febfc79818964a58724b1cef548f2392"
+    }
+  ],
+  "backups": []
+}

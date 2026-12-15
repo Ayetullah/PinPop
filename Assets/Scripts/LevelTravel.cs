@@ -42,7 +42,7 @@ namespace PinPop
             this.tutorialSeen = tutorialSeen;
         }
 
-        public IEnumerator Run(int level, Action showEntryHelp, bool fromMap)
+        public IEnumerator Run(int level, Action showEntryHelp, Func<IEnumerator> playLessons, bool fromMap)
         {
             bool fromMenu = session.InMenu;
             bool firstPlay = fromMenu && level == 0 && session.HighestLevel == 0 && !tutorialSeen();
@@ -68,6 +68,7 @@ namespace PinPop
                 while (Time.realtimeSinceStartup-presentedAt < hold) yield return null;
                 yield return new WaitForEndOfFrame();
                 yield return view.FinishCurtain();
+                yield return playLessons();
                 if (firstPlay) yield return new WaitForSecondsRealtime(.25f);
                 completed = true;
             }

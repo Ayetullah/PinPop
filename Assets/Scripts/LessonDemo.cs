@@ -1,30 +1,248 @@
 using UnityEngine;
 using UnityEngine.UI;
-namespace PinPop {
- // A loop showing the actual mechanic, rather than an unrelated character icon.
- public sealed class LessonDemo:MonoBehaviour {
-  string kind;PinPopGame game;float began;Image ball,barrier,ice,band;Image[] pins,shards;Text caption;
-  public static bool Supports(string title)=>title=="SEKME ENGELLERİ"||title=="BUZLU DUBA"||title=="BAĞLI ÜÇLÜ"||title=="HAREKETLİ BARİYER";
-  public void Build(string title,PinPopGame owner){kind=title;game=owner;began=Time.unscaledTime;
-   CrispUI.Panel("Demo frame",transform,0,0,460,190,Art.Hex("E9D9AD"),18);
-   CrispUI.Panel("Demo wood",transform,8,8,444,174,Art.Hex("F5E7BF"),13);
-   pins=new Image[kind=="BAĞLI ÜÇLÜ"?3:1];for(int i=0;i<pins.Length;i++){pins[i]=Picture("Demo target "+i,210+(i-(pins.Length-1)*.5f)*45,20,40,62,Resources.Load<Sprite>("PinIcons/pin-1"));}
-   ball=Picture("Demo ball",209,123,36,36,BallLooks.Icon(0,1,128));
-   barrier=CrispUI.Panel("Demo barrier",transform,175,93,110,21,Art.Hex("466F82"),5);CrispUI.Panel("Barrier stripe",barrier.transform,7,7,96,5,Art.Hex("FFF1CE"),2);
-   ice=CrispUI.Panel("Demo ice",transform,207,21,46,65,new Color(.32f,.81f,.95f,.55f),8);
-   band=CrispUI.Panel("Demo band",transform,164,57,132,12,Art.Hex("DAAB48"),4);
-   shards=new Image[8];for(int i=0;i<shards.Length;i++)shards[i]=CrispUI.Panel("Ice shard "+i,transform,220,40,5,8,Art.Hex("86CFE8"),1);
-   caption=CrispUI.Text("Demo action",transform,15,160,430,26,"",20,Art.Hex("294B61"));Apply();
-  }
-  Image Picture(string name,float x,float y,float w,float h,Sprite sprite){var r=CrispUI.Rect(name,transform,x,y,w,h);var image=r.gameObject.AddComponent<Image>();image.sprite=sprite;image.preserveAspect=true;image.raycastTarget=false;return image;}
-  void At(Transform t,float x,float y){t.GetComponent<RectTransform>().anchoredPosition=new Vector2(x,-y);}
-  void Update(){if(game!=null)Apply();}
-  void Apply(){float t=game.ReducedMotion?2.8f:Mathf.Repeat(Time.unscaledTime-began,5);bool first=t<2.3f;float p=Mathf.SmoothStep(0,1,Mathf.Clamp01((t-(first?.3f:2.6f))/1.1f));barrier.gameObject.SetActive(kind=="SEKME ENGELLERİ"||kind=="HAREKETLİ BARİYER");ice.gameObject.SetActive(kind=="BUZLU DUBA"&&t<1.45f);band.gameObject.SetActive(kind=="BAĞLI ÜÇLÜ"&&t<1.45f);
-   for(int i=0;i<shards.Length;i++){bool visible=kind=="BUZLU DUBA"&&t>=1.4f&&t<2.1f;shards[i].gameObject.SetActive(visible);if(visible){float age=(t-1.4f)/.7f,a=i*Mathf.PI/4;At(shards[i].transform,226+Mathf.Cos(a)*age*65,44+Mathf.Sin(a)*age*45);var color=shards[i].color;color.a=1-age;shards[i].color=color;}}
-   foreach(var pin in pins)pin.rectTransform.localRotation=Quaternion.identity;
-   if(kind=="SEKME ENGELLERİ"){if(p<.6f)At(ball.transform,Mathf.Lerp(48,100,p/.6f),Mathf.Lerp(123,75,p/.6f));else At(ball.transform,Mathf.Lerp(100,209,(p-.6f)/.4f),Mathf.Lerp(75,35,(p-.6f)/.4f));caption.text="YANDAN AÇI BUL";}
-   else if(kind=="HAREKETLİ BARİYER"){At(barrier.transform,175+Mathf.Sin(t*1.8f)*110,93);At(ball.transform,209,t<1.4f?123:Mathf.Lerp(123,32,Mathf.SmoothStep(0,1,(t-1.4f)/1.2f)));caption.text=t<1.4f?"GEÇİDİ BEKLE":"AÇILINCA YUVARLA";}
-   else {At(ball.transform,209,Mathf.Lerp(123,54,p));caption.text=first?(kind=="BUZLU DUBA"?"İLK ATIŞ: BUZU KIR":"İLK ATIŞ: BAĞI KOPAR"):"SONRAKİ ATIŞ: DEVİR";if(!first)foreach(var pin in pins)pin.rectTransform.localRotation=Quaternion.Euler(0,0,-65*Mathf.SmoothStep(0,1,(t-3.4f)/.7f));}
-  }
- }
+
+namespace PinPop
+{
+    // Render-only rehearsal using gameplay art. No bodies or contacts enter the active board.
+    [RequireComponent(typeof(RawImage))]
+    internal sealed class LessonDemo : MonoBehaviour
+    {
+        public const float Width = 460, Height = 590;
+        const int RenderLayer = 25;
+        internal const int LayerMask = 1 << RenderLayer;
+        const float Radius = BowlingBall.Radius;
+        static readonly Vector3 Side = new(-1.7f, Radius, BowlingLane.LaunchZ);
+
+        LessonBeat beat;
+        Transform stage, actors, ball, gate, ice;
+        Transform[] pins, bands;
+        Vector3[] pinBases;
+        Vector3 launch, contact;
+        Camera shot;
+        RenderTexture target;
+
+        public float Duration => beat.Lessons.Count == 2 ? 3.5f
+            : beat.HasIce || beat.HasBand ? 2.4f : 2f;
+
+        public float CueTime(int index)
+        {
+            if(index==0)return 0;
+            if(index>=beat.Lessons.Count)return float.PositiveInfinity;
+            return .26f*Duration;
+        }
+
+        public float ActorsHeight { set => actors.localPosition = Vector3.up * value; }
+
+        public void Build()
+        {
+            stage = new GameObject("Mechanic rehearsal set").transform;
+            stage.position = Vector3.right * 140;
+            stage.gameObject.SetActive(false);
+
+            var world = Resources.Load<GameObject>("Prepared/World").GetComponent<PreparedWorld>();
+            var table = Instantiate(world.Table,stage,false);
+            table.name = "Lesson gameplay table";
+            table.localPosition += Vector3.up*world.transform.localPosition.y;
+            BowlingArena.FitTable(table);
+            HtmlReferenceWorld.ApplyTableSurface(table);
+
+            shot = Group("Mechanic rehearsal camera",stage,new Vector3(0,21.8f,-18.4f)).gameObject.AddComponent<Camera>();
+            shot.transform.localRotation = Quaternion.LookRotation(new Vector3(0,.35f,-5.55f)-shot.transform.localPosition);
+            shot.cullingMask = LayerMask;
+            shot.clearFlags = CameraClearFlags.SolidColor;
+            shot.backgroundColor = Color.clear;
+            shot.allowHDR = false;
+            shot.allowMSAA = true;
+            shot.useOcclusionCulling = false;
+            shot.fieldOfView = 34;
+            shot.nearClipPlane = .1f;
+            shot.farClipPlane = 45;
+            shot.depth = -21;
+            SetRenderLayer(stage);
+
+            GetComponent<RawImage>().raycastTarget=false;
+            stage.gameObject.SetActive(true);
+            FitTarget();
+        }
+
+        public void Prepare(LessonBeat next,int ballStyle)
+        {
+            if(actors!=null){
+                actors.gameObject.SetActive(false);
+                Destroy(actors.gameObject);
+            }
+            beat=next;
+            gate=ice=null;
+            actors=Group("Lesson actors",stage,Vector3.zero);
+            float pinX = beat.HasBumper ? 1.35f : 0;
+            Vector3 front = new(pinX,0,-1.8f);
+            launch = new Vector3(beat.HasBumper ? 1.75f : 0,Radius,BowlingLane.LaunchZ);
+            contact = front+new Vector3(0,Radius,-.66f);
+
+            int count = beat.HasBand ? 3 : 1;
+            pins = new Transform[count];
+            bands = new Transform[count];
+            pinBases = new Vector3[count];
+            for (int i=0;i<count;i++)
+            {
+                float side = i == 1 ? -1 : 1;
+                pinBases[i] = i == 0 ? front : front+new Vector3(.58f*side,0,.57f);
+                pins[i] = Group("Lesson target "+i,actors,pinBases[i]);
+                var pin = Art.PrintedPin(pins[i],beat.Color).transform;
+                if(beat.HasIce)ice=PinTarget.CreateIce(pin);
+                if(beat.HasBand)bands[i]=PinTarget.CreateBand(pin);
+            }
+            if (beat.HasBumper)
+            {
+                foreach (int side in new[]{-1,1})
+                    PinPopAdventure.BarrierVisual("Lesson bumper",new Vector3(1.75f*side,.38f,PinPopGame.FixedBarrierZ),
+                        new Vector3(1.15f,.76f,.42f),actors,false);
+            }
+            if (beat.HasGate)
+            {
+                gate = PinPopAdventure.BarrierVisual("Lesson moving gate",new Vector3(0,.42f,PinPopGame.MovingBarrierZ),
+                    new Vector3(1.1f,.84f,.35f),actors,true).transform;
+            }
+
+            ball = Group("Lesson ball",actors,launch);
+            Art.BallVisual(ball,beat.Color,Radius,ballStyle).transform.localRotation=Quaternion.Euler(6,-9,0);
+            SetRenderLayer(actors);
+        }
+
+        public void Sample(float elapsed,bool reducedMotion)
+        {
+            FitTarget();
+            float t = Mathf.Clamp01(elapsed / Duration);
+            if (reducedMotion) t = t < .32f ? 0 : t < .7f ? .58f : 1;
+            const float release = .38f;
+            float hit;
+            if (beat.HasGate)
+            {
+                var barrier=gate.localPosition;
+                float start=beat.HasBumper?.20f:.09f;
+                barrier.x=-2.27f*Ease(start,.43f,t)+2.27f*Ease(.82f,1.15f,t);
+                gate.localPosition=barrier;
+            }
+
+            if (beat.HasBumper)
+            {
+                float sideEnd=beat.HasGate?.21f:.26f;
+                float shotStart=beat.HasGate?.47f:.29f;
+                hit=beat.HasGate?.81f:.68f;
+                Vector3 start=Vector3.Lerp(launch,Side,Ease(.02f,sideEnd,t));
+                if(t<shotStart)Roll(start,launch,1,Quaternion.identity);
+                else Roll(ShotPoint(Side,shotStart,hit,t),Side,1,RotationFor(Side-launch));
+            }
+            else if (beat.HasGate)
+            {
+                hit=.74f;
+                Roll(ShotPoint(launch,.46f,hit,t),launch,1,Quaternion.identity);
+            }
+            else if (beat.HasIce || beat.HasBand)
+            {
+                hit=.77f;
+                SetProtectionVisible(t<release);
+                if(t<.51f)
+                {
+                    Vector3 ballAt=ShotPoint(launch,.05f,release,t,0)+Vector3.back*(.52f*Ease(release,.48f,t));
+                    Roll(ballAt,launch,1-Ease(.44f,.51f,t),Quaternion.identity);
+                }
+                else Roll(ShotPoint(launch,.56f,hit,t),launch,Ease(.51f,.56f,t),Quaternion.identity);
+            }
+            else
+            {
+                hit=.63f;
+                Roll(ShotPoint(launch,.11f,hit,t),launch,1,Quaternion.identity);
+            }
+
+            for(int i=0;i<pins.Length;i++)
+            {
+                float impact=hit+i*.035f;
+                float age=Mathf.InverseLerp(impact,impact+.23f,t);
+                float tumble=1-Mathf.Pow(1-age,2.45f);
+                float spread=i==1?-1:i==2?1:.28f;
+                float bounce=Mathf.Sin(Mathf.PI*age)*.18f;
+                pins[i].localPosition=pinBases[i]+new Vector3(spread*.62f*tumble,.22f*tumble+bounce,.76f*tumble);
+                pins[i].localRotation=Quaternion.Euler(88*tumble,spread*38*tumble,-spread*29*tumble);
+            }
+        }
+
+        void SetProtectionVisible(bool visible)
+        {
+            if(ice != null)ice.gameObject.SetActive(visible);
+            foreach(var band in bands)if(band != null)band.gameObject.SetActive(visible);
+        }
+
+        Vector3 ShotPoint(Vector3 origin,float start,float impact,float t,float runout=1.05f)
+        {
+            float travel=Mathf.InverseLerp(start,impact,t);
+            travel=travel*travel*(2.4f-1.4f*travel);
+            Vector3 path=(contact-origin).normalized;
+            return Vector3.Lerp(origin,contact,travel)+path*(runout*Ease(impact,impact+.24f,t));
+        }
+
+        void Roll(Vector3 point,Vector3 origin,float scale,Quaternion startRotation)
+        {
+            ball.localPosition=point;
+            ball.localRotation=RotationFor(point-origin)*startRotation;
+            ball.localScale=Vector3.one*scale;
+        }
+
+        static Quaternion RotationFor(Vector3 travel) => travel.sqrMagnitude<.00001f ? Quaternion.identity :
+            Quaternion.AngleAxis(travel.magnitude/Radius*Mathf.Rad2Deg,Vector3.Cross(Vector3.up,travel));
+
+        static float Ease(float start,float end,float t) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,t));
+
+        static void SetRenderLayer(Transform root)
+        {
+            foreach(var item in root.GetComponentsInChildren<Transform>(true))
+                item.gameObject.layer=RenderLayer;
+        }
+
+        static Transform Group(string label,Transform parent,Vector3 at)
+        {
+            var item=new GameObject(label).transform;
+            item.SetParent(parent,false);
+            item.localPosition=at;
+            return item;
+        }
+
+        void FitTarget()
+        {
+            var rect=(RectTransform)transform;
+            float scale=rect.parent.localScale.x;
+            int height=Mathf.Clamp(Mathf.CeilToInt(rect.rect.height*scale),1,1500);
+            int width=Mathf.Max(1,Mathf.RoundToInt(height*Width/Height));
+            if(target!=null&&target.width==width&&target.height==height)return;
+            ReleaseTarget();
+            var descriptor=new RenderTextureDescriptor(width,height,RenderTextureFormat.ARGB32,24){msaaSamples=2};
+            descriptor.msaaSamples=Mathf.Max(1,SystemInfo.GetRenderTextureSupportedMSAASampleCount(descriptor));
+            target=new RenderTexture(descriptor){name="Mechanic rehearsal"};
+            shot.aspect=Width/Height;
+            shot.targetTexture=target;
+            GetComponent<RawImage>().texture=target;
+        }
+
+        void ReleaseTarget()
+        {
+            if(target==null)return;
+            if(shot!=null)shot.targetTexture=null;
+            var image=GetComponent<RawImage>();
+            if(image!=null)image.texture=null;
+            target.Release();
+            Destroy(target);
+            target=null;
+        }
+
+        void OnDisable()
+        {
+            if(stage!=null)stage.gameObject.SetActive(false);
+            ReleaseTarget();
+        }
+
+        void OnDestroy()
+        {
+            if(stage!=null)Destroy(stage.gameObject);
+        }
+    }
 }

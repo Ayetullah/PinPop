@@ -9,6 +9,7 @@ namespace PinPop
         public float Time;
         public bool OnTable;
         public PinTarget FirstPin;
+        public bool HitObstacle;
     }
 
     internal sealed class BowlingTrajectory
@@ -35,21 +36,41 @@ namespace PinPop
             Vector3 direction = velocity/speed;
             float distance = DistanceToDeckEdge(origin,direction);
             PinTarget firstPin = null;
-            int count = Physics.SphereCastNonAlloc(origin,BowlingBall.Radius,direction,contacts,
+            float obstacleDistance=FirstObstacle(origin,direction,distance);
+            bool hitObstacle=obstacleDistance<distance;
+            distance=obstacleDistance;
+
+            int count=Physics.SphereCastNonAlloc(origin,BowlingBall.Radius,direction,contacts,
                 Mathf.Max(0,distance),~0,QueryTriggerInteraction.Ignore);
-            for (int index=0;index<count;index++)
+            for(int index=0;index<count;index++)
             {
                 var hit=contacts[index];
-                if (hit.distance>=distance) continue;
+                if(hit.distance>=distance)continue;
                 var pin=hit.rigidbody!=null?hit.rigidbody.GetComponent<PinTarget>():null;
-                if ((pin==null||pin.Cleared)&&!isObstacle(hit.collider)) continue;
+                if(pin==null||pin.Cleared)continue;
                 distance=hit.distance;
                 firstPin=pin;
+                hitObstacle=false;
             }
 
             var point=origin+direction*Mathf.Max(0,distance);
             point.y=.035f;
-            return new RollPrediction { Point=point, Time=distance/speed, OnTable=true, FirstPin=firstPin };
+            return new RollPrediction { Point=point, Time=distance/speed, OnTable=true, FirstPin=firstPin, HitObstacle=hitObstacle };
+        }
+
+        float FirstObstacle(Vector3 origin,Vector3 direction,float distance)
+        {
+            // Leave a contact margin at bumper corners so a grazing lane cannot
+            // advertise a pin hit that the rolling ball may deflect away from.
+            const float obstacleClearance=.07f;
+            int count=Physics.SphereCastNonAlloc(origin,BowlingBall.Radius+obstacleClearance,
+                direction,contacts,Mathf.Max(0,distance),~0,QueryTriggerInteraction.Ignore);
+            for(int index=0;index<count;index++)
+            {
+                var hit=contacts[index];
+                if(hit.distance<distance&&isObstacle(hit.collider))distance=hit.distance;
+            }
+            return distance;
         }
 
         static float DistanceToDeckEdge(Vector3 origin, Vector3 direction)

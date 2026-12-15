@@ -51,7 +51,16 @@ namespace PinPop {
      var outline=image.gameObject.AddComponent<UnityEngine.UI.Outline>();outline.effectColor=Color.clear;outline.effectDistance=new Vector2(1,-1);tiles[item.Id]=rect;}
     rect.gameObject.SetActive(item.Presented);if(!item.Presented)continue;
     float target=SlotX(item.VisualSlot),x=target,y=CenterY,size=IconHeight*trayScale*item.RenderScale,rotation=0,alpha=1;Vector2 squash=Vector2.one;
-    if(!item.Arrived){float p=Mathf.Clamp01(item.Age/.48f),e=p<.5f?4*p*p*p:1-Mathf.Pow(-2*p+2,3)/2;float sx=item.Source.x*600,sy=(1-item.Source.y)*1000;x=Mathf.Lerp(sx,target,e);y=Mathf.Lerp(sy,y,e)-(game.ReducedMotion?0:Mathf.Sin(Mathf.PI*p)*item.Lift);size=(56+(IconHeight*trayScale*item.RenderScale-56)*e)*(1+Mathf.Sin(Mathf.PI*p)*.25f);rotation=game.ReducedMotion?0:(1-e)*item.Spin;}
+    if(!item.Arrived){
+     float p=Mathf.Clamp01(item.Age/PinPopMatchTray.FlightDuration),e=p<.5f?4*p*p*p:1-Mathf.Pow(-2*p+2,3)/2;
+     float sx=Mathf.Clamp01(item.Source.x)*600,sy=Mathf.Max((1-item.Source.y)*1000,trayTop+Vertical(BoardHeight+20));
+     x=Mathf.Lerp(sx,target,e);y=Mathf.Lerp(sy,CenterY,e);
+     size=Mathf.Lerp(56,IconHeight*trayScale*item.RenderScale,e);
+     rotation=game.ReducedMotion?0:(1-e)*item.Spin;
+     float angle=rotation*Mathf.Deg2Rad;
+     float halfHeight=YDistance(size)*.5f*(Mathf.Abs(Mathf.Cos(angle))+IconAspect*Mathf.Abs(Mathf.Sin(angle)));
+     y=Mathf.Max(y,trayTop+halfHeight);
+    }
     else if(item.MergeAge>=0){float t=item.MergeAge/PinPopMatchTray.ConvergeDuration;
      // Leave the well first, then converge in the foreground below the board.
      float exit=Mathf.SmoothStep(0,1,Mathf.Clamp01(t/.4f)),e=Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.4f)/.6f));y=Mathf.Lerp(CenterY,MergeCenterY,exit);float centerSlot=item.MergeSlot;x=Mathf.LerpUnclamped(SlotX(item.MergeFromSlot),SlotX(centerSlot),e);size=IconHeight*trayScale*Mathf.Lerp(item.RenderScale,1,e);if(item.MergeAge>PinPopMatchTray.ConvergeDuration){float k=Mathf.Clamp01((item.MergeAge-PinPopMatchTray.ConvergeDuration)/PinPopMatchTray.BlastDuration);float scale=k<.45f?Mathf.Lerp(1,1.35f,k/.45f):Mathf.Lerp(1.35f,0,(k-.45f)/.55f);size*=scale;alpha=1-k;}}

@@ -8,12 +8,6 @@ namespace PinPop {
    bool refresh=showing;if(showing)Close();game.CancelPull();Time.timeScale=0;showing=true;modalShade.gameObject.SetActive(true);
    carnivalLesson=CarnivalPopup.Custom(modalShade.transform.parent,game,title,height,Dismiss);modal=carnivalLesson.gameObject;carnivalLesson.CloseButton.name="ADVENTURE_CLOSE";if(refresh)carnivalLesson.Settle();return carnivalLesson;
   }
-  void ShowPolishedLesson(string text){
-   int split=text.IndexOf('\n');string title=split<0?text:text.Substring(0,split),body=split<0?"":text.Substring(split+1);var popup=OpenPolished(title,405);popup.ShowWallet();lesson=true;popup.Body.text=body;popup.Body.rectTransform.sizeDelta=new Vector2(274,86);popup.Title.fontSize=21;
-   string canonical=null;foreach(string source in new[]{"SEKME ENGELLERİ","BUZLU DUBA","HAREKETLİ BARİYER"})if(title==source||title==GameLocalization.Text(source))canonical=source;
-   if(canonical!=null){var at=CrispUI.Rect("Mechanic demonstration",popup.Content,22,212,460,190);at.localScale=Vector3.one*.6f;at.gameObject.AddComponent<LessonDemo>().Build(canonical,game);}
-   else {popup.Plate("Character reveal rim",popup.Content,98,208,126,158,"D9BA77",24);popup.Plate("Character reveal surface",popup.Content,101,211,120,152,"FFF8E5",21);popup.Picture("Unlocked character",popup.Content,106,214,110,145,Resources.Load<Sprite>("PinIcons/pin-"+Mathf.Max(0,PinPopLayouts.ColorCount(game.Level)-1)));}
-  }
   void ApplyHelper(int id,int color=-1,int token=-1){
    bool used;Time.timeScale=1;
    try{used=game.Adventure.Use(id,color,token);}finally{Time.timeScale=0;}

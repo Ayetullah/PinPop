@@ -17,7 +17,7 @@ namespace PinPop
 
             Camera = new GameObject("Game camera").AddComponent<Camera>();
             Camera.enabled = cameraEnabled;
-            Camera.cullingMask &= ~(FestivalCartTransition.LayerMask | FestivalHomeBooth.LayerMask);
+            Camera.cullingMask &= ~(FestivalCartTransition.LayerMask | FestivalHomeBooth.LayerMask | LessonDemo.LayerMask);
             Camera.tag = "MainCamera";
             Camera.nearClipPlane = .1f;
             Camera.farClipPlane = 150;
@@ -35,13 +35,18 @@ namespace PinPop
         public void SetHome(bool home) => world.SetHome(home);
         public void SetLevel(int level) => world.SetLevel(level);
 
+        internal static void FitTable(Transform table)
+        {
+            table.localScale = new Vector3(1,1,(BowlingLane.Back-BowlingLane.Front)/9.6f);
+            table.localPosition += Vector3.forward*((BowlingLane.Back+BowlingLane.Front)*.5f);
+        }
+
         static void BuildColliders(Transform owner, Transform table)
         {
             float length = BowlingLane.Back-BowlingLane.Front;
             float center = (BowlingLane.Back+BowlingLane.Front)*.5f;
             // The visual table and the contact plane share the same deck length.
-            table.localScale = new Vector3(1,1,length/9.6f);
-            table.position += Vector3.forward*center;
+            FitTable(table);
 
             var contact = new GameObject("Table physics");
             contact.transform.SetParent(table,true);

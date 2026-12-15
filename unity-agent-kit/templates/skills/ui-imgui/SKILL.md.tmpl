@@ -1,0 +1,56 @@
+---
+name: {{imgui_skill}}
+description: "Inspect, create, and fix {{project_name}} IMGUI EditorWindows, custom Inspectors, and PropertyDrawers using OnGUI or OnInspectorGUI. Use for existing IMGUI/Odin editor tooling and new tools following those project patterns; not runtime Canvas UI or UXML/USS work."
+---
+
+# Unity IMGUI Editor Tools
+
+Adapted from [Unity-Technologies/skills](https://github.com/Unity-Technologies/skills/tree/main/skills/ui-imgui) for the target project. See [LICENSE.md](LICENSE.md).
+
+## Scope and conventions
+
+- Follow repository [AGENTS.md](../../../AGENTS.md) for scope, delegation, Editor ownership and task profiles; use the [project development skill](../{{development_skill}}/SKILL.md) and its [project profile](../{{development_skill}}/references/project-profile.md) for project conventions. Confirm Unity version from `ProjectSettings/ProjectVersion.txt`.
+- Inspect the target's existing Editor tools first. Match namespaces, naming, menu paths, editor-only folders/assemblies, and UI system. Use established IMGUI patterns for related tools; do not migrate to UI Toolkit as part of an unrelated change.
+- For existing UXML/USS/CreateGUI work, follow that implementation instead of converting it. Runtime panels follow the target's proven UI system; this skill does not choose or install a runtime UI/debug framework.
+- Where the project requires Odin for standard fields and actions, use its established attributes/PropertyTree and Odin window/inspector bases. Plain IMGUI control examples in the references apply only where that project permits them; keep custom canvas/header drawing within the existing drawer ownership.
+- Inspect the target's `CustomEditor` and base class. If Odin or another inspector framework is actually used, preserve its attributes, validation, drawers and drawing lifecycle; avoid competing registrations or replacing its rendering with a generic Editor. If it is absent, use the existing Unity Editor APIs without introducing a dependency.
+- Keep editor-only code inside the target's Editor-only folder/assembly, or correctly guarded existing code. Runtime assemblies must not gain unguarded `UnityEditor` dependencies.
+
+## Existing visual language
+
+- Use project-owned base inspectors, section drawers, palettes and layouts only when their files and active use are evidenced in the project profile or target code. Preserve their rendering and registration ownership. Do not copy a reference project's classes or install a framework to reproduce its look.
+- Match the target's existing header and section proportions, spacing, accents, theme-aware contrast and display language. Record the reference or expected difference for visual comparison; do not impose a fixed palette, size or language.
+- Keep serialized field names, types and defaults unchanged for display-only work. With a supported inspector framework, use its label/section attributes only when already available; otherwise use the target's normal IMGUI controls.
+- Read-only runtime summaries use pure getters and the target's existing read-only display pattern. Do not introduce gameplay, persistence, performance settings or unrelated dependencies for visual consistency.
+
+## Workflow
+
+1. Identify the target type and current editor owner; infer EditorWindow versus CustomEditor versus PropertyDrawer from the request and existing code. For visual work, record the reference image or expected layout, selected target, window size, and theme so the result can be compared under the same conditions.
+2. Trace serialized fields, scene/prefab/ScriptableObject links, Undo support, and selection/scene GUI/editor update callbacks.
+3. Implement the smallest complete change, including requested button/action behavior. Preserve serialized names, prefab overrides, and GUID pairs.
+4. Wait for compilation, inspect Console, and exercise the tool. Check Undo/Redo, persistence after save/reopen, and multi-object behavior when supported.
+
+Read [references/templates.md](references/templates.md) when implementing the corresponding editor type. Read [references/gui-elements.md](references/gui-elements.md) only when control/layout examples are useful. Adapt sample names, paths, base classes, and properties to this project.
+
+## Serialized edits and Undo
+
+- Cache SerializedProperty references in OnEnable and reacquire when the inspected object changes. Use serializedObject.Update/UpdateIfRequiredOrScript before editing and ApplyModifiedProperties afterward, respecting Odin/base-class drawing lifecycle.
+- Prefer SerializedProperty for inspector values so Undo, multi-object edits, and prefab overrides work. Do not write the same property through direct assignment and serialized APIs in one draw.
+- For direct button-driven object mutations, record Undo before mutation and prefab instance property modifications when applicable. Use Undo creation/destruction/parenting APIs for hierarchy edits. Mark affected scenes/assets dirty when required; SetDirty alone does not provide Undo or scene persistence.
+- Support all selected targets when declaring CanEditMultipleObjects. Otherwise do not imply a single-target action affects all selections.
+- PropertyDrawers use the supplied Rect with EditorGUI, BeginProperty/EndProperty, and matching GetPropertyHeight for nested/variable-height content. Avoid automatic layout inside a Rect-based drawer.
+- Inspection and overview getters stay read-only. Do not invoke content generation, progression, rewards or persistence reset during layout/repaint or routine visual validation.
+
+## IMGUI lifecycle and cost
+
+- OnGUI runs multiple times per frame for different events. Perform generation, asset writes, and expensive scans on explicit actions or deliberate refreshes, not every repaint/layout.
+- Cache reusable GUIStyle/GUIContent; initialize skin-dependent styles in a valid GUI context. Prefer EditorStyles and project visuals.
+- Balance Begin/End groups, preferably with scopes. Restore GUI.color, enabled state, indentation, and other shared GUI state.
+- Pair editor subscriptions with OnDisable/cleanup. Release owned preview editors and temporary resources; avoid continuous Repaint while idle.
+- Use Unity-aware null checks for inspected objects that may be deleted while a window remains open.
+
+## Validation and handoff
+
+With Unity MCP, inspect Editor state, wait for import/compilation, check Console, then open/select the affected tool/object and verify the action and persistence. Include prefab overrides and Undo/Redo when relevant. If MCP is unavailable, give exact Editor steps and do not claim Editor validation.
+
+Report changed files, remaining manual hookups, asset/settings categories, and checks actually performed. A full player build is unnecessary for ordinary editor-only UI changes unless investigating an assembly/platform issue.

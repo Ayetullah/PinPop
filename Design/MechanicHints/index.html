@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>PinPop · Bölüm öncesi animasyon</title>
+  <link rel="stylesheet" href="hints.css">
+  <script defer src="hints.js"></script>
+</head>
+<body>
+  <main>
+    <section class="controls" aria-labelledby="title">
+      <h1 id="title">Tek tahtada gösterim</h1>
+      <p class="intro">Bir bölümde birden fazla yeni mekanik varsa aynı tahta ve kamera üzerinde gösterilir. Gösterim bitince bölüm otomatik açılır.</p>
+
+      <fieldset>
+        <legend>Arka arkaya gelen mekanikler</legend>
+        <div class="options">
+          <button type="button" data-demo="yellow" aria-pressed="true">Sarı + tampon</button>
+          <button type="button" data-demo="ice-gate" aria-pressed="false">Buz + bariyer</button>
+          <button type="button" data-demo="linked-ice" aria-pressed="false">Bağlı üçlü + buz</button>
+          <button type="button" data-demo="all" aria-pressed="false">Tüm mekanikler</button>
+        </div>
+      </fieldset>
+      <details>
+        <summary>Tek mekanik örnekleri</summary>
+        <div class="options">
+          <button type="button" data-demo="bumper" aria-pressed="false">Sekme engeli</button>
+          <button type="button" data-demo="ice" aria-pressed="false">Buzlu duba</button>
+          <button type="button" data-demo="linked" aria-pressed="false">Bağlı üçlü</button>
+          <button type="button" data-demo="gate" aria-pressed="false">Hareketli bariyer</button>
+        </div>
+      </details>
+      <p class="guide">Topu masanın önünde sağa sola kaydır. Hedefe dokunup bırakarak atış yap.</p>
+      <button class="reset" id="reset" type="button">Animasyonu tekrar izle</button>
+    </section>
+
+    <section class="phone" aria-label="PinPop oynanabilir önizleme">
+      <div class="playfield" hidden>
+        <header class="hud">
+          <div class="wallet" aria-label="104 coins"><i aria-hidden="true"></i>104</div>
+          <strong id="level">LEVEL 3</strong>
+        </header>
+        <div class="moves">MOVES <span id="moves">12</span></div>
+        <div class="tray" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div class="board" id="board" aria-label="Bowling tahtası">
+          <div class="deck"></div>
+          <div class="pin-set" id="pins">
+            <div class="pin target"><img alt="" src="../../Assets/Resources/PinIcons/pin-1.png"><i></i></div>
+            <div class="pin extra" hidden><img alt="" src="../../Assets/Resources/PinIcons/pin-1.png"><i></i></div>
+            <div class="pin extra" hidden><img alt="" src="../../Assets/Resources/PinIcons/pin-1.png"><i></i></div>
+            <i class="band" hidden></i>
+          </div>
+          <div class="bumper" hidden></div>
+          <div class="bumper extra-bumper" hidden></div>
+          <div class="gate" hidden></div>
+          <div id="aim" class="aim" hidden></div>
+          <div id="ball" class="ball">
+            <img alt="" src="../../Assets/Resources/Prepared/Balls/icon-0-1.png">
+          </div>
+        </div>
+
+
+        <footer class="shot-controls" aria-label="Atış kontrolleri">
+          <button id="left" type="button" aria-label="Topu sola taşı">←</button>
+          <button id="roll" type="button">ROLL</button>
+          <button id="right" type="button" aria-label="Topu sağa taşı">→</button>
+        </footer>
+      </div>
+      <section class="lesson-screen" id="lesson-screen" aria-label="Bölüm öncesi gösterim" hidden>
+        <div class="lesson-copy" id="lesson-copy" aria-hidden="true"></div>
+        <div id="lesson-stage" aria-hidden="true">
+          <div class="board lesson-board">
+            <div class="deck"></div>
+            <div id="lesson-actors"></div>
+          </div>
+        </div>
+      </section>
+      <p class="sr-only" id="status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

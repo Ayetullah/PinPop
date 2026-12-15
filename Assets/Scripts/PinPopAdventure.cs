@@ -55,7 +55,18 @@ namespace PinPop {
    if(AdventureRules.Ice(board.Level))for(int c=0;c<Mathf.Min(4,PinPopLayouts.ColorCount(board.Level));c++){var p=board.StandingPins.FirstOrDefault(x=>x.ColorId==c);if(p!=null)p.Protect(true,false);}
    if(AdventureRules.Band(board.Level)){var group=board.StandingPins.Where(x=>x.ColorId==PinPopLayouts.QueueColor(board.Level,1)).ToArray();for(int i=0;i<Mathf.Min(3,group.Length);i++){group[i].Protect(false,true);band.Add(group[i]);}}
   }
-  Rigidbody Barrier(string name,Vector3 at,Vector3 size,bool move){var obj=Art.Shape(name,PrimitiveType.Cube,at,size,Art.Mat(Art.Hex(move?"BA8AD2":"46758B")),world,true);var col=obj.GetComponent<Collider>();if(col==null)col=obj.AddComponent<BoxCollider>();col.sharedMaterial=BowlingBall.ContactMaterial;var stripe=Art.Shape("Cream bumper stripe",PrimitiveType.Cube,Vector3.zero,new Vector3(.92f,.16f,1.025f),Art.Mat(Art.Hex("F8E7B9")),obj.transform);stripe.transform.localPosition=new Vector3(0,.15f,0);if(!move)return null;var body=obj.AddComponent<Rigidbody>();body.isKinematic=true;return body;}
+  internal static GameObject BarrierVisual(string name,Vector3 at,Vector3 size,Transform parent,bool moving,bool collider=false){
+   var obj=Art.Shape(name,PrimitiveType.Cube,at,size,Art.Mat(Art.Hex(moving?"BA8AD2":"46758B")),parent,collider);
+   var stripe=Art.Shape("Cream bumper stripe",PrimitiveType.Cube,Vector3.zero,new Vector3(.92f,.16f,1.025f),Art.Mat(Art.Hex("F8E7B9")),obj.transform);
+   stripe.transform.localPosition=new Vector3(0,.15f,0);
+   return obj;
+  }
+  Rigidbody Barrier(string name,Vector3 at,Vector3 size,bool move){
+   var obj=BarrierVisual(name,at,size,world,move,true);
+   obj.GetComponent<Collider>().sharedMaterial=BowlingBall.ContactMaterial;
+   if(!move)return null;
+   var body=obj.AddComponent<Rigidbody>();body.isKinematic=true;return body;
+  }
   public bool IsObstacle(Collider collider)=>collider!=null&&world!=null&&collider.transform.IsChildOf(world);
   void FixedUpdate(){if(board==null||board.InMenu||board.Paused||board.Transitioning||board.Finished)return;if(moving!=null){phase+=Time.fixedDeltaTime;moving.MovePosition(new Vector3(Mathf.Sin(phase*.85f)*2.35f,.42f,PinPopGame.MovingBarrierZ));}}
   void LateUpdate(){if(world!=null)world.gameObject.SetActive(!board.InMenu);}
@@ -73,13 +84,17 @@ namespace PinPop {
   void ReturnPocket(){if(PocketColor<0)return;int color=PocketColor;if(board.MatchTray.Items.FindAll(x=>x.Color==color&&!x.Matched).Count<2)return;PocketColor=-1;board.MatchTray.Collect(color,new Vector2(.5f,.18f));}
   public bool ClaimChest(int region){if(region<0||region>=AdventureRules.MapPageCount||(Data.chests&(1<<region))!=0||wallet.HighestLevel<(region+1)*AdventureRules.MapPageSize)return false;Data.chests|=1<<region;LastChest=region+1;LastChestCoins=new[]{25,40,60,100}[region%4];Data.stock[region%4]=Mathf.Min(999,Data.stock[region%4]+1);Save();wallet.GrantCoins(LastChestCoins);return true;}
   public void Complete(){if((board.Level+1)%AdventureRules.MapPageSize==0&&board.Level<AdventureRules.Chapters)ClaimChest(board.Level/AdventureRules.MapPageSize);}
-  public string Lesson(){int bit=-1;string text="";int c=PinPopLayouts.ColorCount(board.Level);if(c>3&&((Data.lessons>>(c-4))&1)==0){bit=c-4;text=GameLocalization.Format("{0} AÇILDI",Art.Names[c-1])+"\n"+GameLocalization.Format("{0} dubalarını aynı renk topla eşleştir.\nToplanan üç aynı figür birleşip silinir.",CharacterName(c-1));}
-   else if(AdventureRules.Fixed(board.Level)&&(Data.lessons&(1<<5))==0){bit=5;text="SEKME ENGELLERİ\nTopu ön kenarda sağa–sola kaydır. Engellerin yanından açı bularak at.";}
-   else if(AdventureRules.Ice(board.Level)&&(Data.lessons&(1<<6))==0){bit=6;text="BUZLU DUBA\nAynı renkte bir top çarptığında buz kırılır.\nDuba sonraki atışta hareket edebilir.";}
-   else if(AdventureRules.Band(board.Level)&&(Data.lessons&(1<<7))==0){bit=7;text="BAĞLI ÜÇLÜ\nAynı renkte bir top bağı koparır.\nÜç duba sonraki atışta serbest kalır.";}
-   else if(AdventureRules.Moving(board.Level)&&(Data.lessons&(1<<8))==0){bit=8;text="HAREKETLİ BARİYER\nGeçit açılana kadar bekle, ardından atışını bırak.";}
-   if(bit>=0){Data.lessons|=1<<bit;Save();}return text;
+  internal IEnumerable<AdventureLesson> PendingLessons(){
+   // Bits 0–4 belong to retired color introductions. Keep the existing mechanic bits for saved games.
+   if(AdventureRules.Fixed(board.Level)&&!HasSeenLesson(5))yield return new AdventureLesson(LessonKind.Bumper,1,5);
+   if(AdventureRules.Ice(board.Level)&&!HasSeenLesson(6))yield return new AdventureLesson(LessonKind.Ice,1,6);
+   if(AdventureRules.Band(board.Level)&&!HasSeenLesson(7))yield return new AdventureLesson(LessonKind.Band,1,7);
+   if(AdventureRules.Moving(board.Level)&&!HasSeenLesson(8))yield return new AdventureLesson(LessonKind.Gate,1,8);
   }
-  public static string CharacterName(int c)=>new[]{"Tavşan","Penguen","Kedi","Aslan","Ayı","Kurbağa","Fil","Tilki"}[c];
+  bool HasSeenLesson(int bit)=>(Data.lessons&(1<<bit))!=0;
+  internal void RememberLessons(LessonBeat beat){
+   Data.lessons|=beat.SeenMask;
+   Save();
+  }
  }
 }

@@ -25,6 +25,7 @@ namespace PinPop {
   internal RectTransform VictoryRewardSource=>rewardCoin.gameObject.activeSelf?rewardCoin.rectTransform:Chest.rectTransform;
   int? walletDisplayOverride;
   public readonly Image[] Stars=new Image[3];
+  internal const float EntranceDuration=.22f;
   internal bool UseExternalFade {get;set;}
   public readonly RectTransform[] Pins=new RectTransform[3];
 
@@ -32,22 +33,20 @@ namespace PinPop {
   readonly struct Layout {
    public readonly ScreenKind Kind;
    public readonly string Name;
-   public readonly float Top,Height,EntranceDuration,EntranceScale,EntranceOffset,HeroTilt;
-   public readonly bool ShowBackdrop,ShowClose,EaseOpacity;
+   public readonly float Top,Height,HeroTilt;
+   public readonly bool ShowBackdrop,ShowClose;
 
-   public Layout(ScreenKind kind,string name,float top,float height,bool showBackdrop=true,bool showClose=true,
-    float entranceDuration=.65f,float entranceScale=.94f,float entranceOffset=-19,float heroTilt=8,bool easeOpacity=false){
-    Kind=kind;Name=name;Top=top;Height=height;ShowBackdrop=showBackdrop;ShowClose=showClose;
-    EntranceDuration=entranceDuration;EntranceScale=entranceScale;EntranceOffset=entranceOffset;HeroTilt=heroTilt;EaseOpacity=easeOpacity;
+   public Layout(ScreenKind kind,string name,float top,float height,bool showBackdrop=true,bool showClose=true,float heroTilt=8){
+    Kind=kind;Name=name;Top=top;Height=height;ShowBackdrop=showBackdrop;ShowClose=showClose;HeroTilt=heroTilt;
    }
   }
   Layout layout;
 
   public static CarnivalPopup CreateSuccess(Transform parent,IPopupPresentation owner,UnityAction action)
-   =>CreatePopup(parent,owner,new Layout(ScreenKind.Success,"Victory card",250,370,showClose:false,easeOpacity:true),null,p=>p.BuildSuccess(action));
+   =>CreatePopup(parent,owner,new Layout(ScreenKind.Success,"Victory card",250,370,showClose:false),null,p=>p.BuildSuccess(action));
 
   public static CarnivalPopup CreateFailure(Transform parent,IPopupPresentation owner,UnityAction retry)
-   =>CreatePopup(parent,owner,new Layout(ScreenKind.Failure,"Recovery card",RewardedRetryVisible?200:248,RewardedRetryVisible?490:350,showClose:false,easeOpacity:true),null,p=>p.BuildRetry(retry,true));
+   =>CreatePopup(parent,owner,new Layout(ScreenKind.Failure,"Recovery card",RewardedRetryVisible?200:248,RewardedRetryVisible?490:350,showClose:false),null,p=>p.BuildRetry(retry,true));
 
   public static CarnivalPopup CreateRestart(Transform parent,IPopupPresentation owner,UnityAction close,UnityAction restart)
    =>CreatePopup(parent,owner,new Layout(ScreenKind.Restart,"Carnival card",234,405,heroTilt:70),close,p=>p.BuildRetry(restart,false));
@@ -59,8 +58,7 @@ namespace PinPop {
    =>CreatePopup(parent,owner,new Layout(ScreenKind.Progress,"Carnival card",241,400),close,p=>p.BuildFeature(next,true));
 
   public static CarnivalPopup CreateSettings(Transform parent,IPopupPresentation owner,IAudioSettings settings,UnityAction close,UnityAction help)
-   =>CreatePopup(parent,owner,new Layout(ScreenKind.Settings,"Settings card",245,380,showBackdrop:false,
-    entranceDuration:.19f,entranceScale:.98f,entranceOffset:0,easeOpacity:true),close,p=>p.BuildSettings(settings,help));
+   =>CreatePopup(parent,owner,new Layout(ScreenKind.Settings,"Settings card",245,380,showBackdrop:false),close,p=>p.BuildSettings(settings,help));
 
   static CarnivalPopup CreatePopup(Transform parent,IPopupPresentation owner,Layout layout,UnityAction close,Action<CarnivalPopup> content=null){
    var r=CrispUI.Rect("Carnival "+layout.Kind,parent,0,0,1,1);
@@ -92,7 +90,7 @@ namespace PinPop {
    bool cream=true;CustomCream=true;
    float panelHeight=layout.Height,panelTop=layout.Top;
    card=Image(layout.Name,entrance.transform,34,panelTop,322,panelHeight,"panel-settings").rectTransform;
-   var panelImage=card.GetComponent<Image>();panelImage.sprite=SlicedArt("panel-settings");panelImage.type=UnityEngine.UI.Image.Type.Sliced;
+   var panelImage=card.GetComponent<Image>();panelImage.sprite=PanelSprite();panelImage.type=UnityEngine.UI.Image.Type.Sliced;
    for(int side=0;side<2;side++)for(int i=0;i<11;i++){var glow=Panel("Light glow",card,side==0?-1:313,23+i*(panelHeight-54)/10,10,10,"FFCC56",5);glow.color=new Color(1,.75f,.3f,.13f);var lamp=Panel("Marquee light",card,side==0?2:316,26+i*(panelHeight-54)/10,4,4,"FFF0AE",2);bulbs.Add(lamp);}
    if(layout.ShowClose){
     CloseButton=Button("CARNIVAL_CLOSE",card,258,0,64,64,"",close,false,true);CloseButton.targetGraphic.color=Color.clear;
@@ -102,7 +100,7 @@ namespace PinPop {
    emblem=Image("Bowling emblem",entrance.transform,50,panelTop-98,290,106,"bowling-emblem").rectTransform;
    content?.Invoke(this);
    // The close target is always above artwork and never obscured by the canopy.
-   if(CloseButton!=null)CloseButton.transform.SetAsLastSibling();Fit();RefreshWallet();began=Time.unscaledTime;
+   if(CloseButton!=null)CloseButton.transform.SetAsLastSibling();Fit();RefreshWallet();began=Time.unscaledTime;UpdateEntrance(0);
   }
   public Button Button(string name,Transform parent,float x,float y,float w,float h,string value,UnityAction click,bool coral=false,bool secondary=false,bool purchase=false){
    var r=R(name,parent,x,y,w,Mathf.Max(61,h));var hit=r.gameObject.AddComponent<Image>();hit.color=Color.clear;hit.raycastTarget=true;
@@ -209,12 +207,13 @@ namespace PinPop {
   public const float PurchasePanelHeight=420;
   public static CarnivalPopup Purchase(Transform parent,IPopupPresentation owner,string title,UnityAction close)=>Custom(parent,owner,title,PurchasePanelHeight,close);
   void ConfigureCustom(string title,float height,bool cream){
-   CustomCream=cream;float top=Mathf.Clamp(440-height/2,180,241);card.anchoredPosition=new Vector2(34,-top);card.sizeDelta=new Vector2(322,height);var image=card.GetComponent<Image>();image.sprite=SlicedArt(cream?"panel-settings":"panel");image.type=UnityEngine.UI.Image.Type.Sliced;
+   CustomCream=cream;float top=Mathf.Clamp(440-height/2,180,241);card.anchoredPosition=new Vector2(34,-top);card.sizeDelta=new Vector2(322,height);var image=card.GetComponent<Image>();image.sprite=PanelSprite(cream);image.type=UnityEngine.UI.Image.Type.Sliced;
    int glowIndex=0;foreach(var glow in card.GetComponentsInChildren<CrispShape>())if(glow.name=="Light glow"){var point=glow.rectTransform.anchoredPosition;point.y=-(23+(glowIndex++%11)*(height-54)/10);glow.rectTransform.anchoredPosition=point;}
    emblem.anchoredPosition=new Vector2(50,-top+98);for(int i=0;i<bulbs.Count;i++){var point=bulbs[i].rectTransform.anchoredPosition;point.y=-(26+(i%11)*(height-54)/10);bulbs[i].rectTransform.anchoredPosition=point;}
    foreach(var icon in CloseButton.GetComponentsInChildren<CrispIcon>())icon.color=Art.Hex(cream?"745E4A":"F9EAC9");var circle=CloseButton.targetGraphic.transform.Find("Close circle").GetComponent<Image>();circle.color=Art.Hex(cream?"E3CBA3":"432653");
    Title=Text("Popup title",card,21,43,280,44,title,23,cream?"79583E":"FFF4DB");Body=Text("Popup explanation",card,24,92,274,56,"",13,cream?"795E48":"E4D3ED");
   }
+  internal static Sprite PanelSprite(bool cream=true)=>SlicedArt(cream?"panel-settings":"panel");
   static Sprite SlicedArt(string name){string key=name+" sliced";if(!art.TryGetValue(key,out var sprite)){var original=ArtSprite(name);sprite=Sprite.Create(original.texture,original.rect,Vector2.one*.5f,300,0,SpriteMeshType.FullRect,Vector4.one*72);art[key]=sprite;}return sprite;}
   public Button BottomAction(string name,string label,UnityAction action,bool coral=false){return Primary=Button(name,entrance.transform,59,CardTop+card.rect.height+18,272,61,label,action,coral);}
   public Button PurchaseAction(string name,int price,UnityAction action){return Primary=PurchaseButton(name,entrance.transform,59,CardTop+card.rect.height+18,272,61,price,action);}
@@ -238,7 +237,7 @@ namespace PinPop {
    var button=hit.gameObject.AddComponent<Button>();button.targetGraphic=edge;var colors=button.colors;colors.highlightedColor=Color.white;colors.pressedColor=new Color(.85f,.8f,.7f);colors.disabledColor=new Color(.7f,.66f,.59f,.8f);button.colors=colors;if(action!=null)button.onClick.AddListener(action);
    Text(name+" label",edge.transform,5,0,w-10,h,label,15,"705036");hit.gameObject.AddComponent<HtmlButtonFeedback>().Artwork=edge.rectTransform;hit.gameObject.AddComponent<PopupControlState>().Bind(button,edge.rectTransform);return button;
   }
-  public void Settle(){began=Time.unscaledTime-1;if(entrance!=null)entrance.alpha=1;}
+  public void Settle(){began=Time.unscaledTime-1;UpdateEntrance(1);}
   public void SetProgress(float value){progressTarget=Mathf.Clamp01(value);began=Time.unscaledTime;}
   public void SetFeatureCopy(string title,string body){Title.text=title;Body.text=body;}
   public void RefreshSettings(){if(Sound==null)return;soundOn=!audioSettings.Muted;UpdateSwitch(soundTrack,soundKnob,soundState,soundOn);UpdateSwitch(musicTrack,musicKnob,musicState,audioSettings.MusicEnabled);UpdateSwitch(vibrationTrack,vibrationKnob,vibrationState,audioSettings.VibrationEnabled);}
@@ -265,10 +264,18 @@ namespace PinPop {
    shownCoins=game.Coins;
    screenWalletCoins.text=PinPopEconomy.Compact(shownCoins);
   }
-  void OnEnable(){began=Time.unscaledTime;if(entrance!=null)entrance.alpha=UseExternalFade||game!=null&&game.ReducedMotion?1:0;}
-  void LateUpdate(){if(game==null||Stage==null)return;Fit();RefreshWallet();if(Sound!=null)RefreshSettings();float age=Time.unscaledTime-began;bool still=game.ReducedMotion;float p=still||UseExternalFade?1:Mathf.Clamp01(age/layout.EntranceDuration);float ease=1-Mathf.Pow(1-p,3);
-   entrance.alpha=layout.EaseOpacity?ease:p;
-   entrance.transform.localScale=Vector3.one*Mathf.Lerp(layout.EntranceScale,1,ease);entrance.GetComponent<RectTransform>().anchoredPosition=new Vector2(0,layout.EntranceOffset*(1-ease));
+  void UpdateEntrance(float progress){
+   if(entrance==null)return;
+   float p=game.ReducedMotion||UseExternalFade?1:Mathf.Clamp01(progress);
+   float ease=1-Mathf.Pow(1-p,3);
+   // Keep the panel and its copy opaque as they enter. Screen fades are owned by the view.
+   entrance.transform.localScale=Vector3.one*Mathf.Lerp(.98f,1,ease);
+   ((RectTransform)entrance.transform).anchoredPosition=new Vector2(0,-8*(1-ease));
+  }
+
+  void OnEnable(){began=Time.unscaledTime;UpdateEntrance(0);}
+  void LateUpdate(){if(game==null||Stage==null)return;Fit();RefreshWallet();if(Sound!=null)RefreshSettings();float age=Time.unscaledTime-began;bool still=game.ReducedMotion;
+   UpdateEntrance(age/EntranceDuration);
    for(int i=0;i<bulbs.Count;i++){var c=bulbs[i].color;c.a=still?1:.72f+.28f*Mathf.Sin(age*2+i*.24f);bulbs[i].color=c;}
    if(hero!=null){float t=still?1:Mathf.Clamp01(age/.9f);hero.localScale=Vector3.one*Mathf.Lerp(.7f,1,1-Mathf.Pow(1-t,3));hero.localEulerAngles=new Vector3(0,0,layout.HeroTilt*(1-t));}
    for(int i=0;i<3;i++){if(Stars[i]!=null){float t=still?1:Mathf.Clamp01((age-.5f-i*.14f)/.5f);Stars[i].transform.localScale=Vector3.one*(1+2.18f*Mathf.Pow(t-1,3)+1.18f*Mathf.Pow(t-1,2));}if(Pins[i]!=null){Pins[i].anchoredPosition=pinOrigins[i]+Vector2.up*(still?0:Mathf.Sin(age*1.75f+i*.7f)*3);if(i<colorPins.Count)colorPins[i].anchoredPosition=Pins[i].anchoredPosition;}}

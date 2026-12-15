@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PinPop {
  public sealed class PinPopHUD:MonoBehaviour {
   public const string TutorialSeenKey="PinPop.HowTo.Seen.v1";
-  IHudNavigationSession game;ISessionPreferences preferences;HtmlReferenceHUD view;LevelTravel travel;FestivalNavigation navigation;System.Action showEntryLesson;string helpReturnOverlay="";
+  IHudNavigationSession game;ISessionPreferences preferences;HtmlReferenceHUD view;LevelTravel travel;FestivalNavigation navigation;System.Func<IEnumerator> playEntryLessons;string helpReturnOverlay="";
   public Camera UICamera=>view.UICamera;
   internal float GameplayProjectionOffset=>view.GameplayProjectionOffsetX;
   internal Rect PopupViewport=>view==null?default:view.AppRect;
@@ -12,8 +12,8 @@ namespace PinPop {
   public void NavigateHome()=>Navigate(ReturnHome);
   public bool HelpVisible=>view.HelpVisible;public bool ResultVisible=>view.ResultVisible;public bool HomeVisible=>view.HomeVisible;public bool SwapShopVisible=>view.SwapShopVisible;public bool ShopVisible=>view.ShopVisible;public bool SettingsVisible=>view.SettingsVisible;
   public int GetPreviewColor(int index)=>view.NextColors[index];
-  internal IEnumerator BuildAsync(IHudNavigationSession session,IHudSession model,ISessionPreferences settings,System.Action entryLesson){
-   game=session;preferences=settings;showEntryLesson=entryLesson;
+  internal IEnumerator BuildAsync(IHudNavigationSession session,IHudSession model,ISessionPreferences settings,System.Func<IEnumerator> entryLessons){
+   game=session;preferences=settings;playEntryLessons=entryLessons;
    navigation=gameObject.AddComponent<FestivalNavigation>();
    view=gameObject.AddComponent<HtmlReferenceHUD>();
    yield return view.BuildAsync(this,model);
@@ -40,12 +40,9 @@ if(game.Level!=0||game.InMenu||game.Transitioning||game.Finished||preferences.Tu
   internal void PlayMapLevel(int level)=>BeginLevelTravel(level,true);
   void BeginLevelTravel(int level,bool fromMap){
    if(!game.Transitioning&&!game.RewardedVideoBusy)
-    StartCoroutine(travel.Run(AdventureRules.ClampLevel(level),ShowEntryHelp,fromMap));
+    StartCoroutine(travel.Run(AdventureRules.ClampLevel(level),ShowEntryHelp,playEntryLessons,fromMap));
   }
-  void ShowEntryHelp()
-  {
-   if(!TryShowFirstPlayHelp())showEntryLesson();
-  }
+  void ShowEntryHelp()=>TryShowFirstPlayHelp();
   public void RescueEffect(){view.RescueEffect();}
   public void RecoveryMessage(string text){view.RecoveryMessage(text);}
   public void CountEffect(){view.CountEffect();}public void PurchaseEffect(){view.PurchaseEffect();}

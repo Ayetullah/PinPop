@@ -492,6 +492,18 @@ namespace PinPop
             Check(ball!=null&&ball.HasReachedGrass,"Full power side shot reaches grass");if(ball==null||!ball.HasReachedGrass)yield break;
             var landed=body.position;float landingSpeed=new Vector2(body.linearVelocity.x,body.linearVelocity.z).magnitude;
             Check(landingSpeed<=3.6f,"Grass contact caps full power ball speed");
+            float readyDeadline=Time.time+.35f;
+            while(game.Busy&&Time.time<readyDeadline)yield return null;
+            var ready=GameObject.Find("Next bowling ball");
+            Check(!game.Busy&&ready!=null&&!ball.IsDespawning&&game.Queue[0]!=ball.ColorId,
+                "Next ball is visible and unlocked while the previous ball still rolls on grass");
+            if(ready!=null){
+                var startPull=(Vector2)game.Camera.WorldToScreenPoint(game.LaunchPosition);
+                game.BeginPullForVerification(startPull);
+                game.UpdatePull(startPull+Vector2.down*game.Camera.pixelHeight*.09f);
+                Check(game.IsPulling&&game.PullPower>.60f,"The first visible ready ball can aim immediately");
+                game.CancelPull();
+            }
             Check(Mathf.Abs(landed.x)<7.5f,"Full power shot lands near table edge");
             yield return new WaitForSeconds(1.5f);
             Check(ball!=null&&Vector3.Distance(body.position,landed)<1.5f,"Grass ball rolls less than 1.5 units after landing");
@@ -754,33 +766,26 @@ namespace PinPop
                 "Swap completes by restoring the fixed queue slots and only spends Swap credits");
 
             var order=game.Queue.ToArray();
-            var previewColors=new[]{game.Hud.GetPreviewColor(0),game.Hud.GetPreviewColor(1),game.Hud.GetPreviewColor(2)};
             Check(game.Shoot(new Vector3(-24,.4f,0),1),"Queue timing check launches a real shot to the grass");
             var rolling=FindFirstObjectByType<BowlingBall>();
             Check(order.Length==game.Queue.Count&&game.Queue[0]==rolling.ColorId&&game.Moves==beforeSwapMoves-1,
-                "Launching spends a move and keeps the current queue entry until the ball breaks");
+                "Launching spends one move and retains the active queue entry while the shot resolves");
             int lastPinColor=order[1];
             foreach(var pin in game.Pins.FindAll(pin=>pin.ColorId==lastPinColor))setter.Invoke(pin,new object[]{true});
             game.OnPinCleared(game.Pins.Find(pin=>pin.ColorId==lastPinColor));
             float deadline=Time.realtimeSinceStartup+5;
             while(rolling!=null&&!rolling.HasReachedGrass&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(rolling!=null&&rolling.HasReachedGrass,"The queued shot reaches the real grass collider");
-            yield return new WaitForSeconds(1.55f);
-            bool stable=game.Queue.Count==order.Length;
-            for(int i=0;i<order.Length&&stable;i++)stable=game.Queue[i]==order[i];
-            for(int i=0;i<previewColors.Length&&stable;i++)stable=game.Hud.GetPreviewColor(i)==previewColors[i];
-            Check(rolling!=null&&!rolling.IsDespawning&&game.Busy&&stable&&FindFirstObjectByType<QueueBallShatterFX>()==null,
-                "The queue and previews stay fixed in flight and on grass even when a pin color finishes");
-            while(rolling!=null&&!rolling.IsDespawning&&Time.realtimeSinceStartup<deadline)yield return null;
-            int nextColor=order[Array.FindIndex(order,1,color=>color!=lastPinColor)];
-            var afterFracture=game.Queue.ToArray();
-            Check(rolling!=null&&rolling.IsDespawning&&game.Queue[0]==nextColor&&!game.Queue.Contains(lastPinColor)
-                &&FindFirstObjectByType<QueueBallShatterFX>()!=null,
-                "The real fracture consumes the shot and starts the retired-color icon effect together");
             while(game.Busy&&Time.realtimeSinceStartup<deadline)yield return null;
-            Check(!game.Busy&&!game.Finished&&GameObject.Find("Next bowling ball")!=null
-                &&game.Queue.Count==afterFracture.Length&&game.Queue[0]==nextColor&&game.Moves==beforeSwapMoves-1,
-                "The next available ball becomes ready without consuming another queue entry");
+            int nextColor=order[Array.FindIndex(order,1,color=>color!=lastPinColor)];
+            var advanced=game.Queue.ToArray();
+            Check(rolling!=null&&!rolling.IsDespawning&&!game.Busy&&game.Queue[0]==nextColor&&!game.Queue.Contains(lastPinColor),
+                "The queue advances once settling completes while the grass ball remains intact");
+            while(rolling!=null&&!rolling.IsDespawning&&Time.realtimeSinceStartup<deadline)yield return null;
+            bool stable=advanced.Length==game.Queue.Count;
+            for(int i=0;i<advanced.Length&&stable;i++)stable=game.Queue[i]==advanced[i];
+            Check(rolling!=null&&rolling.IsDespawning&&stable&&!game.Finished&&GameObject.Find("Next bowling ball")!=null
+                &&game.Moves==beforeSwapMoves-1,"The old grass fracture never advances the queue a second time");
 
             game.LoadLevel(0);yield return null;
             var target=game.Pins.Find(pin=>Mathf.Abs(pin.Body.position.x)<1.4f);
@@ -800,22 +805,30 @@ namespace PinPop
             deadline=Time.realtimeSinceStartup+1.25f;
             while(rolling!=null&&!rolling.IsDespawning&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(rolling!=null&&rolling.IsDespawning&&!rolling.HasReachedGrass,"A slow ball settles promptly after an impact");
-            Check(game.MatchTray.Pending&&game.Busy&&GameObject.Find("Next bowling ball")!=null
-                && !game.Shoot(target.Body.position,1),"Tray resolution blocks another shot even after the next ball appears");
+            Check(game.MatchTray.Pending&&game.Busy&&GameObject.Find("Next bowling ball")==null
+                && !game.Shoot(Vector3.forward,1),"Tray resolution keeps the next ball out of view until it can shoot");
             int settlingMoves=game.Moves;
-            float startX=game.LaunchPosition.x;
             var settlingAnchor=(Vector2)game.Camera.WorldToScreenPoint(game.LaunchPosition);
             game.BeginPullForVerification(settlingAnchor);
             game.UpdatePull(settlingAnchor+Vector2.down*(.14f*game.Camera.pixelHeight));
-            Check(game.IsPulling&&game.PullPower==0&&!game.AimVisible,"An early vertical drag cannot charge the next shot");
-            game.UpdatePull(settlingAnchor+Vector2.right*(.2f*game.Camera.pixelWidth));
-            Check(game.IsPositioning&&game.LaunchPosition.x>startX&&GameObject.Find("Next bowling ball").transform.position==game.LaunchPosition,
-                "The visible next ball can move sideways during tray resolution");
             game.PointerUp();
-            Check(game.Busy&&game.Moves==settlingMoves,"Releasing early repositioning does not launch a shot");
+            Check(!game.IsPulling&&!game.AimVisible&&game.Moves==settlingMoves,"No partial gesture can start while the next ball is hidden");
+
             deadline=Time.realtimeSinceStartup+4;
             while(game.Busy&&Time.realtimeSinceStartup<deadline)yield return null;
-            Check(!game.Busy&&GameObject.Find("Next bowling ball")!=null,"Controls unlock after tray resolution without replacing the ready ball again");
+            Check(!game.Busy&&GameObject.Find("Next bowling ball")!=null,"The next ball appears as soon as both controls unlock");
+            var readyAnchor=(Vector2)game.Camera.WorldToScreenPoint(game.LaunchPosition);
+            game.BeginPullForVerification(readyAnchor);
+            game.UpdatePull(readyAnchor+Vector2.right*(.2f*game.Camera.pixelWidth));
+            Check(game.IsPositioning&&game.LaunchPosition.x>0,"The newly ready ball can move sideways");
+            game.PointerUp();
+            readyAnchor=game.Camera.WorldToScreenPoint(game.LaunchPosition);
+            game.BeginPullForVerification(readyAnchor);
+            game.UpdatePull(readyAnchor+Vector2.down*(.14f*game.Camera.pixelHeight));
+            Check(game.AimVisible&&game.PullPower>.99f,"After moving sideways, the very next drag can aim at full power");
+            game.PointerUp();
+            Check(game.Busy&&game.Moves==settlingMoves-1,"The first pull after repositioning fires and consumes one move");
+            game.LoadLevel(0);yield return null;
             game.ReviewEconomy.swaps=0;
             typeof(PinPopGame).GetProperty("Moves").SetValue(game,1);
             game.Hud.Refresh();
@@ -831,10 +844,10 @@ namespace PinPop
             foreach(var size in new[]{new Vector2Int(600,1000),new Vector2Int(320,740),new Vector2Int(1000,600)}){
                 Screen.SetResolution(size.x,size.y,false);yield return new WaitForSecondsRealtime(.3f);Check(GameObject.Find("Shot power")==null&&GameObject.Find("Power card")==null&&!game.AimVisible,"Idle has no power card or aiming ring: "+size);
                 foreach(float power in new[]{.25f,.6f,1f}){
-                    yield return null;var anchor=(Vector2)game.Camera.WorldToScreenPoint(game.LaunchPosition);game.BeginPullForVerification(anchor);game.UpdatePull(anchor+Vector2.down*(12+128*power)*Screen.height/1000);yield return new WaitForEndOfFrame();
+                    yield return null;var anchor=(Vector2)game.Camera.WorldToScreenPoint(game.LaunchPosition);game.BeginPullForVerification(anchor);game.UpdatePull(anchor+Vector2.down*(.14f*game.Camera.pixelHeight*power));yield return new WaitForEndOfFrame();
                     Check(game.AimVisible&&Mathf.Abs(game.PowerRing.Power-power)<.01f&&Vector3.Distance(game.PowerRing.transform.position,game.LaunchPosition)<.03f,"Ball ring tracks power "+power+" at "+size);
                     var firstPin=game.PreviewRoll.FirstPin;Check(firstPin==null||firstPin.transform.Find("Printed pin visual/Aim pin contour").gameObject.activeInHierarchy,"First predicted pin carries the aim contour: "+size);
-                    var contact=GameObject.Find("First contact marker");Check(firstPin==null?contact==null:contact!=null&&Vector3.Distance(contact.transform.position,game.PreviewRoll.Point)<.001f,"Contact marker sits at the predicted hit and stays hidden for a miss");
+                    var contact=GameObject.Find("First contact marker");Check(firstPin==null&&!game.PreviewRoll.HitObstacle?contact==null:contact!=null&&Vector3.Distance(contact.transform.position,game.PreviewRoll.Point)<.001f,"Contact marker sits at the predicted hit and stays hidden for a miss");
                     var expected=power<.5f?Color.Lerp(Art.Hex("60F4E6"),Art.Hex("FFF075"),power*2):Color.Lerp(Art.Hex("FFF075"),Art.Hex("FF8D87"),(power-.5f)*2);Check(Vector4.Distance(expected,game.PowerRing.Tint)<.01f,"Power tint transitions turquoise through yellow to coral: "+power);
                     var dot=GameObject.Find("Dot color");var line=dot!=null?dot.GetComponent<Renderer>().sharedMaterial.GetColor("_Color"):Color.clear;var ball=Art.Colors[game.Queue[0]].linear;Check(dot!=null&&Vector3.Distance(new Vector3(line.r,line.g,line.b),new Vector3(ball.r,ball.g,ball.b))<.01f,"Trajectory keeps matching ball color: "+power);
                     Check(game.PowerRing.Maximum==(power>=.995f),"Glow belongs only to full power: "+power);
@@ -898,6 +911,63 @@ namespace PinPop
         IEnumerator AdventureChecks(){
             PlayerPrefs.DeleteKey(PinPopAdventure.SaveKey);game.Adventure.Reload();Screen.SetResolution(600,1000,false);game.SetMenu(false);game.Hud.ShowGame();var ui=game.GetComponent<AdventureHUD>();
             for(int l=0;l<AdventureRules.Chapters;l++){game.LoadLevel(l);yield return null;Check(game.Pins.Count==PinPopLayouts.TargetCount(l),"Adventure chapter "+(l+1)+" has valid board");}
+            game.LoadLevel(2);yield return null;
+            var pink=game.Pins.Find(pin=>pin.ColorId==0);
+            foreach(var pin in game.Pins)if(pin!=pink)pin.gameObject.SetActive(false);
+            game.SetLaunchX(-PinPopGame.LaunchLimit);
+            Vector3 leftLaunch=game.LaunchPosition;
+            float farBumperEdge=PinPopGame.FixedBarrierZ+.21f;
+            float pinZ=-2;
+            float AimX(float edgeX)=>leftLaunch.x+(edgeX-leftLaunch.x)*(pinZ-leftLaunch.z)/(farBumperEdge-leftLaunch.z);
+            pink.Body.position=new Vector3(AimX(-2.75f),0,pinZ);
+            Physics.SyncTransforms();
+            var graze=game.PredictRoll(pink.Body.worldCenterOfMass,1,leftLaunch);
+            Check(graze.HitObstacle&&graze.FirstPin==null,"Level 3 near-corner aim marks the bumper rather than the pink pin behind it");
+            pink.Body.position=new Vector3(AimX(-2.89f),0,pinZ);
+            Physics.SyncTransforms();
+            var clear=game.PredictRoll(pink.Body.worldCenterOfMass,1,leftLaunch);
+            Check(!clear.HitObstacle&&clear.FirstPin==pink,"A clear angle past the same bumper still predicts the pink pin");
+            game.ChangeReadyColor(0);
+            Check(game.Shoot(pink.Body.worldCenterOfMass,1),"The clear angle launches the matching ball");
+            var aimedBall=FindFirstObjectByType<BowlingBall>();
+            float hitLimit=Time.time+1.3f;
+            while(aimedBall!=null&&aimedBall.ContactCount==0&&Time.time<hitLimit)yield return null;
+            Check(aimedBall!=null&&aimedBall.ContactCount>0,"The real ball hits the pin shown by the clear aim");
+
+            game.LoadLevel(0);yield return null;
+            game.PrepareShotColor(0);
+            var toppled=game.Pins.Find(pin=>pin.ColorId==0);
+            toppled.transform.SetPositionAndRotation(new Vector3(0,.29f,-5),Quaternion.Euler(0,0,90));
+            Physics.SyncTransforms();
+            toppled.Body.Sleep();
+            yield return new WaitForSeconds(.8f);
+            bool staysOnTable=toppled!=null&&!toppled.Cleared&&game.Cleared==0&&game.MatchTray.Empty;
+            Check(staysOnTable,"A settled horizontal pin stays on the table without scoring or using a tray slot");
+            if(staysOnTable){
+                toppled.transform.position=new Vector3(-5f,.4f,-5);
+                Physics.SyncTransforms();
+                toppled.Body.WakeUp();
+                yield return new WaitForSeconds(.12f);
+                Check(game.Cleared==0,"Moving over the edge does not score before the pin falls");
+                float collectLimit=Time.time+1.2f;
+                while(game.Cleared==0&&Time.time<collectLimit)yield return null;
+                Check(game.Cleared==1&&game.MatchTray.Items.Count==1,"The same pin scores once after it falls from the table");
+            }
+            var flight=game.MatchTray.Collect(1,new Vector2(.5f,.99f));
+            bool belowHud=true,observedFlight=false;
+            while(!flight.Arrived){
+                yield return new WaitForEndOfFrame();
+                var tile=GameObject.Find("Collected color "+flight.Id);
+                if(tile==null)continue;
+                observedFlight=true;
+                var corners=new Vector3[4];
+                tile.GetComponent<RectTransform>().GetWorldCorners(corners);
+                float top=PixelRect("Collection tray").yMax;
+                foreach(var corner in corners)
+                    belowHud&=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,corner).y<=top+1;
+            }
+            Check(observedFlight&&belowHud,"A pin sourced behind the board flies within the tray and below the HUD");
+            game.LoadLevel(0);yield return null;
             game.SetMenu(true);game.Hud.ShowHome();ui.ShowMap();yield return new WaitForSecondsRealtime(.25f);Check(GameObject.Find("MAP_LEVEL_0").GetComponent<UnityEngine.UI.Button>().interactable&&!GameObject.Find("MAP_LEVEL_1").GetComponent<UnityEngine.UI.Button>().interactable,"Map opens first chapter and locks future chapters");Capture("adventure-unity-map.png");ui.Close();game.SetMenu(false);game.Hud.ShowGame();
             game.LoadLevel(4);yield return null;var iced=game.Pins.Find(p=>p.Iced);game.PrepareShotColor(iced.ColorId);Check(iced.IsLocked&&!iced.BreakProtection((iced.ColorId+1)%5)&&iced.Iced,"Ice ignores wrong color");Check(iced.BreakProtection(iced.ColorId)&&!iced.Iced&&iced.IsLocked,"Correct impact cracks ice and waits until next shot");game.PrepareShotColor(iced.ColorId);Check(!iced.IsLocked,"Next shot releases thawed pin");
             game.LoadLevel(4);yield return null;iced=game.Pins.Find(p=>p.Iced&&p.ColorId==0);var iceStart=iced.transform.position;game.ChangeReadyColor(0);game.Shoot(iceStart,1);while(game.Busy&&!game.Finished)yield return null;Check(iced!=null&&!iced.Iced&&Vector3.Distance(iced.transform.position,iceStart)<.01f,"Real matching ball cracks ice while protected pin stays fixed");
@@ -934,7 +1004,127 @@ namespace PinPop
             game.LoadLevel(0);yield return null;var item=game.MatchTray.Collect(2,Vector2.one*.5f);game.MatchTray.Tick(.5f);Check(game.Adventure.Use(2,-1,item.Id)&&game.Adventure.PocketColor==2&&game.MatchTray.LiveCount==0,"Selected arrived token enters pocket");game.MatchTray.Collect(2,Vector2.one*.5f);game.MatchTray.Collect(2,Vector2.one*.5f);Check(game.Adventure.PocketColor==-1&&game.MatchTray.LiveCount==0&&game.MatchTray.Items.Count==3,"Two mates restore pocket and reserve triple");game.MatchTray.Tick(.5f);game.MatchTray.Tick(PinPopMatchTray.SettleDuration);game.MatchTray.Tick(.32f);game.MatchTray.Tick(.45f);Check(game.MatchTray.Empty&&game.MatchTray.MatchCount==1,"Pocket triple finishes animation");
             game.GrantCoins(100);int before=game.Coins,quantity=game.Adventure.Data.stock[1];Check(game.Adventure.Buy(1)&&game.Coins==before-35&&game.Adventure.Data.stock[1]==quantity+1,"Inventory purchase charges exactly 35 coins");game.Adventure.Reload();Check(game.Adventure.Data.stock[1]==quantity+1,"Booster stock survives save/reload");
             var save=JsonUtility.FromJson<EconomySave>(PlayerPrefs.GetString(PinPopEconomy.SaveKey));save.highestLevel=5;PlayerPrefs.SetString(PinPopEconomy.SaveKey,JsonUtility.ToJson(save));game.ReloadEconomy();before=game.Coins;Check(game.Adventure.ClaimChest(0)&&game.Coins==before+25&&!game.Adventure.ClaimChest(0)&&!game.Adventure.ClaimChest(1),"Chest pays once after milestone and locked chest rejects claim");game.Adventure.Reload();Check((game.Adventure.Data.chests&1)!=0,"Claimed chest persists");
-            game.LoadLevel(4);yield return null;Check(game.Adventure.Lesson().Length>0,"New color tutorial exists");Check(game.Adventure.Lesson().Contains("BUZLU"),"First obstacle tutorial follows color introduction");Check(game.Adventure.Lesson()=="","Seen tutorial does not repeat");
+            game.LoadLevel(5);
+            Check(game.Pins.Exists(pin=>pin.ColorId==4)&&!game.Adventure.PendingLessons().GetEnumerator().MoveNext(),
+                "A new pin color appears on the board without scheduling an introduction");
+            const int legacyColorMask=1;
+            game.Adventure.Data.lessons=legacyColorMask;
+            var lessonMotion=CrispUI.ReviewReducedMotion;CrispUI.ReviewReducedMotion=false;
+            var lessonSafeArea=CrispUI.ReviewSafeArea;
+            CrispUI.ReviewSafeArea=new Rect(14,26,Screen.width-28,Screen.height-78);
+            game.Hud.PlayLevel(12);
+            float introDeadline=Time.realtimeSinceStartup+20;
+            GameObject intro=null;
+            var actorSets=new System.Collections.Generic.HashSet<int>();
+            var titles=new System.Collections.Generic.HashSet<string>();
+            var lessonCopyIssues=new System.Collections.Generic.List<string>();
+            bool held=true,capturedIntro=false,renderedModels=false;
+            bool steady=true,combined=false,savedTogether=false;
+            bool completedCart=false,cartGoneDuringLesson=true,opened=false,fadedIn=false,fadedOut=false;
+            bool compactPopup=false;
+            RectTransform popup=null;
+            Vector3 popupPosition=default,popupScale=default;
+            const int combinedMask=(1<<5)|(1<<8);
+            Transform table=null,camera=null;
+            Texture originalTexture=null;
+            Vector3 cameraPosition=default;
+            Quaternion cameraRotation=default;
+            int lessonCoins=game.Coins;
+            while(game.Transitioning&&Time.realtimeSinceStartup<introDeadline){
+                var curtain=FindFirstObjectByType<BowlingTransition>();
+                completedCart |= curtain!=null&&curtain.Progress>=.99f;
+                var demo=FindFirstObjectByType<LessonDemo>();
+                if(demo!=null){
+                    intro??=GameObject.Find("Mechanic introduction");
+                    var title=GameObject.Find("Mechanic title").GetComponent<UnityEngine.UI.Text>();
+                    var explanation=GameObject.Find("Mechanic explanation").GetComponent<UnityEngine.UI.Text>();
+                    if(titles.Add(title.text)){
+                        bool localized=GameLocalization.IsCatalogOutput(title.text)&&!string.IsNullOrEmpty(explanation.text)
+                            &&GameLocalization.IsCatalogOutput(explanation.text);
+                        if(!localized||explanation.preferredHeight>explanation.rectTransform.rect.height+1)
+                            lessonCopyIssues.Add(title.text+" ("+localized+", "+explanation.preferredHeight+")");
+                    }
+                    var opacity=intro.GetComponent<CanvasGroup>().alpha;
+                    if(opacity>.02f&&opacity<.98f){
+                        if(opened)fadedOut=true;
+                        else fadedIn=true;
+                    }
+                    opened |= opacity>=.99f;
+                    cartGoneDuringLesson &= completedCart&&curtain==null&&!game.Hud.HomeVisible
+                        &&game.Camera.isActiveAndEnabled;
+                    var activePopup=intro.transform.Find("Mechanic popup").GetComponent<RectTransform>();
+                    if(popup==null){
+                        popup=activePopup;
+                        popupPosition=popup.position;
+                        popupScale=popup.localScale;
+                        var corners=new Vector3[4];
+                        popup.GetWorldCorners(corners);
+                        var low=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,corners[0]);
+                        var high=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,corners[2]);
+                        var safe=CrispUI.SafeArea;
+                        var shade=intro.GetComponent<UnityEngine.UI.Image>();
+                        compactPopup=shade.color.a>0&&shade.color.a<.5f&&shade.raycastTarget
+                            &&safe.Contains(low)&&safe.Contains(high)&&(high.y-low.y)<safe.height*.85f
+                            &&(high.x-low.x)<safe.width*.95f&&high.x>low.x&&high.y>low.y;
+                    }
+                    steady &= popup==activePopup&&popup.position==popupPosition&&popup.localScale==popupScale;
+                    held &= intro.activeInHierarchy&&game.Paused
+                        &&intro.GetComponentsInChildren<UnityEngine.UI.Button>().Length==0;
+                    var preview=GameObject.Find("Mechanic rehearsal set");
+                    var activeActors=GameObject.Find("Lesson actors").transform;
+                    var activeTable=preview.transform.Find("Lesson gameplay table");
+                    var activeCamera=preview.transform.Find("Mechanic rehearsal camera");
+                    var texture=demo.GetComponent<UnityEngine.UI.RawImage>().texture;
+                    if(table==null){
+                        table=activeTable;
+                        camera=activeCamera;
+                        originalTexture=texture;
+                        cameraPosition=camera.position;
+                        cameraRotation=camera.rotation;
+                    }
+                    steady &= table==activeTable&&camera==activeCamera&&texture==originalTexture
+                        &&camera.position==cameraPosition&&camera.rotation==cameraRotation;
+                    if(actorSets.Add(activeActors.GetInstanceID())){
+                        if(actorSets.Count==1){
+                            var children=activeActors.GetComponentsInChildren<Transform>();
+                            combined=System.Array.Exists(children,t=>t.name=="Lesson bumper")
+                                &&System.Array.Exists(children,t=>t.name=="Lesson moving gate")
+                                &&activeActors.Find("Lesson target 1")==null&&game.Adventure.Data.lessons==legacyColorMask;
+                        }else{
+                            steady &= opacity>=.99f;
+                            savedTogether=game.Adventure.Data.lessons==(legacyColorMask|combinedMask);
+                        }
+                    }
+                    if(!renderedModels){
+                        var pin=activeActors.Find("Lesson target 0/Printed pin visual");
+                        renderedModels=texture!=null&&texture.height>250&&pin.GetComponent<MeshFilter>().sharedMesh==Art.PinMesh()
+                            &&activeTable.GetComponentInChildren<MeshRenderer>()!=null
+                            &&activeActors.Find("Lesson ball/Polished bowling ball")!=null
+                            &&preview.GetComponentsInChildren<Collider>().Length==0;
+                    }
+                    if(actorSets.Count==1&&!capturedIntro&&title.text=="MOVING BARRIER"
+                        &&title.GetComponentInParent<CanvasGroup>().alpha>=.99f)
+                    {
+                        Capture("adventure-unity-intro.png");
+                        capturedIntro=true;
+                    }
+                }
+                yield return null;
+            }
+            CrispUI.ReviewReducedMotion=lessonMotion;
+            CrispUI.ReviewSafeArea=lessonSafeArea;
+            Check(lessonCopyIssues.Count==0&&titles.SetEquals(new[]{"BUMPER OBSTACLES","MOVING BARRIER","ICY PIN"}),
+                "Every cue has a readable English title and explanation "+string.Join(", ",titles)+" "+string.Join(", ",lessonCopyIssues));
+            Check(renderedModels,"Pre-level rehearsal renders gameplay models without adding colliders");
+            Check(cartGoneDuringLesson&&fadedIn&&fadedOut,"The cart finishes before the lesson popup fades in and closes automatically");
+            Check(compactPopup,"The lesson popup fits the safe area over the visible gameplay");
+            Check(actorSets.Count==2&&steady&&held,"Both beats share one fixed popup, board, camera and render target while play is paused");
+            Check(combined&&savedTogether,"Bumper and gate share one shot and legacy color flags survive the save");
+            Check(intro==null&&!game.Transitioning&&!game.Paused&&game.Level==12
+                &&game.Moves==PinPopEconomy.MoveBudget(12)&&game.Coins==lessonCoins,
+                "Gameplay opens automatically without spending moves or coins");
+            game.Adventure.Reload();
+            Check(!game.Adventure.PendingLessons().GetEnumerator().MoveNext(),"Completed lessons survive reload and do not replay");
             foreach(var size in new[]{new Vector2Int(320,740),new Vector2Int(390,844),new Vector2Int(1000,600)}){Screen.SetResolution(size.x,size.y,false);yield return new WaitForSecondsRealtime(.3f);ui.ShowMap();yield return new WaitForSecondsRealtime(.2f);var rt=GameObject.Find("Adventure card").GetComponent<RectTransform>();var corners=new Vector3[4];rt.GetWorldCorners(corners);var low=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,corners[0]);var high=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,corners[2]);Check(low.x>=-1&&high.x<=Screen.width+1&&low.y>=-1&&high.y<=Screen.height+1,"Map card fits "+size.x);Capture("adventure-unity-map-"+size.x+".png",Screen.width,Screen.height);ui.Close();}
             Screen.SetResolution(600,1000,false);game.LoadLevel(4);yield return new WaitForSecondsRealtime(.2f);ui.ShowBooster(0);yield return new WaitForSecondsRealtime(.2f);Capture("adventure-unity-booster.png");ui.Close();
         }

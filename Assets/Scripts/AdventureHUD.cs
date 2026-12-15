@@ -4,12 +4,13 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace PinPop {
  public sealed partial class AdventureHUD:MonoBehaviour {
-  CarnivalPopup carnivalLesson;PinPopGame game;Image modalShade;RectTransform frame;GameObject modal,toolbar,homeButton;Text stock,pocket;readonly System.Collections.Generic.Dictionary<Text,int> fontSizes=new System.Collections.Generic.Dictionary<Text,int>();readonly Text[] counts=new Text[4];float fontScale=-1;int lastPocket=-2;readonly int[] lastStock={-1,-1,-1,-1};bool showing,testing,lesson;Font font;
+  CarnivalPopup carnivalLesson;PinPopGame game;Image modalShade;RectTransform frame;GameObject modal,toolbar,homeButton;Text stock,pocket;readonly System.Collections.Generic.Dictionary<Text,int> fontSizes=new System.Collections.Generic.Dictionary<Text,int>();readonly Text[] counts=new Text[4];float fontScale=-1;int lastPocket=-2;readonly int[] lastStock={-1,-1,-1,-1};bool showing,testing;Font font;
   CanvasGroup mapGroup;
   GameObject previousMap;
   Coroutine mapMotion;
   static bool IsReviewSession(){
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-adventure-test")>=0)return false;
    return DevicePolishReview.Active||AuditFixesReview.Active||PopupCloseReview.Active||Array.Exists(Environment.GetCommandLineArgs(),a=>a.EndsWith("-test")||a=="-crisp-ui-review"||a=="-device-polish-review"||a=="-settings-language-review"||a=="-language-pref-verify");
 #else
    return false;
@@ -25,19 +26,132 @@ namespace PinPop {
    toolbar.SetActive(!view.CrispReady&&!game.InMenu&&!game.Finished&&clear&&!showing);homeButton.SetActive(false);pocket.gameObject.SetActive(!game.InMenu&&!game.Finished&&!showing&&clear&&game.Adventure.PocketColor>=0);
    stock.text="";for(int i=0;i<4;i++)if(lastStock[i]!=game.Adventure.Data.stock[i]){lastStock[i]=game.Adventure.Data.stock[i];counts[i].text="×"+lastStock[i];}float scale=Mathf.Min(frame.localScale.x,frame.localScale.y);if(Mathf.Abs(fontScale-scale)>.001f){fontScale=scale;ResizeFonts();}if(lastPocket!=game.Adventure.PocketColor){lastPocket=game.Adventure.PocketColor;pocket.text=lastPocket<0?"":GameLocalization.Format("CEP: {0} · iki eşini bekliyor",Art.Names[lastPocket]);}
   }
-  public void ShowEntryLesson(){if(!testing)ShowNextLesson();}
-  public void ShowNextLesson(){PresentLesson(game.Adventure.Lesson());}
-  public void RefreshLanguage(){lastPocket=-2;}
-  void PresentLesson(string text){if(string.IsNullOrEmpty(text))return;if(text.StartsWith(GameLocalization.Text("BAĞLI ÜÇLÜ"),StringComparison.Ordinal)||text.StartsWith("BAĞLI ÜÇLÜ",StringComparison.Ordinal)){ShowCarnivalBand();return;}ShowPolishedLesson(text);}
-  void ShowCarnivalBand(){
-   if(showing)Close();game.CancelPull();Time.timeScale=0;showing=true;lesson=true;modalShade.gameObject.SetActive(true);
-   carnivalLesson=CarnivalPopup.CreateUnlock(modalShade.transform.parent,game,Dismiss);carnivalLesson.CloseButton.name="ADVENTURE_CLOSE";
-   modal=carnivalLesson.gameObject;
+  const float LessonPanelWidth=420,LessonPanelHeight=538,LessonPreviewHeight=384;
+
+  internal IEnumerator PlayEntryLessons()
+  {
+   if(!testing)yield return PlayLessons(game.Adventure.PendingLessons(),game.Adventure.RememberLessons);
   }
-  void Open(string title,string body){if(showing)Close();game.CancelPull();Time.timeScale=0;showing=true;modal=Rect("Adventure modal",frame,0,0,600,1000).gameObject;var mr=modal.GetComponent<RectTransform>();mr.pivot=Vector2.one*.5f;mr.anchoredPosition=new Vector2(300,-500);modalShade.gameObject.SetActive(true);Image("Adventure card border",modal.transform,28,98,544,674,Art.Hex("C8BC97"));Image("Adventure card",modal.transform,30,100,540,670,Art.Hex("304F62"),true);Label(modal.transform,"Eyebrow",70,130,460,25,"PINPOP · LUNAPARK MACERASI",12,"D8C595").alignment=TextAnchor.MiddleCenter;Label(modal.transform,"Modal title",60,170,480,60,title,27,"FFF0C9").alignment=TextAnchor.MiddleCenter;var text=Label(modal.transform,"Modal explanation",65,240,470,100,body,17,"E7EEE7");text.font=CrispUI.Regular;text.fontStyle=FontStyle.Normal;text.alignment=TextAnchor.MiddleCenter;BuildCloseButton();StartCoroutine(Reveal(modal.transform));}
-  void BuildCloseButton(){var hit=Rect("ADVENTURE_CLOSE",modal.transform,484,94,84,84);var touch=hit.gameObject.AddComponent<Image>();touch.color=Color.clear;var art=Image("Adventure close artwork",hit,16,18,52,48,Art.Hex("456C7F"));CrispUI.Icon("Adventure close cross",art.transform,14,12,24,24,CrispIcon.Kind.Close,Art.Hex("FFF3DC"));var button=hit.gameObject.AddComponent<UnityEngine.UI.Button>();button.targetGraphic=art;button.onClick.AddListener(Dismiss);hit.gameObject.AddComponent<HtmlButtonFeedback>().Artwork=art.rectTransform;}
-  void FitLesson(float height){modal.transform.Find("Adventure card").GetComponent<RectTransform>().sizeDelta=new Vector2(540,height);modal.transform.Find("Adventure card border").GetComponent<RectTransform>().sizeDelta=new Vector2(544,height+4);float shift=500-(100+height/2);foreach(RectTransform child in modal.transform)child.anchoredPosition+=Vector2.down*shift;}
-  void Dismiss(){bool next=lesson;Close();if(next)ShowNextLesson();}
+
+  internal IEnumerator PlayLessons(System.Collections.Generic.IEnumerable<AdventureLesson> lessons,
+   Action<LessonBeat> completed=null)
+  {
+   var beats=AdventureLessonSequence.Plan(lessons);
+   if(beats.Count==0)yield break;
+
+   float timeScale=Time.timeScale;
+   var cover=CrispUI.Rect("Mechanic introduction",modalShade.transform.parent,0,0,1,1);
+   cover.anchorMin=Vector2.zero;
+   cover.anchorMax=Vector2.one;
+   cover.offsetMin=cover.offsetMax=Vector2.zero;
+   var shade=cover.gameObject.AddComponent<Image>();
+   shade.color=FestivalArt.NightShade(.24f);
+   shade.raycastTarget=true;
+   var fade=cover.gameObject.AddComponent<CanvasGroup>();
+   var stage=CrispUI.Rect("Mechanic popup",cover,0,0,LessonPanelWidth,LessonPanelHeight);
+   stage.anchorMin=stage.anchorMax=stage.pivot=Vector2.one*.5f;
+   var panel=stage.gameObject.AddComponent<Image>();
+   panel.sprite=CarnivalPopup.PanelSprite();
+   panel.type=UnityEngine.UI.Image.Type.Sliced;
+   panel.raycastTarget=false;
+
+   var inset=CrispUI.Panel("Mechanic preview rim",stage,24,130,372,384,Art.Hex("DFC38E"),18);
+   CrispUI.Panel("Mechanic preview backdrop",inset.transform,2,2,368,380,Art.Hex("F3E4BF"),16);
+   const float previewWidth=LessonPreviewHeight*LessonDemo.Width/LessonDemo.Height;
+   var rect=CrispUI.Rect("Mechanic demonstration",stage,(LessonPanelWidth-previewWidth)*.5f,130,previewWidth,LessonPreviewHeight);
+   var demo=rect.gameObject.AddComponent<LessonDemo>();
+   var copy=CrispUI.Rect("Mechanic copy",stage,0,0,LessonPanelWidth,124);
+   var copyFade=copy.gameObject.AddComponent<CanvasGroup>();
+   var title=CrispUI.Text("Mechanic title",copy,22,31,376,40,"",27,Art.Hex("79583E"));
+   var explanation=CrispUI.Text("Mechanic explanation",copy,30,75,360,48,"",18,Art.Hex("795E48"),false);
+
+   try{
+    game.CancelPull();
+    Time.timeScale=0;
+    bool animate=!game.ReducedMotion;
+    fade.alpha=animate?0:1;
+    FitLessonStage(stage);
+    demo.Build();
+
+    for(int index=0;index<beats.Count;index++){
+     var beat=beats[index];
+     int cue=0;
+     (title.text,explanation.text)=LessonCopy(beat.Lessons[0].Kind);
+     demo.Prepare(beat,game.SelectedBall);
+     demo.Sample(0,game.ReducedMotion);
+
+     if(index==0){
+      if(animate)yield return BowlingTransition.Dissolve(fade,1,.22f);
+     }else if(animate){
+      yield return ChangeLessonActors(demo,copyFade,true);
+     }
+
+     const float readingTime=3.2f;
+     float duration=Mathf.Max(demo.Duration,readingTime);
+     for(float elapsed=0;elapsed<duration;elapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
+      FitLessonStage(stage);
+      demo.Sample(Mathf.Min(elapsed,demo.Duration),game.ReducedMotion);
+      if(elapsed>=demo.CueTime(cue+1)){
+       cue++;
+       (title.text,explanation.text)=LessonCopy(beat.Lessons[cue].Kind);
+      }
+      if(animate){
+       float intoCue=cue==0?1:Mathf.SmoothStep(0,1,(elapsed-demo.CueTime(cue))/.12f);
+       float toNextCue=Mathf.SmoothStep(0,1,(demo.CueTime(cue+1)-elapsed)/.12f);
+       copyFade.alpha=Mathf.Min(intoCue,toNextCue);
+      }
+      yield return null;
+     }
+     demo.Sample(demo.Duration,game.ReducedMotion);
+     completed?.Invoke(beat);
+     if(index+1<beats.Count&&animate)yield return ChangeLessonActors(demo,copyFade,false);
+    }
+
+    if(animate)yield return BowlingTransition.Dissolve(fade,0,.22f);
+   }finally{
+    cover.gameObject.SetActive(false);
+    Destroy(cover.gameObject);
+    Time.timeScale=timeScale;
+   }
+  }
+
+  static IEnumerator ChangeLessonActors(LessonDemo demo,CanvasGroup copy,bool entering)
+  {
+   const float duration=.16f,hiddenHeight=-1.8f;
+   for(float elapsed=0;elapsed<duration;elapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
+    float progress=Mathf.SmoothStep(0,1,elapsed/duration);
+    float opacity=entering?progress:1-progress;
+    demo.ActorsHeight=Mathf.Lerp(hiddenHeight,0,opacity);
+    copy.alpha=opacity;
+    yield return null;
+   }
+   demo.ActorsHeight=entering?0:hiddenHeight;
+   copy.alpha=entering?1:0;
+  }
+
+  static (string title,string explanation) LessonCopy(LessonKind kind)
+  {
+   var (title,explanation)=kind switch{
+    LessonKind.Bumper=>("SEKME ENGELLERİ","Topu ön kenarda sağa–sola kaydır. Engellerin yanından açı bularak at."),
+    LessonKind.Ice=>("BUZLU DUBA","Aynı renkte bir top çarptığında buz kırılır.\nDuba sonraki atışta hareket edebilir."),
+    LessonKind.Band=>("BAĞLI ÜÇLÜ","Aynı renkte bir top bağı koparır.\nÜç duba sonraki atışta serbest kalır."),
+    LessonKind.Gate=>("HAREKETLİ BARİYER","Geçit açılana kadar bekle, ardından atışını bırak."),
+    _=>throw new ArgumentOutOfRangeException(nameof(kind))
+   };
+   return (GameLocalization.Text(title),GameLocalization.Text(explanation));
+  }
+
+  void FitLessonStage(RectTransform stage){
+   Rect app=game.Hud.PopupViewport,safe=CrispUI.SafeArea;
+   var low=Vector2.Max(app.min,safe.min);
+   var high=Vector2.Min(app.max,safe.max);
+   var available=high-low;
+   stage.anchoredPosition=(low+high-new Vector2(CrispUI.Width,CrispUI.Height))*.5f;
+   stage.localScale=Vector3.one*Mathf.Min(available.x/(LessonPanelWidth+48),available.y/(LessonPanelHeight+80));
+  }
+
+  public void RefreshLanguage(){lastPocket=-2;}
+  void Dismiss()=>Close();
   public void Close(){
    if(mapMotion!=null){StopCoroutine(mapMotion);mapMotion=null;}
    ReleasePreviousMap();
@@ -47,8 +161,8 @@ namespace PinPop {
     modalShade.color=FestivalArt.NightShade(.65f);
    }
    if(modal!=null){foreach(var t in modal.GetComponentsInChildren<Text>(true))fontSizes.Remove(t);modal.SetActive(false);Destroy(modal);}
-   modal=null;carnivalLesson=null;showing=false;lesson=false;
-   if(!game.Finished)Time.timeScale=1;
+   modal=null;carnivalLesson=null;showing=false;
+   if(!game.Finished&&!game.Transitioning)Time.timeScale=1;
    UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
   }
 
@@ -81,7 +195,7 @@ namespace PinPop {
    mapGroup=modal.AddComponent<CanvasGroup>();
    mapGroup.alpha=animate?0:1;
    var map=modal.AddComponent<CarnivalMapView>();
-   map.Build(game,focus,level=>{Close();game.Hud.PlayMapLevel(level);},checkpoint=>{
+   map.Build(game,focus,PlayFromMap,checkpoint=>{
     float position=map.ScrollOffset;
     if(!game.Adventure.ClaimChest(checkpoint))return;
     DrawMap(position,focus);
@@ -93,17 +207,23 @@ namespace PinPop {
    if(animate)mapMotion=StartCoroutine(FadeMap(mapGroup,1));
   }
 
+  void PlayFromMap(int level){
+   if(mapMotion!=null||game.Transitioning||game.RewardedVideo.Busy)return;
+   if(game.ReducedMotion)Close();
+   else mapMotion=StartCoroutine(FadeMap(mapGroup,0,BowlingTransition.CoverDuration));
+   game.Hud.PlayMapLevel(level);
+  }
+
   void CloseMap(){
    if(mapMotion!=null)return;
    if(game.ReducedMotion){Close();return;}
    mapMotion=StartCoroutine(FadeMap(mapGroup,0));
   }
 
-  IEnumerator FadeMap(CanvasGroup group,float target){
+  IEnumerator FadeMap(CanvasGroup group,float target,float duration=HtmlReferenceHUD.PopupFadeDuration){
    group.interactable=false;
    float from=group.alpha;
    float started=Time.unscaledTime;
-   float duration=HtmlReferenceHUD.PopupFadeDuration;
    while(Time.unscaledTime-started<duration&&!game.ReducedMotion){
     group.alpha=Mathf.SmoothStep(from,target,(Time.unscaledTime-started)/duration);
     yield return null;

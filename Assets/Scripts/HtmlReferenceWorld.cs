@@ -24,7 +24,8 @@ namespace PinPop {
    var world=Instantiate(asset,transform,false).GetComponent<PreparedWorld>();
    foreach(Transform node in world.transform)if(node.name=="Festival tent")backgroundTents.Add(node.gameObject);
    Table=world.Table;Cart=world.Cart;wheel=world.Wheel;cabins.AddRange(world.Cabins);plaque=new Material(world.Plaque);levelPlaque=new WorldLevelPlaque(plaque,(Texture2D)world.Plaque.mainTexture);
-   ApplyTableFinish();
+   ApplyTableSurface(Table);
+   BuildTableShadow();
    foreach(var renderer in world.GetComponentsInChildren<MeshRenderer>(true)){
     var assigned=renderer.sharedMaterials;
     bool changed=false;
@@ -44,9 +45,9 @@ namespace PinPop {
     if(changed)renderer.sharedMaterials=assigned;
    }
   }
-  void ApplyTableFinish(){
+  internal static void ApplyTableSurface(Transform table){
    var finish=new MaterialPropertyBlock();
-   foreach(var renderer in Table.GetComponentsInChildren<MeshRenderer>()){
+   foreach(var renderer in table.GetComponentsInChildren<MeshRenderer>(true)){
     var material=renderer.sharedMaterial;
     var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
     if(material==null||mesh.bounds.size.x<BowlingLane.HalfWidth*2)continue;
@@ -55,6 +56,8 @@ namespace PinPop {
     renderer.SetPropertyBlock(finish);
    }
 
+  }
+  void BuildTableShadow(){
    // Keep the ambient shadow on the meadow, outside the table's physical bounds hierarchy.
    float halfLength=(BowlingLane.Back-BowlingLane.Front)*.5f;
    const float padding=.85f;

@@ -27,10 +27,12 @@ namespace PinPop {
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-audio-settings-test")>=0){yield return AudioSettingsChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-header-style-test")>=0){yield return HeaderStyleChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-map-fullscreen-test")>=0){yield return MapFullscreenChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
+   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-popup-entrance-test")>=0){yield return PopupEntranceChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-popup-safe-area-test")>=0){yield return PopupSafeAreaChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-purchase-ui-test")>=0){yield return PurchaseChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-ball-despawn-test")>=0){yield return BallDespawnChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-polish-results-test")>=0){yield return PolishResultsChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
+   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-helper-tap-test")>=0){yield return HelperTapChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-helper-use-test")>=0){yield return HelperUseChecks();Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);yield break;}
    foreach(string language in new[]{"tr","en"}){
     GameLocalization.SetPreference(language);yield return null;
@@ -45,7 +47,6 @@ namespace PinPop {
      Click("CLOSE_SETTINGS");Check(!game.Paused&&!game.Hud.SettingsVisible,"Settings cross resumes gameplay");
      game.Hud.ShowResult(false);yield return new WaitForSecondsRealtime(.25f);Inspect("Failure");Capture("failure-"+language+"-"+size.x);game.Hud.HideResult();Time.timeScale=1;
      game.Hud.ShowResult(true);yield return new WaitForSecondsRealtime(.25f);Inspect("Success");Capture("success-"+language+"-"+size.x);game.Hud.HideResult();Time.timeScale=1;
-     var adventure=game.GetComponent<AdventureHUD>();typeof(AdventureHUD).GetMethod("PresentLesson",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(adventure,new object[]{GameLocalization.Text("BAĞLI ÜÇLÜ")+"\n"});yield return new WaitForSecondsRealtime(.2f);Inspect("Unlock");Capture("unlock-"+language+"-"+size.x);Click("ADVENTURE_CLOSE");Check(!adventure.ModalVisible&&!game.Paused,"Unlock close resumes play");
      game.GetComponent<HtmlReferenceHUD>().Overlay("featureProgress");yield return new WaitForSecondsRealtime(.2f);Inspect("Progress");Capture("progress-"+language+"-"+size.x);game.Hud.ShowGame();
      Check(game.Coins==coins&&game.SwapCredits==swaps&&game.AttemptId==attempt&&game.Moves==moves,"Six screens preserve wallet, moves and attempt");for(int i=0;i<4;i++)Check(game.Adventure.Data.stock[i]==stock[i],"Helper inventory preserved "+i);
     }
@@ -64,13 +65,130 @@ namespace PinPop {
    yield return new WaitForSecondsRealtime(HtmlReferenceHUD.VictoryRewardDuration);
    while(game.Transitioning)yield return null;
    Check(game.Level==6&&!game.Transitioning&&game.Coins==prior+reward&&FindPopup("Progress")==null,"Next Level goes directly to level 7 without a teaser or duplicate reward");
-   game.GetComponent<AdventureHUD>().ShowNextLesson();yield return new WaitForSecondsRealtime(.2f);Check(FindPopup("Unlock")!=null,"Level 7 presents the new linked-triple unlock");Capture("unlock-real");game.GetComponent<AdventureHUD>().Close();
    game.Hud.ShowSettings();yield return null;Click("RESTART");yield return null;int beforeAttempt=game.AttemptId;Click("CONFIRM_RESTART");yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);Check(game.AttemptId==beforeAttempt+1&&game.Level==6&&!game.Paused,"Confirmed restart starts exactly one new attempt");
    Board(3);typeof(PinPopGame).GetProperty("Moves").SetValue(game,0);game.SendMessage("End",false);yield return new WaitForSecondsRealtime(.2f);Check(game.Finished&&!game.Won&&GameObject.Find("WATCH_VIDEO")==null,"Real failure hides the rewarded offer");int failureCoins=game.Coins;game.RewardedVideo.Watch();yield return null;Check(game.RewardedVideo.Busy&&!FindPopup("Failure").Primary.interactable,"The reward provider still locks retry while preparing");game.RewardedVideo.Cancel();yield return null;Check(!game.RewardedVideo.Busy&&game.Finished&&game.Moves==0&&game.Coins==failureCoins&&!game.VideoRescueUsed,"Cancelling video grants nothing and restores failure controls");beforeAttempt=game.AttemptId;Click("CONTINUE");yield return new WaitForSecondsRealtime(BowlingTransition.Duration+BowlingTransition.ExitDuration+.5f);Check(!game.Finished&&!game.Transitioning&&game.Level==3&&game.AttemptId==beforeAttempt+1,"Failure retry starts one fresh attempt");
-   // Normal motion advances while the simulation is paused; reduced motion is static.
-   CrispUI.ReviewReducedMotion=false;game.Hud.ShowSettings();var popup=FindPopup("Settings");float alpha=popup.GetComponentInChildren<CanvasGroup>().alpha;yield return new WaitForSecondsRealtime(.75f);Check(alpha<1&&popup.GetComponentInChildren<CanvasGroup>().alpha>=.99f&&game.Paused,"Entrance animates on unscaled time while paused");game.Hud.CloseOverlays();CrispUI.ReviewReducedMotion=true;game.Hud.ShowSettings();yield return null;Check(FindPopup("Settings").GetComponentInChildren<CanvasGroup>().alpha==1,"Reduced motion has no entrance tween");
+   CrispUI.ReviewReducedMotion=false;game.Hud.ShowSettings();
+   yield return CheckPopupEntrance(FindPopup("Settings"),"Gameplay settings");
+   game.Hud.CloseOverlays();
+   CrispUI.ReviewReducedMotion=true;game.Hud.ShowSettings();
+   Check(FindPopup("Settings").Stage.Find("Popup entrance").localScale==Vector3.one,"Reduced motion has no entrance tween");
    Restore();report.complete=true;Save();Application.Quit(report.failed==0?0:1);
   }
+  IEnumerator HelperTapChecks(){
+   Size(new Vector2Int(390,844));yield return new WaitForSecondsRealtime(.3f);
+   var adventure=game.GetComponent<AdventureHUD>();
+   string[] titles={"COLOR PICKER","RAINBOW ROLL","TRAY POCKET","EXTRA MOVES"};
+   for(int id=0;id<titles.Length;id++){
+    Board(0);
+    game.Adventure.Data.stock[id]=0;
+    game.Hud.Refresh();
+    yield return null;
+    Check(game.Shoot(new Vector3(-24,.4f,0),1),"Live shot starts before tapping "+titles[id]);
+    yield return null;
+    Click("TOGGLE_HELPERS");
+    yield return null;
+    var button=GameObject.Find("BOOSTER_"+id)?.GetComponent<Button>();
+    var badge=GameObject.Find("Helper stock badge "+id)?.GetComponent<RectTransform>();
+    Check(button!=null&&badge!=null,"The helper rail opens during the shot: "+titles[id]);
+    if(button==null||badge==null)continue;
+    Check(game.Busy&&button.IsInteractable(),"The plus can accept a tap while a shot is resolving: "+titles[id]);
+    int coins=game.Coins,moves=game.Moves;
+    TapAt(Bounds(badge).center,button.gameObject);
+    Check(!adventure.ModalVisible&&game.Busy&&!button.IsInteractable(),"One badge tap is acknowledged without pausing the current shot");
+    float deadline=Time.realtimeSinceStartup+4;
+    while(!adventure.ModalVisible&&Time.realtimeSinceStartup<deadline)yield return null;
+    var popup=FindPopup("Custom");
+    Check(popup!=null&&popup.Title.text==titles[id]&&game.Paused&&!game.Busy
+     &&GameObject.Find("BOOSTER_BUY")!=null,"The requested purchase popup opens automatically after a single tap: "+titles[id]);
+    Check(game.Coins==coins&&game.Moves==moves&&game.Adventure.Data.stock[id]==0,"The first tap never buys stock or spends a move");
+    if(popup!=null)adventure.Close();
+   }
+
+   Board(0);game.Adventure.Data.stock[1]=0;game.Hud.Refresh();
+   yield return null;
+   game.Shoot(new Vector3(-24,.4f,0),1);
+   yield return null;
+   Click("TOGGLE_HELPERS");yield return null;Click("BOOSTER_1");
+   Click("TOGGLE_HELPERS");
+   float end=Time.realtimeSinceStartup+4;
+   while(game.Busy&&Time.realtimeSinceStartup<end)yield return null;
+   Check(!game.Busy&&!adventure.ModalVisible,"Closing the rail cancels the pending helper request");
+   Click("TOGGLE_HELPERS");Click("BOOSTER_1");
+   Check(adventure.ModalVisible&&FindPopup("Custom")?.Title.text=="RAINBOW ROLL","An idle rainbow badge opens its popup immediately");
+   adventure.Close();
+  }
+
+  IEnumerator PopupEntranceChecks(){
+   CrispUI.ReviewReducedMotion=false;
+   Size(new Vector2Int(390,844));
+   yield return new WaitForSecondsRealtime(.3f);
+   Board(5);
+   var adventure=game.GetComponent<AdventureHUD>();
+   var view=game.GetComponent<HtmlReferenceHUD>();
+   for(int id=0;id<4;id++){
+    for(int stock=0;stock<=1;stock++){
+     game.Adventure.Data.stock[id]=stock;
+     adventure.ShowBooster(id);
+     yield return CheckPopupEntrance(FindPopup("Custom"),"Helper "+id+" stock "+stock,id==1&&stock==0);
+     adventure.Close();
+    }
+   }
+
+   game.Hud.ShowSettings();
+   yield return CheckPopupEntrance(FindPopup("Settings"),"Gameplay settings");
+   Click("RESTART");
+   yield return CheckPopupEntrance(FindPopup("Restart"),"Restart");
+   game.Hud.CloseOverlays();game.Hud.CloseOverlays();
+
+   game.SetMenu(true);game.Hud.ShowHome();game.Hud.ShowSettings();
+   yield return CheckPopupEntrance(FindPopup("Settings"),"Home settings");
+   game.Hud.CloseOverlays();game.SetMenu(false);game.Hud.ShowGame();
+
+   game.Hud.ShowHelp();
+   yield return CheckPopupEntrance(FindPopup("Custom"),"How to Play",viewFade:true);
+   game.Hud.CloseOverlays();
+   game.Hud.ShowShop();
+   yield return CheckPopupEntrance(FindPopup("Custom"),"Ball shop",viewFade:true);
+   game.Hud.CloseOverlays();
+   game.Hud.ShowSwapShop();
+   yield return CheckPopupEntrance(FindPopup("Custom"),"Get Swaps",viewFade:true);
+   game.Hud.CloseOverlays();
+
+   game.Hud.ShowResult(true);
+   yield return CheckPopupEntrance(FindPopup("Success"),"Level completed");
+   game.Hud.HideResult();
+   view.Overlay("featureProgress");
+   yield return CheckPopupEntrance(FindPopup("Progress"),"Feature progress");
+   game.Hud.HideResult();
+
+   Board(5);typeof(PinPopGame).GetProperty("Moves").SetValue(game,0);game.SendMessage("End",false);
+   yield return CheckPopupEntrance(FindPopup("Failure"),"No moves left");
+   game.RewardedVideo.Watch();
+   yield return CheckPopupEntrance(FindPopup("Custom"),"Rewarded video");
+   game.RewardedVideo.Cancel();
+   Board(5);
+
+   adventure.ShowMap();yield return new WaitForSecondsRealtime(.25f);
+   var map=FindFirstObjectByType<CarnivalMapView>();
+   Check(map!=null&&map.GetComponent<CanvasGroup>().alpha==1,"The map completes its own short view fade");
+   adventure.Close();
+  }
+
+  IEnumerator CheckPopupEntrance(CarnivalPopup popup,string context,bool capture=false,bool viewFade=false){
+   Check(popup!=null,"Popup opens: "+context);
+   if(popup==null)yield break;
+   var entrance=popup.Stage.Find("Popup entrance").GetComponent<CanvasGroup>();
+   var parent=popup.transform.parent.GetComponent<CanvasGroup>();
+   float startScale=entrance.transform.localScale.x;
+   Check(entrance.alpha==1&&(viewFade||startScale<1),"Panel starts opaque: "+context);
+   yield return new WaitForEndOfFrame();
+   Check(entrance.alpha==1,"Panel stays opaque on the first rendered frame: "+context);
+   if(capture)Capture("rainbow-buy-first-frame");
+   yield return new WaitForSecondsRealtime(CarnivalPopup.EntranceDuration+.06f);
+   Check(entrance.alpha==1&&entrance.transform.localScale==Vector3.one
+    &&(!viewFade||parent!=null&&parent.alpha==1),"Entrance completes without layered opacity: "+context);
+  }
+
   IEnumerator PolishResultsChecks(){
    CrispUI.ReviewReducedMotion=false;
    Size(new Vector2Int(390,844));

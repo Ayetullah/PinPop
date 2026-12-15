@@ -8,6 +8,8 @@ namespace PinPop
         readonly Transform[] aimDots = new Transform[27];
         readonly Material aimDotMaterial;
         readonly GameObject reticle, aimContact;
+        readonly MeshRenderer markerFill;
+        readonly Material neutralMarker;
         PinTarget highlightedPin;
         public bool Visible => reticle.activeInHierarchy;
         public AimPowerRing PowerRing { get; }
@@ -20,7 +22,8 @@ namespace PinPop
             var ring=new GameObject("Aim power ring");ring.transform.SetParent(reticle.transform,false);ring.transform.localPosition=Vector3.up*.010f;PowerRing=ring.AddComponent<AimPowerRing>();
             aimContact=new GameObject("First contact marker");aimContact.transform.SetParent(reticle.transform,false);
             Art.LandingRing(aimContact.transform,"Contact rim",.42f,1,outline,0);
-            Art.LandingRing(aimContact.transform,"Contact mark",.55f,.83f,aimDotMaterial,.001f);
+            markerFill=Art.LandingRing(aimContact.transform,"Contact mark",.55f,.83f,aimDotMaterial,.001f);
+            neutralMarker=new Material(aimDotMaterial){color=Art.Hex("FFF0D0")};
             reticle.SetActive(false);
         }
 
@@ -37,7 +40,7 @@ namespace PinPop
             if (highlightedPin == pin) SetHighlight(null);
         }
 
-        public void Show(Vector3 origin,float power,int colorId,Vector3 contactPoint,PinTarget firstPin,bool canMoveFirstPin,bool reducedMotion)
+        public void Show(Vector3 origin,float power,int colorId,Vector3 contactPoint,PinTarget firstPin,bool canMoveFirstPin,bool hitObstacle,bool reducedMotion)
         {
             reticle.SetActive(true);
             SetHighlight(firstPin, canMoveFirstPin);
@@ -52,9 +55,10 @@ namespace PinPop
             float dotDiameter=4*Camera.pixelWidth/390f,clearance=ringScreenRadius+dotDiameter*.5f+2*Camera.pixelWidth/390f;
             aimDotMaterial.SetVector("_Color",new Vector4(color.linear.r,color.linear.g,color.linear.b,1));
             Vector3 start=origin;start.y=.035f;start=Vector3.MoveTowards(start,contactPoint,.46f);
-            bool hasContact=firstPin!=null;
+            bool hasContact=firstPin!=null||hitObstacle;
             aimContact.SetActive(hasContact);
             if(hasContact){
+                markerFill.sharedMaterial=hitObstacle||!canMoveFirstPin?neutralMarker:aimDotMaterial;
                 var marker=aimContact.transform;
                 marker.position=contactPoint;
                 marker.rotation=Camera.transform.rotation*Quaternion.Euler(-90,0,0);

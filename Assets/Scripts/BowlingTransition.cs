@@ -5,8 +5,8 @@ using UnityEngine.UI;
 namespace PinPop {
  [RequireComponent(typeof(RectTransform),typeof(CanvasRenderer))]
  public sealed class BowlingTransition:MaskableGraphic {
-  public const float Speed=.75f,Duration=1.12f,ExitDuration=.24f;
-  public const float CoverDuration=Duration*.13f;
+  public const float Speed=.75f,Duration=1.12f,ExitDuration=.42f;
+  public const float CoverDuration=.24f;
   CanvasGroup fade;
   CanvasGroup loading;
   RectTransform art,progressFill;
@@ -49,17 +49,23 @@ namespace PinPop {
 
   public IEnumerator Finish(){
    exiting=true;
-   float clearArtwork=useCart?0:.10f;
+   if(reduced){
+    loading.alpha=strike.Artwork.alpha=fade.alpha=0;
+    yield break;
+   }
    fade.alpha=1;
-   for(float age=0;age<ExitDuration;age+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
-    if(clearArtwork>0){
-     float graphics=1-Mathf.SmoothStep(0,1,age/clearArtwork);
-     loading.alpha=strike.Artwork.alpha=graphics;
-    }
-    fade.alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(clearArtwork,ExitDuration,age));
+   // A single easing curve keeps the outgoing scene intact during the dissolve.
+   yield return Dissolve(fade,0,ExitDuration);
+   loading.alpha=strike.Artwork.alpha=0;
+  }
+
+  internal static IEnumerator Dissolve(CanvasGroup group,float target,float duration){
+   float from=group.alpha;
+   for(float age=0;age<duration;age+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
+    group.alpha=Mathf.SmoothStep(from,target,age/duration);
     yield return null;
    }
-   loading.alpha=strike.Artwork.alpha=fade.alpha=0;
+   group.alpha=target;
   }
 
   void Update(){Apply();}

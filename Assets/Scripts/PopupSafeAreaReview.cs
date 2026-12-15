@@ -63,17 +63,6 @@ namespace PinPop {
     game.Hud.ShowResult(false);yield return CaptureSafePopup("Failure","failure-"+suffix,false);game.Hud.HideResult();game.Hud.ShowResult(true);yield return CaptureSafePopup("Success","success-"+suffix,true);game.Hud.HideResult();
     view.Overlay("restart");yield return CaptureSafePopup("Restart","restart-"+suffix,true);game.Hud.CloseOverlays();
     view.Overlay("featureProgress");yield return CaptureSafePopup("Progress","progress-"+suffix,true);game.Hud.HideResult();Time.timeScale=1;
-    var lesson=typeof(AdventureHUD).GetMethod("PresentLesson",BindingFlags.Instance|BindingFlags.NonPublic);
-    lesson.Invoke(adventure,new object[]{GameLocalization.Text("BAĞLI ÜÇLÜ")+"\n"});yield return CaptureSafePopup("Unlock","unlock-"+suffix,true);Click("ADVENTURE_CLOSE");
-    lesson.Invoke(adventure,new object[]{"SEKME ENGELLERİ\n"+GameLocalization.Text("Topu ön kenarda sağa–sola kaydır. Engellerin yanından açı bularak at.")});
-    yield return CaptureSafePopup("Custom","bumper-obstacles-"+suffix,true);Click("ADVENTURE_CLOSE");
-    if(sample==1){
-     foreach(string title in new[]{"BUZLU DUBA","HAREKETLİ BARİYER",GameLocalization.Format("{0} AÇILDI",Art.Names[3])}){
-      lesson.Invoke(adventure,new object[]{title+"\n"});
-      yield return CaptureSafePopup("Custom","mechanic-"+GameLocalization.Text(title)+"-"+suffix,true);
-      Click("ADVENTURE_CLOSE");
-     }
-    }
    }
    // Exercise the entrance at a real notched resolution, not only its final pose.
    Size(new Vector2Int(1170,2532));yield return new WaitForSecondsRealtime(.2f);Board(11);CrispUI.ReviewReducedMotion=false;game.Hud.ShowShop();yield return new WaitForSecondsRealtime(.08f);Canvas.ForceUpdateCanvases();InspectSafeFrame(FindPopup("Custom"),"Animated shop entrance");yield return new WaitForSecondsRealtime(.7f);game.Hud.CloseOverlays();CrispUI.ReviewReducedMotion=true;

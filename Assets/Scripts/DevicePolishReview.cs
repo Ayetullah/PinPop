@@ -42,8 +42,13 @@ namespace PinPop {
    var adventure=game.GetComponent<AdventureHUD>();
    for(int id=0;id<4;id++){Begin("helper-"+id);adventure.ShowBooster(id);yield return new WaitForSecondsRealtime(.7f);Capture("helper-"+id);adventure.Close();}
    Begin("map-open");adventure.ShowMap();yield return new WaitForSecondsRealtime(1.3f);Capture("map");adventure.Close();
-   var lesson=typeof(AdventureHUD).GetMethod("PresentLesson",BindingFlags.NonPublic|BindingFlags.Instance);int index=0;
-   foreach(string title in new[]{"SEKME ENGELLERİ","BUZLU DUBA","BAĞLI ÜÇLÜ","HAREKETLİ BARİYER"}){Begin("lesson-"+index);lesson.Invoke(adventure,new object[]{title+"\nDoğru rengi seç, doğru anda yuvarla."});yield return new WaitForSecondsRealtime(2);Capture("lesson-"+index++);adventure.Close();}
+   foreach(var kind in new[]{LessonKind.Bumper,LessonKind.Ice,LessonKind.Band,LessonKind.Gate}){
+    Begin("lesson-"+kind);
+    var playback=StartCoroutine(adventure.PlayLessons(new[]{new AdventureLesson(kind,1,0)}));
+    yield return new WaitForSecondsRealtime(1.15f);
+    Capture("lesson-"+kind);
+    yield return playback;
+   }
    game.LoadLevel(0);
    for(int step=0;step<3;step++){
     Begin(step==0?"how-to":"how-to-close-"+step);game.Hud.ShowHelp();yield return new WaitForSecondsRealtime(.4f);var tutorial=FindFirstObjectByType<AnimatedHowTo>();tutorial.Select(step);yield return new WaitForSecondsRealtime(.4f);Capture(step==0?"how-to":"how-to-"+step);

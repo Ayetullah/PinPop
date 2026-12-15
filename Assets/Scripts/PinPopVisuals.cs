@@ -121,6 +121,18 @@ namespace PinPop
             if (texture != null) { texture.wrapMode = TextureWrapMode.Repeat; texture.anisoLevel = 8; texture.filterMode = FilterMode.Trilinear; }
             coat.SetFloat("_Glossiness", .77f); coat.SetFloat("_Metallic", .01f); coat.EnableKeyword("_EMISSION"); coat.SetColor("_EmissionColor", Color.black); pinCoats[color] = coat; return coat;
         }
+        internal static MeshRenderer PrintedPin(Transform parent,int color)
+        {
+            var model = new GameObject("Printed pin visual");
+            model.transform.SetParent(parent,false);
+            model.AddComponent<MeshFilter>().sharedMesh = PinMesh();
+            var renderer = model.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = PinCoat(color);
+            Shape("Pin rubber sole",PrimitiveType.Cylinder,new Vector3(0,.006f,0),
+                new Vector3(.30f,.006f,.30f),Mat(Hex("46505B")),model.transform);
+            return renderer;
+        }
+
         public static GameObject BallVisual(Transform parent, int color, float radius,int style=0)
         {
             var g = Shape("Polished bowling ball", PrimitiveType.Sphere, Vector3.zero, Vector3.one * radius * 2, BallLooks.Material(style,color), parent);

@@ -9,7 +9,7 @@ namespace PinPop {
   public const int Capacity=10;
   public const float CollectHeight=-.8f,FlightDuration=.48f,SettleDuration=.22f,ConvergeDuration=.32f,BlastDuration=.44f;
   public sealed class Item {
-   public int Id,Color,Group;public bool Arrived,Matched,BlastAnnounced,Presented;public float RenderScale=1,SlotGoal;public float Age,MergeAge=-1,MergeSlot,MergeFromSlot,VisualSlot,LandAge,SlotAge,SlotFrom;public int SlotTarget;public Vector2 Source;public float Spin,Lift;
+   public int Id,Color,Group;public bool Arrived,Matched,BlastAnnounced,Presented;public float RenderScale=1,SlotGoal;public float Age,MergeAge=-1,MergeSlot,MergeFromSlot,VisualSlot,LandAge,SlotAge,SlotFrom;public int SlotTarget;public Vector2 Source;public float Spin;
   }
   public readonly List<Item> Items=new List<Item>();
   public int LiveCount {get {int n=0;foreach(var item in Items)if(!item.Matched)n++;return n;}}
@@ -42,7 +42,7 @@ namespace PinPop {
   public void Extract(Item item){if(item==null||item.Matched)return;Items.Remove(item);Version++;Changed?.Invoke();}
   public Item Collect(int color,Vector2 source){
    int index=Items.Count;for(int i=Items.Count-1;i>=0;i--)if(Items[i].Color==color&&!Items[i].Matched){index=i+1;break;}
-   var item=new Item{Id=++nextId,Color=color,Source=source,VisualSlot=Mathf.Min(index,Capacity-1),SlotGoal=Mathf.Min(index,Capacity-1),SlotTarget=Mathf.Min(index,Capacity-1),SlotFrom=Mathf.Min(index,Capacity-1),SlotAge=.22f,Spin=UnityEngine.Random.Range(-270f,270f),Lift=UnityEngine.Random.Range(70f,120f)};Items.Insert(index,item);
+   var item=new Item{Id=++nextId,Color=color,Source=source,VisualSlot=Mathf.Min(index,Capacity-1),SlotGoal=Mathf.Min(index,Capacity-1),SlotTarget=Mathf.Min(index,Capacity-1),SlotFrom=Mathf.Min(index,Capacity-1),SlotAge=.22f,Spin=UnityEngine.Random.Range(-38f,38f)};Items.Insert(index,item);
    var same=Items.FindAll(x=>x.Color==color&&!x.Matched);if(same.Count>=3){int group=++nextGroup;for(int i=0;i<3;i++){same[i].Matched=true;same[i].Group=group;}}
    Changed?.Invoke();return item;
   }

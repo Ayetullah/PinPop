@@ -15,8 +15,8 @@ namespace PinPop
         readonly BoardBallQueue boardQueue = new BoardBallQueue();
         public List<int> Queue => boardQueue.Colors;
         BowlingBall activeShot;
-        bool ShotAwaitingFracture => activeShot is not null;
-        int IHudBoard.QueuePreviewMoves => Moves + (ShotAwaitingFracture ? 1 : 0);
+        bool ShotWaitingForQueueAdvance => activeShot is not null;
+        int IHudBoard.QueuePreviewMoves => Moves + (ShotWaitingForQueueAdvance ? 1 : 0);
         public int Level { get; private set; }
         public int Moves { get; private set; }
         public int Cleared { get; private set; }
@@ -150,7 +150,7 @@ namespace PinPop
             yield return WarmStartupAssets();
             PinPopSplash.Instance?.SetProgress(.56f,"Lunapark kuruluyor…");StartupTiming.Begin("world construction");BuildWorld();StartupTiming.End();
             PinPopSplash.Instance?.SetProgress(.62f,"Masa hazırlanıyor…");yield return null;
-            PinPopSplash.Instance?.SetProgress(.64f,"Arayüz hazırlanıyor…");MatchTray=gameObject.AddComponent<PinPopMatchTray>();MatchTray.Build(this);MatchTray.Matched+=(item,combo)=>StartCoroutine(PlayTrayMatch(combo));MatchTray.Landed+=slot=>sound.Tone(523.25f*Mathf.Pow(2,new int[]{0,2,4,7,9,12,14,16,19,21,24,26,28}[Mathf.Clamp(slot,0,12)]/12f),.12f); Hud = gameObject.AddComponent<PinPopHUD>(); yield return Hud.BuildAsync(this,this,preferences,()=>GetComponent<AdventureHUD>().ShowEntryLesson());
+            PinPopSplash.Instance?.SetProgress(.64f,"Arayüz hazırlanıyor…");MatchTray=gameObject.AddComponent<PinPopMatchTray>();MatchTray.Build(this);MatchTray.Matched+=(item,combo)=>StartCoroutine(PlayTrayMatch(combo));MatchTray.Landed+=slot=>sound.Tone(523.25f*Mathf.Pow(2,new int[]{0,2,4,7,9,12,14,16,19,21,24,26,28}[Mathf.Clamp(slot,0,12)]/12f),.12f); Hud = gameObject.AddComponent<PinPopHUD>(); yield return Hud.BuildAsync(this,this,preferences,()=>GetComponent<AdventureHUD>().PlayEntryLessons());
             PinPopSplash.Instance?.SetProgress(.78f,"Festival hazırlanıyor…");yield return null;
             StartupTiming.Begin("economy and adventure");ReloadSettings();
             ReloadEconomy();
@@ -294,7 +294,7 @@ namespace PinPop
         }
         void RemoveFinishedColorFromQueue(int color)
         {
-            if(ShotAwaitingFracture||!Queue.Contains(color)||Pins.Exists(p=>p!=null&&!p.Cleared&&p.ColorId==color))return;
+            if(ShotWaitingForQueueAdvance||!Queue.Contains(color)||Pins.Exists(p=>p!=null&&!p.Cleared&&p.ColorId==color))return;
             bool retireReady=readyBall!=null&&Queue[0]==color;
             Hud.ShatterQueueColor(color);
             Queue.RemoveAll(queued=>queued==color);
@@ -332,7 +332,6 @@ namespace PinPop
             var g = new GameObject("Launched " + Art.Names[color]); g.transform.position = origin; if(Adventure!=null)Adventure.BeginShot();
             var ball=g.AddComponent<BowlingBall>();
             activeShot = ball;
-            ball.Fractured += AdvanceShotQueue;
             ball.Setup(this,color,velocity,power);
             sound.Play(HtmlGameAudio.Cue.Launch,.8f+power*.3f);HapticFeedback(); Hud.SetPower(0); Hud.Refresh(); StartCoroutine(ResolveShot(ball)); return true;
         }
@@ -342,16 +341,16 @@ namespace PinPop
             while(elapsed<8||MatchTray.Pending){
                 if(TrayOverflow)yield break;
                 if(Cleared>=Total&&MatchTray.Empty){while(!Finished)yield return null;yield break;}
-                bool moving=Pins.Exists(p=>p!=null&&!p.Cleared&&!p.Body.isKinematic&&!p.Body.IsSleeping()&&(p.Body.linearVelocity.sqrMagnitude>.05f));
-                bool retired = ball==null || ball.IsDespawning;
-                bool settledOnTable = !retired&&elapsed>=2.8f&&ball.OnTable&&!ball.CanStillHitPins;
-                if(!moving&&!MatchTray.Pending&&(retired||settledOnTable))break;
+                bool pinsResolving=Pins.Exists(p=>p!=null&&!p.Cleared&&!p.IsLocked
+                    &&!p.Body.IsSleeping()&&p.Body.linearVelocity.sqrMagnitude>.05f);
+                bool ballDone=ball==null||ball.IsDespawning||ball.HasReachedGrass
+                    ||elapsed>=2.8f&&ball.OnTable&&!ball.CanStillHitPins;
+                if(!pinsResolving&&!MatchTray.Pending&&ballDone)break;
                 yield return null;elapsed+=Time.deltaTime;
             }
-            // A ball on grass gets its full lifetime even if the pins have already settled.
-            while(ball!=null&&ball.HasReachedGrass&&!ball.IsDespawning)yield return null;
             if(Finished||TrayOverflow)yield break;
-            if(ball!=null)ball.Despawn();
+            // Once it leaves the shot, the grass ball rolls and fractures independently.
+            if(ball!=null&&!ball.HasReachedGrass)ball.Despawn();
             AdvanceShotQueue(ball);
             if(Cleared>=Total){while(!Finished)yield return null;}
             else if(Moves==0)End(false);
@@ -359,8 +358,7 @@ namespace PinPop
         }
         void AdvanceShotQueue(BowlingBall ball)
         {
-            if(!ShotAwaitingFracture||!ReferenceEquals(activeShot,ball))return;
-            activeShot.Fractured -= AdvanceShotQueue;
+            if(!ShotWaitingForQueueAdvance||!ReferenceEquals(activeShot,ball))return;
             activeShot = null;
             Queue.RemoveAt(0);
             for(int color=0;color<PinPopPalette.Count;color++)RemoveFinishedColorFromQueue(color);
@@ -512,8 +510,7 @@ namespace PinPop
 
         int IBowlingControls.PointerId => pull.PointerId;
         bool IBowlingControls.CanPositionBall => CanPositionBall;
-        bool CanPositionBall => readyBall != null && !InMenu && !Transitioning && !Paused && !Finished && Moves > 0 && Cleared < Total;
-        bool CanAim => CanPositionBall && !Busy;
+        bool CanPositionBall => readyBall != null && readyBall.gameObject.activeInHierarchy && !Busy && !InMenu && !Transitioning && !Paused && !Finished && Moves > 0 && Cleared < Total;
         void IBowlingControls.Restart() => Hud.PlayLevel(Level);
         void IBowlingControls.Swap() => Swap();
         void IBowlingControls.ShootWithKeyboard() => Shoot(Aim,keyboardPower);
@@ -531,7 +528,7 @@ namespace PinPop
         void IBowlingControls.AdjustAim(int direction,bool rotate)
         {
             if(!rotate){SetLaunchX(launchX+direction*.35f);return;}
-            if (!CanAim) return;
+            if (!CanPositionBall) return;
             float angle=Mathf.Atan2(Aim.x-LaunchPosition.x,Aim.z-LaunchPosition.z)+direction*3*Mathf.Deg2Rad;
             Aim=LaunchPosition+new Vector3(Mathf.Sin(angle)*10,0,Mathf.Cos(angle)*10);
             keyboardAim=true;
@@ -539,14 +536,14 @@ namespace PinPop
 
         void IBowlingControls.AdjustPower(int direction)
         {
-            if (!CanAim) return;
+            if (!CanPositionBall) return;
             keyboardPower=Mathf.Clamp(keyboardPower+direction*.1f,.1f,1);
             keyboardAim=true;
             Hud.SetPower(keyboardPower);
         }
         void RefreshAimPreview()
         {
-            if(!CanAim||(!(pull.Active&&!pull.Positioning&&PullPower>0)&&!keyboardAim)){
+            if(!CanPositionBall||(!(pull.Active&&!pull.Positioning&&PullPower>0)&&!keyboardAim)){
                 aimGuide.Hide(ReducedMotion);
                 return;
             }
@@ -557,7 +554,7 @@ namespace PinPop
             int shotColor = Adventure.RainbowArmed ? -1 : color;
             var firstPin = PreviewRoll.FirstPin;
             bool canMove = firstPin != null && firstPin.CanMoveOnShot(shotColor);
-            aimGuide.Show(origin,power,color,PreviewRoll.Point,firstPin,canMove,ReducedMotion);
+            aimGuide.Show(origin,power,color,PreviewRoll.Point,firstPin,canMove,PreviewRoll.HitObstacle,ReducedMotion);
         }
         void PointerDown(Vector2 pos,int id){
             if(pull.Active||!CanPositionBall)return;
@@ -571,7 +568,7 @@ namespace PinPop
             Vector2 ball=Camera.WorldToScreenPoint(LaunchPosition);if(Vector2.Distance(pos,ball)>Mathf.Max(32,48*Camera.pixelWidth/600f))return;
             if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);
             keyboardAim=false;
-            pull.Begin(pos,id,LaunchPosition,positionOnly:Busy);
+            pull.Begin(pos,id,LaunchPosition);
             Hud.SetPower(0);
             Hud.Refresh();
         }

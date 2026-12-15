@@ -27,11 +27,11 @@ namespace PinPop
         public bool CanStillHitPins=>!IsDespawning&&!HasReachedGrass&&body!=null&&!body.IsSleeping()&&BowlingLane.Contains(body.position);
         public const float GrassRollingResistance=5f;
         public const float GrassSpeedLimit=3.5f, EdgeSpeedLimit=4.5f, GrassLifetime=2f;
+        const float RearEdgeSpeedLimit=2.6f;
         const float SlowRollSpeed = .50f, SlowRollResistance = 1.2f;
         float grassAge,tableRest;bool tableContact;
         public float GrassAge=>grassAge;
         public bool IsDespawning {get;private set;}
-        internal event System.Action<BowlingBall> Fractured;
         void Update(){if(IsDespawning)return;if(HasReachedGrass){grassAge+=Time.deltaTime;if(grassAge>=GrassLifetime)Despawn();}}
         public bool Despawn(){
             if(IsDespawning)return false;IsDespawning=true;
@@ -42,7 +42,6 @@ namespace PinPop
             if(tableTrail!=null)tableTrail.emitting=false;
             var rainbow=GetComponent<RainbowBallFX>();if(rainbow!=null)rainbow.enabled=false;
             gameObject.AddComponent<BallDespawnFX>().Build(transform.Find("Polished bowling ball"),Art.Colors[ColorId],Rainbow);
-            Fractured?.Invoke(this);
             return true;
         }
         void LimitHorizontalSpeed(float limit){var v=body.linearVelocity;var h=Vector3.ClampMagnitude(new Vector3(v.x,0,v.z),limit);body.linearVelocity=new Vector3(h.x,v.y,h.z);body.angularVelocity=new Vector3(h.z,0,-h.x)/Radius;}
@@ -64,7 +63,11 @@ namespace PinPop
             body = gameObject.AddComponent<Rigidbody>(); body.mass = 6f; // Bowling weight stays constant; pull controls speed.
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; body.interpolation = RigidbodyInterpolation.Interpolate;
             body.linearDamping = .015f; body.angularDamping = .08f;body.maxAngularVelocity=100;
-            foreach (var previous in FindObjectsByType<BowlingBall>(FindObjectsSortMode.None)) if (previous != this&&!previous.PreserveOnNextShot) previous.Despawn();
+            foreach(var previous in FindObjectsByType<BowlingBall>(FindObjectsSortMode.None)){
+                if(previous==this)continue;
+                if(!previous.PreserveOnNextShot)previous.Despawn();
+                else if(previous.ballCollider!=null&&previous.ballCollider.enabled)Physics.IgnoreCollision(c,previous.ballCollider);
+            }
             if(Rainbow)gameObject.AddComponent<RainbowBallFX>();
             owner.PrepareShotColor(color);
             body.linearVelocity = velocity;
@@ -83,7 +86,10 @@ namespace PinPop
             tableRest=resting?tableRest+Time.fixedDeltaTime:0;
             if(tableRest>=.08f){Despawn();return;}
             // Slow only balls that have left the wooden playing surface.
-            if(!HasReachedGrass&&position.y<.4f&&!BowlingLane.Contains(position))LimitHorizontalSpeed(EdgeSpeedLimit);
+            if(!HasReachedGrass&&!BowlingLane.Contains(position)){
+                if(position.z>BowlingLane.Back)LimitHorizontalSpeed(RearEdgeSpeedLimit);
+                else if(position.y<.4f)LimitHorizontalSpeed(EdgeSpeedLimit);
+            }
             if(OnGrass&&body.position.y<=BowlingLane.GrassHeight+.47f){
                 var v=body.linearVelocity;var horizontal=new Vector3(v.x,0,v.z);var next=Vector3.MoveTowards(horizontal,Vector3.zero,GrassRollingResistance*Time.fixedDeltaTime);body.linearVelocity=new Vector3(next.x,v.y,next.z);
                 body.angularVelocity=new Vector3(next.z,0,-next.x)/Radius;

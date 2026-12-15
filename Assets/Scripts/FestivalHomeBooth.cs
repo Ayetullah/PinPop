@@ -291,7 +291,7 @@ namespace PinPop
         void ReleaseTarget()
         {
             if (target == null) return;
-            shot.targetTexture = null;
+            if (shot != null) shot.targetTexture = null;
             target.Release();
             Destroy(target);
             target = null;

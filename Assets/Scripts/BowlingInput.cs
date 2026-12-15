@@ -60,16 +60,16 @@ namespace PinPop
                 var touch = Input.GetTouch(0);
                 if (touch.phase == TouchPhase.Began) controls.BeginPull(touch.position,touch.fingerId);
                 if (!controls.IsPulling || touch.fingerId != controls.PointerId) return;
-                controls.MovePull(touch.position);
                 if (touch.phase == TouchPhase.Ended) controls.EndPull();
-                if (touch.phase == TouchPhase.Canceled) controls.CancelPull();
+                else if (touch.phase == TouchPhase.Canceled) controls.CancelPull();
+                else controls.MovePull(touch.position);
                 return;
             }
 
             if (Input.GetMouseButtonDown(0)) controls.BeginPull(Input.mousePosition,-1);
             if (!controls.IsPulling) return;
-            controls.MovePull(Input.mousePosition);
             if (Input.GetMouseButtonUp(0)) controls.EndPull();
+            else controls.MovePull(Input.mousePosition);
         }
     }
 }

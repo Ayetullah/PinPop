@@ -20,6 +20,8 @@ namespace PinPop {
   CrispIcon helperSparkle,helperChevron;
   CanvasGroup helperFade;
   Coroutine helperReveal;
+  int pendingBooster=-1;
+  static readonly Color HelperIdleColor=Art.Hex("35556A"),HelperPendingColor=Art.Hex("8B5A8D");
   public bool CrispReady=>crispReady;
   public float GameplayWidthFraction=>.92f;
   public float GameplayProjectionOffsetX=>0;
@@ -172,10 +174,7 @@ namespace PinPop {
    helperFade=helperRail.gameObject.AddComponent<CanvasGroup>();
    for(int i=0;i<boosterButtons.Length;i++){
     int id=i;
-    var button=NButton("BOOSTER_"+id,helperRail,5,id*step+5,44,44,"",()=>{
-     SetHelperMenu(false);
-     adventure.ShowBooster(id);
-    },"35556A");
+    var button=NButton("BOOSTER_"+id,helperRail,5,id*step+5,44,44,"",()=>RequestBooster(id),"35556A");
     boosterButtons[id]=button;
     var artwork=button.targetGraphic.transform;
     CrispUI.HelperIcon("Helper symbol "+id,artwork,7*unit,4*unit,28*unit,id);
@@ -187,12 +186,26 @@ namespace PinPop {
   void SetHelperMenu(bool open){
    if(helperRail==null)return;
    if(helperReveal!=null){StopCoroutine(helperReveal);helperReveal=null;}
+   if(!open)pendingBooster=-1;
    helperRail.gameObject.SetActive(open);
    helperToggle.targetGraphic.color=Art.Hex(open?"513B60":"F5E1BD");
    helperSparkle.color=helperChevron.color=Art.Hex(open?"FFF3DA":"51344C");
    helperChevron.rectTransform.localRotation=Quaternion.Euler(0,0,open?180:0);
    if(open)helperReveal=StartCoroutine(Fade(helperFade));
   }
+  void RequestBooster(int id){
+   if(pendingBooster>=0||!adventure.HelpersReady||!helperRail.gameObject.activeInHierarchy)return;
+   pendingBooster=id;
+   RefreshCrispUI();
+  }
+
+  void TryOpenRequestedBooster(){
+   if(pendingBooster<0||game.Busy||game.IsPulling)return;
+   int id=pendingBooster;
+   SetHelperMenu(false);
+   adventure.ShowBooster(id);
+  }
+
   internal bool CloseHelperMenu(){
    if(helperRail==null||!helperRail.gameObject.activeSelf)return false;
    SetHelperMenu(false);
@@ -240,7 +253,9 @@ namespace PinPop {
    if(!showHelpers)CloseHelperMenu();
    helperTools.gameObject.SetActive(showHelpers);
    helperToggle.interactable=!game.IsPulling;
-   bool canUse=showHelpers&&!game.Busy&&!game.IsPulling;
+   // The rail can accept one request during a shot. Only the popup and its actions
+   // wait for the live board and tray to finish resolving.
+   bool canRequest=showHelpers&&adventure.HelpersReady&&!game.IsPulling;
    for(int i=0;i<boosterButtons.Length;i++){
     if(adventure.HelpersReady&&shownStock[i]!=adventure.BoosterStock(i)){
      shownStock[i]=adventure.BoosterStock(i);
@@ -249,8 +264,10 @@ namespace PinPop {
      boosterCounts[i].color=Art.Hex(empty?"482637":"FFF0CC");
      boosterCounts[i].text=empty?"+":"×"+shownStock[i];
     }
-    boosterButtons[i].interactable=canUse;
+    boosterButtons[i].targetGraphic.color=i==pendingBooster?HelperPendingColor:HelperIdleColor;
+    boosterButtons[i].interactable=canRequest&&pendingBooster<0;
    }
+   if(showHelpers)TryOpenRequestedBooster();
   }
   public void ShatterQueueColor(int color){
    if(NextBalls==null||home||!views.TryGetValue("game",out var gameView)||!gameView.gameObject.activeInHierarchy)return;
