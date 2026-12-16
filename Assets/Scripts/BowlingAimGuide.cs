@@ -48,7 +48,7 @@ namespace PinPop
             PowerRing.SetProgress(power,reducedMotion);
             reticle.transform.position=origin;reticle.transform.localScale=Vector3.one;
             PowerRing.transform.rotation=Camera.transform.rotation*Quaternion.Euler(-90,0,0);
-            float ringRadius=BowlingBall.Radius*1.38f;
+            float ringRadius=BowlingBall.Radius*1.25f;
             PowerRing.transform.localScale=Vector3.one*(ringRadius/AimPowerRing.OuterRadius);
             Vector2 ringCenter=Camera.WorldToScreenPoint(PowerRing.transform.position);
             float ringScreenRadius=Vector2.Distance(ringCenter,Camera.WorldToScreenPoint(PowerRing.transform.position+Camera.transform.right*ringRadius));

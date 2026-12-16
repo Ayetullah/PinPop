@@ -26,7 +26,7 @@ namespace PinPop {
    toolbar.SetActive(!view.CrispReady&&!game.InMenu&&!game.Finished&&clear&&!showing);homeButton.SetActive(false);pocket.gameObject.SetActive(!game.InMenu&&!game.Finished&&!showing&&clear&&game.Adventure.PocketColor>=0);
    stock.text="";for(int i=0;i<4;i++)if(lastStock[i]!=game.Adventure.Data.stock[i]){lastStock[i]=game.Adventure.Data.stock[i];counts[i].text="×"+lastStock[i];}float scale=Mathf.Min(frame.localScale.x,frame.localScale.y);if(Mathf.Abs(fontScale-scale)>.001f){fontScale=scale;ResizeFonts();}if(lastPocket!=game.Adventure.PocketColor){lastPocket=game.Adventure.PocketColor;pocket.text=lastPocket<0?"":GameLocalization.Format("CEP: {0} · iki eşini bekliyor",Art.Names[lastPocket]);}
   }
-  const float LessonPanelWidth=420,LessonPanelHeight=538,LessonPreviewHeight=384;
+  const float LessonPanelWidth=420,LessonPanelHeight=452,LessonPreviewHeight=304;
 
   internal IEnumerator PlayEntryLessons()
   {
@@ -55,15 +55,24 @@ namespace PinPop {
    panel.type=UnityEngine.UI.Image.Type.Sliced;
    panel.raycastTarget=false;
 
-   var inset=CrispUI.Panel("Mechanic preview rim",stage,24,130,372,384,Art.Hex("DFC38E"),18);
-   CrispUI.Panel("Mechanic preview backdrop",inset.transform,2,2,368,380,Art.Hex("F3E4BF"),16);
+   var inset=CrispUI.Panel("Mechanic preview rim",stage,24,123,372,LessonPreviewHeight,Art.Hex("DFC38E"),18);
+   CrispUI.Panel("Mechanic preview backdrop",inset.transform,2,2,368,LessonPreviewHeight-4,Art.Hex("F3E4BF"),16);
    const float previewWidth=LessonPreviewHeight*LessonDemo.Width/LessonDemo.Height;
-   var rect=CrispUI.Rect("Mechanic demonstration",stage,(LessonPanelWidth-previewWidth)*.5f,130,previewWidth,LessonPreviewHeight);
+   var rect=CrispUI.Rect("Mechanic demonstration",stage,(LessonPanelWidth-previewWidth)*.5f,123,previewWidth,LessonPreviewHeight);
    var demo=rect.gameObject.AddComponent<LessonDemo>();
    var copy=CrispUI.Rect("Mechanic copy",stage,0,0,LessonPanelWidth,124);
    var copyFade=copy.gameObject.AddComponent<CanvasGroup>();
-   var title=CrispUI.Text("Mechanic title",copy,22,31,376,40,"",27,Art.Hex("79583E"));
+   var title=CrispUI.Text("Mechanic title",copy,62,31,296,40,"",27,Art.Hex("79583E"));
    var explanation=CrispUI.Text("Mechanic explanation",copy,30,75,360,48,"",18,Art.Hex("795E48"),false);
+
+   var closeHit=CrispUI.Panel("MECHANIC_CLOSE",stage,354,13,52,52,Color.clear,16);
+   closeHit.raycastTarget=true;
+   var closeCircle=CrispUI.Panel("Mechanic close circle",closeHit.transform,8,8,36,36,Art.Hex("E3CBA3"),18);
+   CrispUI.Icon("Mechanic close cross",closeHit.transform,18,18,16,16,CrispIcon.Kind.Close,Art.Hex("745E4A"));
+   var close=closeHit.gameObject.AddComponent<Button>();
+   close.targetGraphic=closeCircle;
+   bool closeRequested=false;
+   close.onClick.AddListener(()=>{closeRequested=true;close.interactable=false;});
 
    try{
     game.CancelPull();
@@ -73,7 +82,7 @@ namespace PinPop {
     FitLessonStage(stage);
     demo.Build();
 
-    for(int index=0;index<beats.Count;index++){
+    for(int index=0;index<beats.Count&&!closeRequested;index++){
      var beat=beats[index];
      int cue=0;
      (title.text,explanation.text)=LessonCopy(beat.Lessons[0].Kind);
@@ -88,7 +97,7 @@ namespace PinPop {
 
      const float readingTime=3.2f;
      float duration=Mathf.Max(demo.Duration,readingTime);
-     for(float elapsed=0;elapsed<duration;elapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
+     for(float elapsed=0;elapsed<duration&&!closeRequested;elapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f)){
       FitLessonStage(stage);
       demo.Sample(Mathf.Min(elapsed,demo.Duration),game.ReducedMotion);
       if(elapsed>=demo.CueTime(cue+1)){
@@ -102,11 +111,13 @@ namespace PinPop {
       }
       yield return null;
      }
+     if(closeRequested)break;
      demo.Sample(demo.Duration,game.ReducedMotion);
      completed?.Invoke(beat);
      if(index+1<beats.Count&&animate)yield return ChangeLessonActors(demo,copyFade,false);
     }
 
+    close.interactable=false;
     if(animate)yield return BowlingTransition.Dissolve(fade,0,.22f);
    }finally{
     cover.gameObject.SetActive(false);

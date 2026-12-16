@@ -20,13 +20,13 @@ namespace PinPop {
    swapDemo=Surface("Demo swap button",stage,175,210,130,52,"8C79AA");TextAt("Demo swap label",swapDemo.transform,0,0,130,52,"↔  SWAP",22,"FFF4DB");
    flash=Icon("Demo match flash",stage,HelpDemoArt.Disc,80,80);flash.color=Art.Hex("FFF4B5");impact=Icon("Demo impact ring",stage,HelpDemoArt.Ring,58,58);gestureRing=Icon("Demo touch ring",stage,HelpDemoArt.Ring,56,56);progress=Surface("Demo cycle progress",stage,30,307,420,3,"D9E8C2");progress.rectTransform.pivot=new Vector2(0,.5f);for(int i=0;i<12;i++){sparks[i]=Icon("Demo match sparkle "+i,stage,HelpDemoArt.Disc,5,5);sparks[i].color=Art.Hex(i%2==0?"FFF4BE":"F1A7C2");}Surface("Demo instruction pill",stage,30,9,420,35,"375B60");status=TextAt("Demo status",stage,10,5,460,42,"",18,"F8F2D9");
    caption=TextAt("Help caption",card,25,519,490,54,"",19,"E8EEEB");caption.fontStyle=FontStyle.Normal;pager.fontStyle=FontStyle.Normal;   for(int i=0;i<3;i++)dots[i]=Surface("Help dot "+i,card,244+i*19,580,9,9,"FFF1CE");
-   TextAt("Help swipe hint",card,25,608,490,30,"←  Kaydırarak geç  →",16,"B5CDD0").fontStyle=FontStyle.Normal;
+   var hint=TextAt("Help swipe hint",card,22,445,278,26,"←  Kaydırarak geç  →",14,"624631");
+   hint.fontSize=14;
    title.rectTransform.anchoredPosition=new Vector2(20,-98);title.rectTransform.sizeDelta=new Vector2(282,45);title.fontSize=17;title.color=Art.Hex("79583E");
    pager.rectTransform.anchoredPosition=new Vector2(20,-146);pager.rectTransform.sizeDelta=new Vector2(282,26);pager.fontSize=13;pager.color=Art.Hex("9A794C");
    stage.localScale=Vector3.one*.56f;
    caption.rectTransform.anchoredPosition=new Vector2(22,-376);caption.rectTransform.sizeDelta=new Vector2(278,54);caption.fontSize=14;caption.color=Art.Hex("725238");
    for(int i=0;i<3;i++)dots[i].rectTransform.anchoredPosition=new Vector2(138+i*19,-433);
-   var hint=card.Find("Help swipe hint").GetComponent<Text>();hint.rectTransform.anchoredPosition=new Vector2(22,-455);hint.rectTransform.sizeDelta=new Vector2(278,25);hint.fontSize=12;hint.color=Art.Hex("9A794C");
    foreach(var text in stage.GetComponentsInChildren<Text>())text.fontSize=Mathf.Max(23,text.fontSize);
    Select(0);
   }

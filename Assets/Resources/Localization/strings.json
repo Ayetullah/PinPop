@@ -1221,6 +1221,74 @@
     {
       "source": "MAIN MENU",
       "en": "MAIN MENU"
+    },
+    {
+      "source": "Loading…",
+      "en": "Loading…"
+    },
+    {
+      "source": "BUY · {0}",
+      "en": "BUY · {0}"
+    },
+    {
+      "source": "No Moves Left!",
+      "en": "No Moves Left!"
+    },
+    {
+      "source": "CONTINUE",
+      "en": "CONTINUE"
+    },
+    {
+      "source": "READY TO ROLL",
+      "en": "READY TO ROLL"
+    },
+    {
+      "source": "STORE",
+      "en": "STORE"
+    },
+    {
+      "source": "MAP",
+      "en": "MAP"
+    },
+    {
+      "source": "SWAPS {0}",
+      "en": "SWAPS {0}"
+    },
+    {
+      "source": "TRIO",
+      "en": "TRIO"
+    },
+    {
+      "source": "Choose the next ball’s color. Your move count stays the same.",
+      "en": "Choose the next ball’s color. Your move count stays the same."
+    },
+    {
+      "source": "INVENTORY {0}",
+      "en": "INVENTORY {0}"
+    },
+    {
+      "source": "SELECT A COLOR",
+      "en": "SELECT A COLOR"
+    },
+    {
+      "source": "RAINBOW ROLL",
+      "en": "RAINBOW ROLL"
+    },
+    {
+      "source": "Your next shot can move pins of any color.",
+      "en": "Your next shot can move pins of any color."
+    },
+    {
+      "source": "Move one waiting pin out of the tray. Two matching pins complete its trio.",
+      "en": "Move one waiting pin out of the tray. Two matching pins complete its trio."
+    },
+    {
+      "source": "EXTRA MOVES",
+      "en": "EXTRA MOVES"
+    },
+    {
+      "source": "Add three moves to the current level.",
+      "en": "Add three moves to the current level."
     }
   ]
 }

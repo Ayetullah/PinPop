@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace PinPop {
  public sealed class HtmlMatchTrayUI:MonoBehaviour {
-  public const float WidthFraction=1.18f,WorldCenterX=.22f,SizeScale=.9f;
+  public const float WidthFraction=1.18f,SizeScale=.9f;
   const float BoardHeight=100.8f,IconHeight=82.8f,IconAspect=92f/244f;
   readonly List<Sprite> croppedPinIcons=new List<Sprite>();
   ITrayPresentation game;HtmlReferenceHUD hud;Font font;Sprite rounded,ring;Image panel,shadow;int version=-1;float visualClock,matchPulse,trayTop;float trayLeft=30,trayWidth=540,trayScale=1;
@@ -27,9 +27,9 @@ namespace PinPop {
   float CenterY=>trayTop+Vertical(BoardHeight*.5f);
   float MergeCenterY=>trayTop+Vertical(BoardHeight+IconHeight*.70f+14);
   void LayoutToTable(){
-   trayTop=hud.CollectionTop;var a=hud.AppRect;var left=game.Camera.WorldToScreenPoint(new Vector3(WorldCenterX-4.275f*WidthFraction,0,PinPopGame.VisualTableBack));var right=game.Camera.WorldToScreenPoint(new Vector3(WorldCenterX+4.275f*WidthFraction,0,PinPopGame.VisualTableBack));
+   trayTop=hud.CollectionTop;var a=hud.AppRect;var left=game.Camera.WorldToScreenPoint(new Vector3(-4.275f*WidthFraction,0,PinPopGame.VisualTableBack));var right=game.Camera.WorldToScreenPoint(new Vector3(4.275f*WidthFraction,0,PinPopGame.VisualTableBack));
    if(left.z<=0||right.z<=0)return;
-   float center=(left.x+right.x)*.5f,half=(right.x-left.x)*.5f;float safeLeft=a.x+12*a.width/390f,safeRight=a.xMax-12*a.width/390f;half=Mathf.Min(half,Mathf.Min(center-safeLeft,safeRight-center));half*=SizeScale;float min=center-half,max=center+half;trayLeft=(min-a.x)*600/a.width;trayWidth=Mathf.Max(1,(max-min)*600/a.width);trayScale=trayWidth/540;
+   float center=(left.x+right.x)*.5f;float helperClearance=64*a.width/390f;float half=Mathf.Min((right.x-left.x)*.5f*SizeScale,a.width*.5f-helperClearance);float min=center-half,max=center+half;trayLeft=(min-a.x)*600/a.width;trayWidth=Mathf.Max(1,(max-min)*600/a.width);trayScale=trayWidth/540;
    Place(panel.rectTransform,trayLeft,trayTop,trayWidth,Vertical(BoardHeight));Place(shadow.rectTransform,trayLeft,trayTop+Vertical(5),trayWidth,Vertical(BoardHeight));panel.pixelsPerUnitMultiplier=shadow.pixelsPerUnitMultiplier=600/(a.width*trayScale);
    for(int i=0;i<10;i++){Place(wells[i].rectTransform,trayLeft+(10+i*52.5f)*trayScale,trayTop+Vertical(9),47.5f*trayScale,Vertical(IconHeight));wells[i].pixelsPerUnitMultiplier=600/(a.width*trayScale);Place(dots[i].rectTransform,trayLeft+(31.25f+i*52.5f)*trayScale,trayTop+Vertical(BoardHeight*.5f-1.5f),5*trayScale,Vertical(3));}
   }

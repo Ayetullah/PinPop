@@ -47,7 +47,7 @@ namespace PinPop
             HtmlReferenceWorld.ApplyTableSurface(table);
 
             shot = Group("Mechanic rehearsal camera",stage,new Vector3(0,21.8f,-18.4f)).gameObject.AddComponent<Camera>();
-            shot.transform.localRotation = Quaternion.LookRotation(new Vector3(0,.35f,-5.55f)-shot.transform.localPosition);
+            shot.transform.localRotation = Quaternion.LookRotation(new Vector3(0,.35f,-6.35f)-shot.transform.localPosition);
             shot.cullingMask = LayerMask;
             shot.clearFlags = CameraClearFlags.SolidColor;
             shot.backgroundColor = Color.clear;

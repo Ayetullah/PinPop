@@ -426,7 +426,7 @@ namespace PinPop
                 Screen.SetResolution(size.x,size.y,false);yield return new WaitForSecondsRealtime(.3f);
                 foreach(float fov in new[]{35f,45f,60f}){
                     game.Camera.fieldOfView=fov;yield return new WaitForSecondsRealtime(.25f);Check(Mathf.Abs(game.Camera.fieldOfView-fov)<.001f,"Editing Camera.fieldOfView persists over frames at "+size+" / "+fov);
-                    var panel=PixelRect("Collection tray");var a=game.Camera.WorldToScreenPoint(new Vector3(HtmlMatchTrayUI.WorldCenterX-4.275f*HtmlMatchTrayUI.WidthFraction,0,PinPopGame.VisualTableBack));var b=game.Camera.WorldToScreenPoint(new Vector3(HtmlMatchTrayUI.WorldCenterX+4.275f*HtmlMatchTrayUI.WidthFraction,0,PinPopGame.VisualTableBack));var viewport=FindFirstObjectByType<HtmlReferenceHUD>().AppRect;float left=Mathf.Clamp(a.x,viewport.x,viewport.xMax),right=Mathf.Clamp(b.x,viewport.x,viewport.xMax);Check(panel.xMin>=viewport.x+64*viewport.width/390-1&&panel.xMax<=viewport.xMax-12*viewport.width/390+1&&panel.width<=right-left+1&&Mathf.Abs(panel.center.x-(a.x+b.x)*.5f)<1,"Enlarged collection board preserves its center and stays clear of the helper rail at "+size+" / "+fov);
+                    var panel=PixelRect("Collection tray");var a=game.Camera.WorldToScreenPoint(new Vector3(-4.275f*HtmlMatchTrayUI.WidthFraction,0,PinPopGame.VisualTableBack));var b=game.Camera.WorldToScreenPoint(new Vector3(4.275f*HtmlMatchTrayUI.WidthFraction,0,PinPopGame.VisualTableBack));var viewport=FindFirstObjectByType<HtmlReferenceHUD>().AppRect;float left=Mathf.Clamp(a.x,viewport.x,viewport.xMax),right=Mathf.Clamp(b.x,viewport.x,viewport.xMax);Check(panel.xMin>=viewport.x+64*viewport.width/390-1&&panel.xMax<=viewport.xMax-12*viewport.width/390+1&&panel.width<=right-left+1&&Mathf.Abs(panel.center.x-(a.x+b.x)*.5f)<1,"Enlarged collection board preserves its center and stays clear of the helper rail at "+size+" / "+fov);
                     var slot=PixelRect("Collection slot 0");var pin=PixelRect("Collected color 1");Check(Vector2.Distance(slot.center,pin.center)<1&&Mathf.Abs(slot.width-slot.height)<1,"Collected pin and square slot stay aligned after zoom at "+size+" / "+fov);yield return new WaitForEndOfFrame();Capture("fov-layout-"+size.x+"-"+fov+".png",Screen.width,Screen.height);
                 }
             }
@@ -1069,7 +1069,7 @@ namespace PinPop
                     }
                     steady &= popup==activePopup&&popup.position==popupPosition&&popup.localScale==popupScale;
                     held &= intro.activeInHierarchy&&game.Paused
-                        &&intro.GetComponentsInChildren<UnityEngine.UI.Button>().Length==0;
+                        &&intro.GetComponentInChildren<UnityEngine.UI.Button>()?.name=="MECHANIC_CLOSE";
                     var preview=GameObject.Find("Mechanic rehearsal set");
                     var activeActors=GameObject.Find("Lesson actors").transform;
                     var activeTable=preview.transform.Find("Lesson gameplay table");
@@ -1125,6 +1125,33 @@ namespace PinPop
                 "Gameplay opens automatically without spending moves or coins");
             game.Adventure.Reload();
             Check(!game.Adventure.PendingLessons().GetEnumerator().MoveNext(),"Completed lessons survive reload and do not replay");
+            game.Adventure.Data.lessons=legacyColorMask;
+            game.Hud.PlayMapLevel(12);
+            UnityEngine.UI.Button lessonClose=null;
+            float closeDeadline=Time.realtimeSinceStartup+8;
+            while(game.Transitioning&&Time.realtimeSinceStartup<closeDeadline){
+                lessonClose=GameObject.Find("MECHANIC_CLOSE")?.GetComponent<UnityEngine.UI.Button>();
+                if(lessonClose!=null&&lessonClose.GetComponentInParent<CanvasGroup>().alpha>=.99f)break;
+                yield return null;
+            }
+            bool tappedClose=false;
+            if(lessonClose!=null&&game.Transitioning){
+                Canvas.ForceUpdateCanvases();
+                var closeRect=lessonClose.GetComponent<RectTransform>();
+                var pointer=new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current){
+                    position=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,closeRect.TransformPoint(closeRect.rect.center)),
+                    button=UnityEngine.EventSystems.PointerEventData.InputButton.Left
+                };
+                var hits=new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer,hits);
+                tappedClose=hits.Count>0&&hits[0].gameObject==lessonClose.gameObject
+                    &&UnityEngine.EventSystems.ExecuteEvents.Execute(lessonClose.gameObject,pointer,UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            }
+            closeDeadline=Time.realtimeSinceStartup+1;
+            while(game.Transitioning&&Time.realtimeSinceStartup<closeDeadline)yield return null;
+            Check(tappedClose&&lessonClose==null&&!game.Paused&&!game.Transitioning&&game.Moves==PinPopEconomy.MoveBudget(12)
+                &&game.Adventure.Data.lessons==legacyColorMask,"Tapping the close button dismisses the sequence and preserves unseen lessons");
+
             foreach(var size in new[]{new Vector2Int(320,740),new Vector2Int(390,844),new Vector2Int(1000,600)}){Screen.SetResolution(size.x,size.y,false);yield return new WaitForSecondsRealtime(.3f);ui.ShowMap();yield return new WaitForSecondsRealtime(.2f);var rt=GameObject.Find("Adventure card").GetComponent<RectTransform>();var corners=new Vector3[4];rt.GetWorldCorners(corners);var low=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,corners[0]);var high=RectTransformUtility.WorldToScreenPoint(game.Hud.UICamera,corners[2]);Check(low.x>=-1&&high.x<=Screen.width+1&&low.y>=-1&&high.y<=Screen.height+1,"Map card fits "+size.x);Capture("adventure-unity-map-"+size.x+".png",Screen.width,Screen.height);ui.Close();}
             Screen.SetResolution(600,1000,false);game.LoadLevel(4);yield return new WaitForSecondsRealtime(.2f);ui.ShowBooster(0);yield return new WaitForSecondsRealtime(.2f);Capture("adventure-unity-booster.png");ui.Close();
         }
